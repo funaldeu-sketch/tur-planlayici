@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Giriş · Tur Planlayıcı</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="/static/auth.css">
+</head>
+<body>
+<form class="card" data-api="/api/giris" novalidate>
+  <h1>Tur Planlayıcı</h1>
+  <p class="sub">Hesabınıza giriş yapın.</p>
+  <label for="email">E-posta</label>
+  <input id="email" name="email" type="email" autocomplete="username" required>
+  <label for="password">Şifre</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required>
+  <button type="submit">Giriş yap</button>
+  <div class="err" role="alert"></div>
+  <p class="alt">Hesabınız yok mu? <a href="/kayit">Firma hesabı oluşturun</a></p>
+</form>
+<script src="/static/auth.js"></script>
+</body>
+</html>

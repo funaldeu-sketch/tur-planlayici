@@ -1,0 +1,20 @@
+{
+  "name": "tur-planlayici",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Toptancılar için web tabanlı tur ve rota planlayıcı",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "migrate": "node server/migrate.js",
+    "seed": "node scripts/seed-company.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

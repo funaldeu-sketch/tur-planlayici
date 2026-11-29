@@ -1,0 +1,146 @@
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const { pool, migrate } = require('./db');
+const auth = require('./auth');
+
+const PUB = path.join(__dirname, '..', 'public');
+const DEFAULT_PROFILE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'profiles', 'default.json'), 'utf8'));
+const STATE_KEY = /^tp_[a-z0-9_]{1,40}$/;
+
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 'loopback');
+
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'same-origin',
+  });
+  next();
+});
+
+/* Durum değiştiren her istek fetch ile, bu başlıkla gelmeli (başka sitelerden form gönderimini engeller) */
+function sameApp(req, res, next) {
+  if (req.get('X-Requested-With') !== 'app') return res.status(403).json({ error: 'Geçersiz istek' });
+  next();
+}
+
+app.use(express.json({ limit: '5mb' }));
+app.use(auth.loadUser);
+
+app.get('/saglik', async (_req, res) => {
+  try { await pool.query('SELECT 1'); res.json({ ok: true }); } catch (e) { res.status(500).json({ ok: false }); }
+});
+
+app.get('/', (req, res) => res.redirect(req.user ? '/uygulama' : '/giris'));
+app.get('/giris', (req, res) => req.user ? res.redirect('/uygulama') : res.sendFile(path.join(PUB, 'giris.html')));
+app.get('/kayit', (req, res) => req.user ? res.redirect('/uygulama') : res.sendFile(path.join(PUB, 'kayit.html')));
+app.get('/cikis', async (req, res, next) => {
+  try { await auth.destroySession(req, res); res.redirect('/giris'); } catch (e) { next(e); }
+});
+
+const validEmail = e => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
+
+app.post('/api/kayit', sameApp, async (req, res, next) => {
+  const company = String(req.body.company || '').trim();
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  if (company.length < 2 || company.length > 120) return res.status(400).json({ error: 'Firma adını yazın.' });
+  if (!validEmail(email)) return res.status(400).json({ error: 'Geçerli bir e-posta adresi yazın.' });
+  if (password.length < 10) return res.status(400).json({ error: 'Şifre en az 10 karakter olmalı.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const exists = await client.query('SELECT 1 FROM users WHERE lower(email)=$1', [email]);
+    if (exists.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Bu e-posta ile zaten bir hesap var. Giriş yapın.' }); }
+    const c = await client.query('INSERT INTO companies (name, profile) VALUES ($1,$2) RETURNING id', [company, DEFAULT_PROFILE]);
+    const u = await client.query('INSERT INTO users (company_id, email, pass_hash, role) VALUES ($1,$2,$3,$4) RETURNING id',
+      [c.rows[0].id, email, auth.hashPassword(password), 'owner']);
+    await client.query('COMMIT');
+    await auth.createSession(res, u.rows[0].id);
+    res.json({ ok: true });
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); next(e); } finally { client.release(); }
+});
+
+app.post('/api/giris', sameApp, async (req, res, next) => {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    const key = req.ip + '|' + email;
+    if (auth.tooMany(key)) return res.status(429).json({ error: 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.' });
+    const r = await pool.query('SELECT id, pass_hash FROM users WHERE lower(email)=$1', [email]);
+    if (!r.rows[0] || !auth.checkPassword(password, r.rows[0].pass_hash)) {
+      auth.noteFail(key);
+      return res.status(401).json({ error: 'E-posta veya şifre hatalı.' });
+    }
+    await auth.createSession(res, r.rows[0].id);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+/* Planlayıcı: firma profili ve kayıtlı ayarlar sayfaya gömülür */
+const APP_HTML = fs.readFileSync(path.join(PUB, 'app', 'index.html'), 'utf8');
+const safeJson = o => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+
+app.get('/uygulama', auth.requireUser(false), async (req, res, next) => {
+  try {
+    const c = await pool.query('SELECT name, profile FROM companies WHERE id=$1', [req.user.company_id]);
+    const st = await pool.query('SELECT key, value FROM company_state WHERE company_id=$1', [req.user.company_id]);
+    const state = {};
+    st.rows.forEach(r => { state[r.key] = r.value; });
+    const boot = {
+      company: { name: c.rows[0].name },
+      user: { email: req.user.email, role: req.user.role },
+      profile: c.rows[0].profile || {},
+      state,
+    };
+    res.set('Cache-Control', 'no-store');
+    res.type('html').send(APP_HTML.replace('/*BOOT*/null', () => safeJson(boot)));
+  } catch (e) { next(e); }
+});
+
+/* Ayar kaydı: { anahtar: değer, ... }; değer null ise anahtar silinir */
+app.put('/api/state', auth.requireUser(true), sameApp, async (req, res, next) => {
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : null;
+  if (!body) return res.status(400).json({ error: 'Geçersiz veri' });
+  const keys = Object.keys(body);
+  if (!keys.length || keys.length > 50 || keys.some(k => !STATE_KEY.test(k))) return res.status(400).json({ error: 'Geçersiz anahtar' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const k of keys) {
+      if (body[k] === null) {
+        await client.query('DELETE FROM company_state WHERE company_id=$1 AND key=$2', [req.user.company_id, k]);
+      } else {
+        await client.query(
+          `INSERT INTO company_state (company_id, key, value, updated_at, updated_by) VALUES ($1,$2,$3,now(),$4)
+           ON CONFLICT (company_id, key) DO UPDATE SET value=EXCLUDED.value, updated_at=now(), updated_by=EXCLUDED.updated_by`,
+          [req.user.company_id, k, JSON.stringify(body[k]), req.user.id]);
+      }
+    }
+    await client.query('COMMIT');
+    res.json({ ok: true });
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); next(e); } finally { client.release(); }
+});
+
+/* Statik dosyalar (planlayıcı kodu, stil, giriş sayfası stili). Firma verisi içermez. */
+app.use('/app', express.static(path.join(PUB, 'app'), { index: false, maxAge: '1h' }));
+app.use('/static', express.static(path.join(PUB, 'static'), { maxAge: '1h' }));
+
+app.use((req, res) => res.status(404).type('text').send('Sayfa bulunamadı'));
+app.use((err, req, res, _next) => {
+  console.error(err);
+  if (req.path.startsWith('/api/')) return res.status(500).json({ error: 'Sunucu hatası' });
+  res.status(500).type('text').send('Sunucu hatası');
+});
+
+const PORT = +process.env.PORT || 3000;
+if (require.main === module) {
+  migrate()
+    .then(() => app.listen(PORT, () => console.log(`Tur Planlayıcı çalışıyor: http://localhost:${PORT}`)))
+    .catch(e => { console.error(e); process.exit(1); });
+}
+
+module.exports = app;

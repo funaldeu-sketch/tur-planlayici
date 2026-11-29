@@ -1,0 +1,13 @@
+{
+  "title": "Tur Planlayıcı",
+  "subtitle": "araç kapasitesine göre tur ve rota",
+  "mainDepot": null,
+  "depots": [],
+  "fleet": [],
+  "absent": [],
+  "toursText": "TUR\tDEPO\tSABİT",
+  "weekText": "",
+  "remindText": "",
+  "rules": {},
+  "features": {}
+}

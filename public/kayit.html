@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kayıt · Tur Planlayıcı</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="/static/auth.css">
+</head>
+<body>
+<form class="card" data-api="/api/kayit" novalidate>
+  <h1>Firma hesabı oluşturun</h1>
+  <p class="sub">Depolarınızı ve araçlarınızı girip aynı gün planlamaya başlayın.</p>
+  <label for="company">Firma adı</label>
+  <input id="company" name="company" autocomplete="organization" required>
+  <label for="email">E-posta</label>
+  <input id="email" name="email" type="email" autocomplete="username" required>
+  <label for="password">Şifre (en az 10 karakter)</label>
+  <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+  <label for="password2">Şifre tekrar</label>
+  <input id="password2" name="password2" type="password" autocomplete="new-password" required>
+  <button type="submit">Hesap oluştur</button>
+  <div class="err" role="alert"></div>
+  <p class="alt">Zaten hesabınız var mı? <a href="/giris">Giriş yapın</a></p>
+</form>
+<script src="/static/auth.js"></script>
+</body>
+</html>
