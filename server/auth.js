@@ -52,7 +52,7 @@ async function loadUser(req, _res, next) {
     const t = readCookie(req);
     if (t) {
       const r = await pool.query(
-        `SELECT u.id, u.email, u.role, u.company_id, c.name AS company_name
+        `SELECT u.id, u.email, u.role, u.lang, u.company_id, c.name AS company_name
            FROM sessions s
            JOIN users u ON u.id = s.user_id
            JOIN companies c ON c.id = u.company_id

@@ -696,7 +696,7 @@ function driverText(r){
   t+=`Dönüş: ~${fc(e.back)} · ${fmt(r.km)} km · ${fmt(r.kg)} kg\nRota: ${mapsLinks(r).join('\n')}\n`;
   return t;
 }
-function copy(txt,btn){ const done=()=>{const o=btn.textContent;btn.textContent='Kopyalandı';setTimeout(()=>btn.textContent=o,1500)}; const fb=()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){}ta.remove()}; try{navigator.clipboard.writeText(txt).then(done,fb)}catch(e){fb()} }
+function copy(txt,btn){ if(window.I18N) txt=I18N.tLines(txt); const done=()=>{const o=btn.textContent;btn.textContent='Kopyalandı';setTimeout(()=>btn.textContent=o,1500)}; const fb=()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){}ta.remove()}; try{navigator.clipboard.writeText(txt).then(done,fb)}catch(e){fb()} }
 const allRoutes=()=>plan? plan.groups.flatMap(g=>g.routes) : [];
 
 /* ---------- elle düzenleme (kullanıcı 15.11.2026): araç, şoför, durak taşıma; "Sıralamaları yap" ---------- */
@@ -857,7 +857,7 @@ function drawMap(){
 /* ---------- günlük rapor (eski planlama formatı) ---------- */
 function tourName(r){ // CRM'de bu turda en çok geçen tur adı
   const cnt=new Map(); r.stops.forEach(k=>{ const p=r.g.pts[k]; const ts=(p.turs&&p.turs.length)?p.turs:[p.tur||'']; const w=ts.length===1? Math.max(1,(p.belge||[]).length) : 1; ts.forEach(t=>{ t=String(t||'').trim(); if(t) cnt.set(t,(cnt.get(t)||0)+w); }); });
-  let best='',bn=-1; cnt.forEach((n,t)=>{ if(n>bn){ bn=n; best=t; } }); return (best||r.name||'TUR').toUpperCase(); }
+  let best='',bn=-1; cnt.forEach((n,t)=>{ if(n>bn){ bn=n; best=t; } }); return (best||r.name||(window.I18N?I18N.t('TUR'):'TUR')).toUpperCase(); }
 const shortPlate=pl=>String(pl||'').replace(/^(K|MN)\s+(?=TN)/,'');
 function dateLong(iso){ try{ return new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'long',year:'numeric'}).format(new Date(iso+'T12:00:00')); }catch(e){ return iso; } }
 const halfHour=h=>clock(Math.round(h*2)/2).replace(':','.'); // planlama listesinde saatler yarım saate yuvarlanır
