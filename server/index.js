@@ -86,6 +86,34 @@ app.post('/api/giris', sameApp, async (req, res, next) => {
 const APP_HTML = fs.readFileSync(path.join(PUB, 'app', 'index.html'), 'utf8');
 const safeJson = o => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
+app.get('/hesap', auth.requireUser(false), (_req, res) => { res.set('Cache-Control', 'no-store'); res.sendFile(path.join(PUB, 'hesap.html')); });
+
+/* Veri taşınabilirliği (DSGVO Art. 20): firmanın tüm verisi tek JSON */
+app.get('/api/disa-aktar', auth.requireUser(true), async (req, res, next) => {
+  try {
+    const c = await pool.query('SELECT name, profile, created_at FROM companies WHERE id=$1', [req.user.company_id]);
+    const st = await pool.query('SELECT key, value, updated_at FROM company_state WHERE company_id=$1 ORDER BY key', [req.user.company_id]);
+    const users = await pool.query('SELECT email, role, created_at FROM users WHERE company_id=$1 ORDER BY id', [req.user.company_id]);
+    const out = { exportedAt: new Date().toISOString(), company: c.rows[0], users: users.rows, state: Object.fromEntries(st.rows.map(r => [r.key, r.value])) };
+    res.set('Cache-Control', 'no-store').attachment(`tur-planlayici-${new Date().toISOString().slice(0, 10)}.json`).type('application/json').send(JSON.stringify(out, null, 2));
+  } catch (e) { next(e); }
+});
+
+/* Hesap silme: sahip silerse firma ve tüm verisi (ON DELETE CASCADE), değilse yalnız kendi kullanıcısı */
+app.post('/api/hesap-sil', sameApp, auth.requireUser(true), async (req, res, next) => {
+  try {
+    if (String(req.body.confirm || '').trim() !== 'SİL') return res.status(400).json({ error: 'Onay için SİL yazın.' });
+    const key = req.ip + '|sil|' + req.user.id;
+    if (auth.tooMany(key)) return res.status(429).json({ error: 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.' });
+    const u = await pool.query('SELECT pass_hash, role FROM users WHERE id=$1', [req.user.id]);
+    if (!u.rows[0] || !auth.checkPassword(String(req.body.password || ''), u.rows[0].pass_hash)) { auth.noteFail(key); return res.status(401).json({ error: 'Şifre hatalı.' }); }
+    if (u.rows[0].role === 'owner') await pool.query('DELETE FROM companies WHERE id=$1', [req.user.company_id]);
+    else await pool.query('DELETE FROM users WHERE id=$1', [req.user.id]);
+    await auth.destroySession(req, res);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
 app.get('/uygulama', auth.requireUser(false), async (req, res, next) => {
   try {
     const c = await pool.query('SELECT name, profile FROM companies WHERE id=$1', [req.user.company_id]);
