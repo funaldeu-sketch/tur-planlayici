@@ -4,6 +4,8 @@ const COUNTRY = {deutschland:'de',germany:'de',almanya:'de',de:'de',d:'de',niede
 const COUNTRY_NAME = {de:'Deutschland',nl:'Niederlande',fr:'Frankreich',be:'Belgien',at:'Österreich',ch:'Schweiz',no:'Norwegen',dk:'Dänemark',lu:'Luxemburg',pl:'Polen',it:'Italien',cz:'Tschechien',se:'Schweden',es:'Spanien'};
 const norm = s => String(s??'').toLowerCase().replace(/ı/g,'i').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
 const cc = s => COUNTRY[norm(s)] || null;
+/* yer adı karşılaştırması: Almanca yazım farkları (München = Muenchen, Straße = Strasse) */
+const normPlace = s => norm(String(s??'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss'));
 function num(v){ if(typeof v==='number') return v; let s=String(v??'').trim().replace(/\s/g,''); if(!s) return 0;
   if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); else if(/^-?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
   const n=parseFloat(s); return isFinite(n)?n:0; }
@@ -41,7 +43,8 @@ function gridToRows(grid, saved){
         if(ok) return {via:'kayıtlı eşleştirme', rows:rowsFrom(grid,h,map), headerRow:h, map};
       }
     }
-    if(saved.headerRow!=null && saved.headerRow<grid.length){
+    // başlık adı kayıtlıysa ve bulunamadıysa sütun numaralarına körlemesine geçilmez (başlıksız kopya ya da başka dosya olabilir)
+    else if(saved.headerRow!=null && saved.headerRow<grid.length){
       const width=Math.max(0,...grid.slice(0,10).map(r=>r.length));
       if(Object.values(saved.cols).every(i=>i<width)) return {via:'kayıtlı eşleştirme', rows:rowsFrom(grid,saved.headerRow,saved.cols), headerRow:saved.headerRow, map:{...saved.cols}};
     }
@@ -76,16 +79,17 @@ function checkStop(s, plz){
   let pk=String(s.pk||'').trim(), city=String(s.city||'').trim();
   // Hollanda: ERP "5154" + "AP Elshout" diye bölebilir
   if(s.cc==='nl'){ const m=city.match(/^([A-Z]{2})\s+(.+)$/); if(/^\d{4}$/.test(pk) && m){ pk=pk+' '+m[1]; city=m[2]; } }
-  if(!s.ccKnown){ const g=guessCc(pk); out.push({code:'country', text: String(s.country||'').trim()? `Ülke tanınmadı: "${s.country}"` : 'Ülke boş', guess:g}); }
+  const pkC=pk.replace(/\s+/g,'');
+  if(!s.ccKnown){ const g=guessCc(pkC); out.push({code:'country', text: String(s.country||'').trim()? `Ülke tanınmadı: "${s.country}"` : 'Ülke boş', guess:g}); }
   if(!pk) out.push({code:'pk', text:'Posta kodu boş'});
-  else if(PK_RE[s.cc] && !PK_RE[s.cc].test(pk)) out.push({code:'pk', text:`Posta kodu ${s.cc.toUpperCase()} biçimine uymuyor: "${pk}"`, guess:guessCc(pk)});
+  else if(PK_RE[s.cc] && !PK_RE[s.cc].test(pkC)) out.push({code:'pk', text:`Posta kodu ${s.cc.toUpperCase()} biçimine uymuyor: "${pk}"`, guess:guessCc(pkC)});
   if(!city) out.push({code:'city', text:'Şehir boş'});
   const T=plz && plz[s.cc];
-  if(T && pk && (!PK_RE[s.cc] || PK_RE[s.cc].test(pk))){
+  if(T && pk && (!PK_RE[s.cc] || PK_RE[s.cc].test(pkC))){
     const key=s.cc==='nl'? pk.replace(/\s+/g,'').slice(0,4) : pk.replace(/\s+/g,'');
     const e=T[key];
     if(!e) out.push({code:'pk', text:`Posta kodu ${key} ${s.cc.toUpperCase()} listesinde yok`});
-    else if(city){ const places=String(e[2]||'').split('|').map(norm).filter(Boolean), c=norm(city.split(/\s*[\/,(-]\s*/)[0]);
+    else if(city){ const places=String(e[2]||'').split('|').map(normPlace).filter(Boolean), c=normPlace(city.split(/\s*[\/,(-]\s*/)[0]);
       if(places.length && c.length>=3 && !places.some(p=>p.includes(c)||c.includes(p))) out.push({code:'city', text:`Posta kodu ${key} "${city}" ile uyuşmuyor (listede: ${String(e[2]).split('|').slice(0,2).join(', ')})`}); }
   }
   return out;
