@@ -28,6 +28,7 @@ const mock = http.createServer((req, res) => {
 (async () => {
   await new Promise(r => mock.listen(MOCK, r));
   const hadPlz = fs.existsSync(PLZ);
+  fs.mkdirSync(path.dirname(PLZ), { recursive: true });
   if (!hadPlz) fs.writeFileSync(PLZ, JSON.stringify({ 50667: [50.9384, 6.9513, 'Köln'], 50668: [50.9500, 6.9600, 'Köln'], 53111: [50.7374, 7.0982, 'Bonn'] }));
   const bad = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pm-')), 'bozuk.pmtiles');
   fs.writeFileSync(bad, 'bu bir harita dosyası değil');
