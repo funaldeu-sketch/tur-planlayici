@@ -1,0 +1,48 @@
+# Sunucu kurulumu (Aşama 4)
+
+Hepsi tek sunucuda, Almanya'da (Hetzner) çalışır. Müşteri adresleri ve rotalar dışarıdaki bir servise gönderilmez.
+Üretimde (`NODE_ENV=production`) tarayıcı hiçbir durumda dış harita, adres ya da rota servisine gitmez: bir servis yoksa
+ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık bir hata verir.
+
+| Servis | Ne yapar | Veri kaynağı |
+| --- | --- | --- |
+| `app` | Uygulama (Node.js) | — |
+| `db` | PostgreSQL 16, firma ve kullanıcı verisi | — |
+| `osrm` | Yol mesafesi, süre ve rota | OpenStreetMap (Geofabrik), ODbL |
+| `photon` | Adres → koordinat (`PHOTON_ULKE`, varsayılan Almanya) | OpenStreetMap (GraphHopper Photon verisi), ODbL |
+| `caddy` | HTTPS (Let's Encrypt), sıkıştırma | — |
+| Harita dosyası | Harita görüntüsü (Protomaps, `app` üzerinden) | OpenStreetMap, ODbL |
+| Posta kodu tablosu | Posta kodu → koordinat, şehir kontrolü | GeoNames, CC BY 4.0 |
+
+## Önerilen sunucu
+
+- **Pilot:** yalnız Almanya (`BOLGELER` varsayılanı) için 8 GB bellekli, en az 80 GB diskli bir sunucu (Hetzner Cloud, Nürnberg/Falkenstein). Rota verisinin hazırlığında betik geçici takas alanı açar (daha yavaş ama tek seferlik).
+- **Almanya + komşu ülkeler:** 16 GB bellek, en az 160 GB disk.
+- Sunucu Hetzner panelinden sonradan büyütülebilir (kısa kesinti, veri kaybı yok). Hetzner yedekleme seçeneği (sunucu fiyatının +%20'si) ayrıca açılabilir.
+
+## Kurulum
+
+1. Sunucuyu Ubuntu 24.04 ile açın, alan adının A kaydını sunucunun IP adresine yönlendirin.
+2. Sunucuda:
+   ```bash
+   git clone https://github.com/funaldeu-sketch/tur-planlayici.git /opt/tur && cd /opt/tur
+   cp deploy/.env.example deploy/.env && nano deploy/.env     # alan adı, e-posta, DB_SIFRE
+   sudo bash deploy/kurulum.sh
+   ```
+   İlk kurulum, rota verisinin hazırlanması yüzünden 1-2 saat sürebilir.
+3. `https://ALAN_ADI/kayit` adresinden ilk firma hesabını açın.
+
+Güncelleme: `git pull && cd deploy && docker compose up -d --build`.
+Harita, rota ve posta kodu verisini yenileme (ayda bir yeterli): `sudo bash deploy/kurulum.sh veri`.
+
+## Yedek
+
+`deploy/yedek.sh` her gece 03:15'te veritabanını `VERI/yedek` klasörüne alır, dökümün tam olduğunu doğrular ve 14 gün saklar. `.env`'de `YEDEK_HEDEF` verilirse (ör. Hetzner Storage Box) oraya da kopyalar; uzaktaki dosyalar hiç silinmez ya da değiştirilmez. `YEDEK_AGE_ALICI` verilirse uzak kopya `age` ile şifrelenir (gizli anahtar sunucuda tutulmaz). Geri yükleme komutları betiğin başında yazılı.
+
+## Kurulumda doğrulanacaklar
+
+Bu dosyalar internet erişimi kısıtlı bir ortamda yazıldı; ilk kurulumda şunlar kontrol edilmeli:
+- `go-pmtiles` sürüm ve dosya adı (`kurulum.sh` içinde `harita`).
+- Photon sürümü ile GraphHopper veri dosyasının uyumu (`adres`). Photon tek ülke verisiyle çalışır; diğer ülkelerdeki
+  adresler posta kodu merkezine yerleşir (Durak listesinde düzeltilebilir).
+- Veri yenileme (`kurulum.sh veri`) yeni veriyi ayrı klasörde hazırlar; servisler yalnız sonda kısa bir an yeniden başlar.

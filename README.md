@@ -19,7 +19,7 @@ Toptancılar için web tabanlı tur ve rota planlayıcı. Firma hesabı açılı
 
 Henüz yok (sonraki aşamalar): kendi harita/rota sunucumuz, abonelik ödemesi, Hanware bağlantısı, Almanca arayüz.
 
-**Dikkat:** Adres ve rota için hâlâ ücretsiz herkese açık servisler (Nominatim, Photon, OSRM demo, Esri harita) kullanılıyor. Bunlar ticari kullanıma uygun değil; Aşama 4'te kendi sunucumuza taşınacak.
+**Aşama 4 (sürüyor):** Sunucuda rota (OSRM), adres (Photon) ve harita (Protomaps) kendi servislerimizden gelir; tarayıcı bunlara uygulama üzerinden, giriş yapmış olarak ulaşır (`server/services.js`, ortam değişkenleri `OSRM_URL`, `GEOCODER_URL`, `PMTILES_FILE`). Kütüphaneler ve yazı tipleri de kendi sunucumuzdan yüklenir (dış CDN ve Google Fonts yok). Bu değişkenler verilmezse (yerel geliştirme) tarayıcı herkese açık servisleri (Nominatim, Photon, OSRM demo, Esri) kullanır; bunlar ticari kullanıma uygun değildir. Kurulum: [deploy/README.md](deploy/README.md).
 
 ## Yerelde çalıştırma
 

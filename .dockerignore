@@ -1,0 +1,8 @@
+node_modules
+private
+.git
+test
+deploy
+*.local.json
+.env
+public/app/plz/*.json
