@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kayıt · Tur Planlayıcı</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="/vendor/fonts/barlow-condensed/600.css">
+<link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/400.css">
+<link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/600.css">
 <link rel="stylesheet" href="/static/auth.css">
 </head>
 <body>
@@ -21,8 +23,10 @@
   <input id="password2" name="password2" type="password" autocomplete="new-password" required>
   <button type="submit">Hesap oluştur</button>
   <div class="err" role="alert"></div>
+  <p class="alt">Hesap oluşturarak <a href="/datenschutz">Datenschutzerklärung</a>'ı okuduğunuzu onaylarsınız.</p>
   <p class="alt">Zaten hesabınız var mı? <a href="/giris">Giriş yapın</a></p>
 </form>
+<p class="legal-links"><a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></p>
 <script src="/static/auth.js"></script>
 </body>
 </html>

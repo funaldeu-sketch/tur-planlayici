@@ -4,8 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tur Planlayıcı</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="/vendor/fonts/barlow-condensed/500.css">
+<link rel="stylesheet" href="/vendor/fonts/barlow-condensed/600.css">
+<link rel="stylesheet" href="/vendor/fonts/barlow-condensed/700.css">
+<link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/400.css">
+<link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/500.css">
+<link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/600.css">
+<link rel="stylesheet" href="/vendor/fonts/ibm-plex-mono/400.css">
+<link rel="stylesheet" href="/vendor/fonts/ibm-plex-mono/500.css">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/app/app.css">
 </head>
 <body>
@@ -13,7 +20,7 @@
 <div class="wrap">
   <header>
     <h1><span id="appTitle">Tur Planlayıcı</span> <small id="appSub">araç kapasitesine göre tur ve rota</small></h1>
-    <div class="account"><span id="companyName"></span> · <span id="userEmail"></span> · <a href="#" id="wizLink">Kurulum sihirbazı</a> · <a href="/cikis">Çıkış</a></div>
+    <div class="account"><span id="companyName"></span> · <span id="userEmail"></span> · <a href="#" id="wizLink">Kurulum sihirbazı</a> · <a href="/hesap">Hesap</a> · <a href="/cikis">Çıkış</a></div>
     <div id="saveWarn" class="msg err" hidden>Son değişiklikler sunucuya kaydedilemedi. İnternet bağlantınızı kontrol edin; sayfa açık kaldıkça tekrar denenir.</div>
     <div class="row">
       <div class="field" style="flex:0 0 150px"><span class="label">Teslim tarihi</span><input id="date" type="date"></div>
@@ -252,11 +259,12 @@
       </section>
     </div>
   </div>
-  <footer class="hint" style="margin-top:16px">Harita ve yol verisi © OpenStreetMap katkıcıları. Posta kodu verisi: GeoNames (CC BY 4.0).</footer>
+  <footer class="hint" style="margin-top:16px">Harita ve yol verisi © OpenStreetMap katkıcıları. Posta kodu verisi: GeoNames (CC BY 4.0). <a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></footer>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="/vendor/xlsx/xlsx.full.min.js"></script>
+<script src="/vendor/protomaps/protomaps-leaflet.js"></script>
 <script>window.__BOOT=/*BOOT*/null;</script>
 <script src="/app/core.js"></script>
 <script src="/app/header.js"></script>

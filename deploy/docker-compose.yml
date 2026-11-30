@@ -1,0 +1,82 @@
+# Tur Planlayıcı: tek sunucuda tüm servisler (Hetzner, Almanya).
+# Kurulum ve veri hazırlığı: deploy/kurulum.sh. Ayarlar: deploy/.env (örnek: .env.example).
+name: tur
+
+# Kayıtlar boyutla sınırlı ve dönerek üzerine yazılır (Datenschutzerklärung 4. madde)
+x-kayit: &kayit
+  driver: local
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  app:
+    logging: *kayit
+    build: ..
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://tur:${DB_SIFRE}@db/tur_planlayici
+      TRUST_PROXY: uniquelocal
+      OSRM_URL: http://osrm:5000
+      GEOCODER_URL: http://photon:2322
+      PMTILES_FILE: /data/harita/harita.pmtiles
+    volumes:
+      - ${VERI:-/srv/tur}/plz:/app/public/app/plz
+      - ${VERI:-/srv/tur}/harita:/data/harita:ro
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [ic]
+
+  db:
+    logging: *kayit
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tur
+      POSTGRES_PASSWORD: ${DB_SIFRE}
+      POSTGRES_DB: tur_planlayici
+    volumes:
+      - ${VERI:-/srv/tur}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tur -d tur_planlayici"]
+      interval: 10s
+      retries: 10
+    networks: [ic]
+
+  # Yol mesafesi ve rota (OpenStreetMap verisinden; kurulum.sh hazırlar)
+  osrm:
+    logging: *kayit
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld --max-table-size 1000 /data/bolge.osrm
+    volumes:
+      - ${VERI:-/srv/tur}/osrm:/data:ro
+    networks: [ic]
+
+  # Adres arama (Photon, OpenStreetMap). Bulamadığı adreslerde uygulama posta kodu tablosuna düşer; dışarı istek gitmez.
+  photon:
+    logging: *kayit
+    image: eclipse-temurin:21-jre
+    restart: unless-stopped
+    working_dir: /photon
+    command: java -Xmx3g -jar /photon/photon.jar -data-dir /photon -listen-ip 0.0.0.0
+    volumes:
+      - ${VERI:-/srv/tur}/photon:/photon
+    networks: [ic]
+
+  # HTTPS (Let's Encrypt sertifikasını kendisi alır ve yeniler)
+  caddy:
+    logging: *kayit
+    image: caddy:2.8
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      ALAN_ADI: ${ALAN_ADI}
+      EPOSTA: ${EPOSTA}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${VERI:-/srv/tur}/caddy:/data
+    depends_on: [app]
+    networks: [ic]
+
+networks:
+  ic: {}

@@ -4,13 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Giriş · Tur Planlayıcı</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="/vendor/fonts/barlow-condensed/600.css">
+<link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/400.css">
+<link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/600.css">
 <link rel="stylesheet" href="/static/auth.css">
 </head>
 <body>
 <form class="card" data-api="/api/giris" novalidate>
   <h1>Tur Planlayıcı</h1>
   <p class="sub">Hesabınıza giriş yapın.</p>
+  <p class="sub" id="silindi" hidden>Hesabınız silindi.</p>
+  <script>if(/silindi=1/.test(location.search)) document.getElementById('silindi').hidden=false;</script>
   <label for="email">E-posta</label>
   <input id="email" name="email" type="email" autocomplete="username" required>
   <label for="password">Şifre</label>
@@ -19,6 +23,7 @@
   <div class="err" role="alert"></div>
   <p class="alt">Hesabınız yok mu? <a href="/kayit">Firma hesabı oluşturun</a></p>
 </form>
+<p class="legal-links"><a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></p>
 <script src="/static/auth.js"></script>
 </body>
 </html>

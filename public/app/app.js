@@ -3,7 +3,7 @@ if(typeof document==='undefined') return;
 const $=id=>document.getElementById(id);
 const COLORS=['#2563c9','#d9480f','#2b8a3e','#9c36b5','#0b8a8a','#c2255c','#5c7cfa','#a87900','#495057','#e8590c','#1098ad','#7048e8'];
 /* Firma profili ve kayıtlı ayarlar sunucudan gelir (window.__BOOT). Değişiklikler sunucuya yazılır. */
-const BOOT=window.__BOOT||{profile:{},state:{}}; const P=BOOT.profile||{}; const RL=P.rules||{}; const FT=P.features||{};
+const BOOT=window.__BOOT||{profile:{},state:{}}; const SV=BOOT.services||{}; const P=BOOT.profile||{}; const RL=P.rules||{}; const FT=P.features||{};
 Core.setRules(RL);
 const LS=(()=>{ const st=BOOT.state||{}, dirty=new Set(); let tm=null;
   const flush=(keepalive)=>{ if(!dirty.size) return; const body={}; dirty.forEach(k=>body[k]=st[k]===undefined?null:st[k]); dirty.clear();
@@ -182,7 +182,8 @@ $('fleetPasteBtn').onclick=()=>{ const nf=parseFleet($('fleetPaste').value); if(
 let src=LS.get('tp_src','file')==='manual'?'manual':'file';
 let custList=LS.get('tp_customers',{});           // {anahtar:{cust,name,street,pk,city,country,tur}}
 let manOrders=LS.get('tp_man_orders',{});          // {tarih:[{k,kg,note}]}
-const custKey=r=>String(r.cust??'').trim()||('n:'+N(r.name));
+// numarasız müşteride ad + posta kodu: aynı adlı farklı şubeler (Köln, Bonn) ayrı kalır
+const custKey=r=>String(r.cust??'').trim()||('n:'+N(r.name)+'|'+N(String(r.pk??'').replace(/\s+/g,'')));
 const CUST_F=['cust','name','street','pk','city','country','tur'];
 function learnCustomers(rows){
   let n=0;
@@ -199,7 +200,9 @@ function saveMan(items){ const d=manDay(); if(items.length) manOrders[d]=items; 
   LS.set('tp_man_orders',manOrders); renderMan(); }
 function manualRows(){ return manItems().map(it=>{ const c=custList[it.k]; if(!c) return null;
   return {cust:c.cust||'', name:c.name, street:c.street||'', pk:c.pk, city:c.city, country:c.country||'', tur:c.tur||'', kg:String(it.kg).replace('.',','), note:it.note||''}; }).filter(Boolean); }
-function setSrc(m){ src=m; if(LS.get('tp_src','file')!==m) LS.set('tp_src',m); $('srcFile').setAttribute('aria-selected',m==='file'); $('srcManual').setAttribute('aria-selected',m==='manual');
+/* tarih ya da giriş yolu değişince önceki günün durakları ve planı ekranda kalmasın */
+function clearOrders(){ if(!stops.length && !plan) return; stops=[]; plan=null; lastRows=null; renderStops(); renderPlan(); $('orderMsg').hidden=true; $('checkBox').hidden=true; }
+function setSrc(m){ if(m!==src) clearOrders(); src=m; if(LS.get('tp_src','file')!==m) LS.set('tp_src',m); $('srcFile').setAttribute('aria-selected',m==='file'); $('srcManual').setAttribute('aria-selected',m==='manual');
   $('fileArea').hidden=m!=='file'; $('manualArea').hidden=m!=='manual'; if(m==='manual') renderMan(); }
 $('srcFile').onclick=()=>setSrc('file'); $('srcManual').onclick=()=>setSrc('manual');
 function manErr(t){ const e=$('manErr'); e.textContent=t||''; e.hidden=!t; }
@@ -207,7 +210,7 @@ function renderMan(){
   $('custCount').textContent=fmt(Object.keys(custList).length);
   const items=manItems(), tb=$('manRows'); tb.innerHTML='';
   items.forEach((it,i)=>{ const c=custList[it.k]||{name:'(silinmiş müşteri)',pk:'',city:''}; const tr=document.createElement('tr');
-    tr.innerHTML=`<td>${esc(c.name)}${c.cust?` <span class="hint mono">${esc(c.cust)}</span>`:''}</td><td>${esc(c.pk)} ${esc(c.city)}</td><td><input data-kg inputmode="decimal" aria-label="kg"></td><td><input data-note aria-label="Not"></td><td><button type="button" class="ghost" aria-label="Siparişi sil">✕</button></td>`;
+    tr.innerHTML=`<td>${esc(c.name)}${c.cust?` <span class="hint mono">${esc(c.cust)}</span>`:''}</td><td>${esc(c.pk)} ${esc(c.city)}</td><td><input data-kg inputmode="decimal" aria-label="kg"></td><td><input data-note aria-label="Not" placeholder="Not"></td><td><button type="button" class="ghost" aria-label="Siparişi sil">✕</button></td>`;
     tr.querySelector('[data-kg]').value=String(it.kg).replace('.',','); tr.querySelector('[data-note]').value=it.note||'';
     tr.querySelector('[data-kg]').onchange=e=>{ const v=Core.num(e.target.value); if(!(v>0)){ e.target.value=String(it.kg).replace('.',','); manErr('kg sıfırdan büyük olmalı.'); return; } manErr(''); const a=manItems().slice(); a[i]={...it,kg:v}; saveMan(a); };
     tr.querySelector('[data-note]').onchange=e=>{ const a=manItems().slice(); a[i]={...it,note:e.target.value.trim()}; saveMan(a); };
@@ -259,9 +262,11 @@ $('mnSave').onclick=()=>{
   if(!r.name||!r.pk||!r.city){ manErr('Yeni müşteri için ad, posta kodu ve şehir gerekli.'); return; }
   const s=Core.groupStops([{...r,kg:'1'}],{planned:[],weekday:-1})[0]; const iss=Core.checkStop(s,PLZ).filter(x=>x.code!=='city');
   if(iss.length){ manErr(iss.map(x=>x.text).join('; ')); return; }
-  manErr(''); custList[custKey(r)]={...r}; LS.set('tp_customers',custList);
+  const k=custKey(r), old=custList[k];
+  if(old && CUST_F.some(f=>(old[f]||'')!==(r[f]||'')) && !confirm(`"${old.name}" (${[old.cust,old.street,old.pk+' '+old.city].filter(x=>String(x||'').trim()).join(', ')}) zaten kayıtlı. Bilgileri yeni girdiklerinizle güncellensin mi?`)) return;
+  manErr(''); custList[k]={...r}; LS.set('tp_customers',custList);
   ['mnName','mnCust','mnStreet','mnPk','mnCity','mnTur'].forEach(id=>$(id).value='');
-  $('manNewBox').open=false; pick=custKey(r); $('manQ').value=r.name; renderMan(); $('manKg').focus(); };
+  $('manNewBox').open=false; pick=k; $('manQ').value=r.name; renderMan(); $('manKg').focus(); };
 // müşteri listesi dosyası
 $('custFile').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
   readGridFile(f,(err,grid)=>{ if(err){ manErr('Dosya okunamadı: '+err.message); return; }
@@ -307,7 +312,7 @@ function readOrders(silent){
   }catch(e){ box.className='msg err'; box.hidden=false; box.textContent=e.message; }
 }
 $('loadOrders').onclick=()=>{ lastGrid=null; readOrders(); };
-$('date').addEventListener('change',()=>{ if(src==='manual') renderMan(); else if(lastGrid) readOrders(); });
+$('date').addEventListener('change',()=>{ if(src==='manual'){ clearOrders(); renderMan(); } else if(lastGrid) readOrders(); });
 $('orderText').addEventListener('input',()=>{ lastGrid=null; });
 function readGridFile(f,cb){ const rd=new FileReader();
   if(/\.xlsx?$/i.test(f.name)){ rd.onload=()=>{ try{ const wb=XLSX.read(rd.result,{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; cb(null, XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}).map(r=>r.map(c=>typeof c==='number'?c:String(c).trim())), null); }catch(err){ cb(err); } }; rd.readAsArrayBuffer(f); }
@@ -422,6 +427,8 @@ const clock=h=>{ const m=Math.round(h*60); return `${String(Math.floor(m/60)).pa
 function status(text,pct,cls){ const b=$('status'); b.hidden=!text; b.className='msg '+(cls||''); $('statusText').textContent=text||''; $('prog').style.width=(pct==null?0:pct)+'%'; $('prog').parentNode.hidden=pct==null; }
 let lastNom=0;
 async function nominatim(params){
+  if(SV.geocode) return photon(params);   // kendi adres sunucumuz varsa adresler dışarı gitmez
+  if(SV.strict) return null;              // üretimde dış servise asla düşülmez; posta kodu tablosu ve kayıtlı konumlar kullanılır
   const wait=1100-(Date.now()-lastNom); if(wait>0) await new Promise(r=>setTimeout(r,wait)); lastNom=Date.now();
   const u=new URL('https://nominatim.openstreetmap.org/search'); u.searchParams.set('format','jsonv2'); u.searchParams.set('limit','1');
   for(const k in params) if(params[k]) u.searchParams.set(k,params[k]);
@@ -431,8 +438,9 @@ async function nominatim(params){
 }
 const geoState={nomDown:false, down:false};
 async function photon(params){
+  if(SV.strict && !SV.geocode) return null;
   const q=params.q || [params.street, [params.postalcode, params.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-  const u=new URL('https://photon.komoot.io/api/'); u.searchParams.set('q',q); u.searchParams.set('limit','1'); u.searchParams.set('lang','de');
+  const u=new URL(SV.geocode? '/api/geocode' : 'https://photon.komoot.io/api/', location.href); u.searchParams.set('q',q); u.searchParams.set('limit','1'); u.searchParams.set('lang','de');
   try{ const r=await fetch(u); if(r.ok){ const j=await r.json(); const f=j.features&&j.features[0]; if(!f) return null;
       if(params.countrycodes && f.properties && f.properties.countrycode && f.properties.countrycode.toLowerCase()!==String(params.countrycodes).toLowerCase()) return null;
       return {lat:f.geometry.coordinates[1], lng:f.geometry.coordinates[0]}; } }catch(e){}
@@ -485,16 +493,22 @@ function streetVariants(st){ st=String(st||'').trim(); if(!st) return [];
 async function geocodeAddr(addr){
   const key='depot|'+N(addr); if(geo[key]) return geo[key];
   let r=null; try{ r=await nominatim({q:addr});
-  if(!r){ const m=addr.match(/(\d{4,5})\s*([A-Za-zÄÖÜäöüß .-]+)/); if(m) r=await nominatim({q:m[1]+' '+m[2]}); } }catch(e){ return null; }
-  if(r){ geo[key]=r; LS.set('tp_geo',geo); } return r;
+  if(!r){ const m=addr.match(/(\d{4,5})\s*([A-Za-zÄÖÜäöüß .-]+)/); if(m) r=await nominatim({q:m[1]+' '+m[2]}); } }catch(e){ r=null; }
+  // adres sunucusu yoksa ya da bulamazsa: posta kodu tablosundaki merkez
+  if(!r){ const m=addr.match(/\b(\d{4}(?:\s?[A-Za-z]{2})?|\d{5})\b/); const cc=m&&(Core.cc((addr.split(',').pop()||'').trim())||Core.guessCc(m[1])||'de');
+    const T=m? await loadPlz(cc) : null; const e=T&&T[cc==='nl'? m[1].replace(/\s+/g,'').slice(0,4) : m[1].replace(/\s+/g,'')]; if(e) return {lat:e[0],lng:e[1]}; }   // yaklaşık konum; önbelleğe alınmaz, adres sunucusu gelince düzelir
+  if(!r) return null;
+  geo[key]=r; LS.set('tp_geo',geo); return r;
 }
-const OSRM='https://router.project-osrm.org';
+const OSRM=SV.route? '/api/osrm' : SV.strict? '' : 'https://router.project-osrm.org';
 async function osrmTable(pts){
+  if(!OSRM) throw new Error('Rota servisi ayarlı değil (sunucu yöneticisine bildirin).');
   const c=pts.map(p=>`${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';');
   const r=await fetch(`${OSRM}/table/v1/driving/${c}?annotations=distance,duration`); if(!r.ok) throw new Error('Yol servisi '+r.status);
   const j=await r.json(); if(j.code!=='Ok') throw new Error(j.message||j.code); return j;
 }
 async function osrmRoute(pts){
+  if(!OSRM) throw new Error('Rota servisi ayarlı değil (sunucu yöneticisine bildirin).');
   const c=pts.map(p=>`${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';');
   const r=await fetch(`${OSRM}/route/v1/driving/${c}?overview=simplified&geometries=geojson`); if(!r.ok) throw new Error('Rota servisi '+r.status);
   const j=await r.json(); if(j.code!=='Ok') throw new Error(j.message||j.code); return j.routes[0];
@@ -762,7 +776,7 @@ function renderPlan(){
   try{ renderReport(); }catch(e){}
   const wrap=$('tours'), R=allRoutes(), has=R.length>0;
   $('xlsxBtn').disabled=!has; $('copyAllBtn').disabled=!has; $('seqBtn').disabled=!has; $('summary').hidden=!has;
-  drawMap();
+  try{ drawMap(); }catch(e){ console.warn('Harita çizilemedi', e); }   // harita sorunu planı ve tur föylerini durdurmamalı
   if(!has){ wrap.innerHTML=`<div class="empty">${stops.length? 'Siparişler okundu. Turları ve rotaları oluşturmak için <b>Rotaları hesapla</b>\'ya basın.' : 'Önce günün siparişlerini yapıştırın.'}</div>`; return; }
   const tk=R.reduce((s,r)=>s+r.km,0), tkg=R.reduce((s,r)=>s+r.kg,0);
   $('summary').innerHTML=`<div><span class="label">Tur</span><b>${R.length}</b></div><div><span class="label">Toplam yol</span><b>${fmt(tk)} km</b></div><div><span class="label">Toplam yük</span><b>${fmt(tkg)} kg</b></div>`+
@@ -815,7 +829,10 @@ function drawMap(){
   if(typeof L==='undefined'){ $('map').innerHTML='<div class="empty" style="border:0">Harita yüklenemedi (internet bağlantısı gerekli).</div>'; return; }
   if(!map){ map=L.map('map',{scrollWheelZoom:true}).setView([51.0,8.5],6);
     // 20.11.2026: CARTO artık API anahtarı istiyor; OSM döşemeleri bilgisayardan açılan dosyayı engelliyor → Esri sokak haritası
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Tiles &copy; Esri'}).addTo(map);
+    // Aşama 4: kendi Protomaps harita dosyamız (PMTILES_FILE); yoksa geliştirme için Esri
+    if(SV.tiles && window.protomapsL) protomapsL.leafletLayer({url:SV.tiles, flavor:'light', lang:'de', attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Protomaps'}).addTo(map);
+    else if(SV.strict) map.attributionControl.addAttribution('Harita dosyası yüklenmedi');
+    else L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Tiles &copy; Esri'}).addTo(map);
     layer=L.layerGroup().addTo(map); }
   layer.clearLayers(); const b=[];
   if(plan && allRoutes().length){
