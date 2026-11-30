@@ -24,7 +24,7 @@ const mock = http.createServer((req, res) => {
   const tiles = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pm-')), 'harita.pmtiles');
   fs.writeFileSync(tiles, Buffer.from('PMTiles' + '0'.repeat(200)));
   const app = spawn(process.execPath, ['server/index.js'], { cwd: path.join(__dirname, '..', '..'), stdio: ['ignore', 'pipe', 'inherit'],
-    env: { ...process.env, PORT: String(APP), OSRM_URL: `http://localhost:${MOCK}`, GEOCODER_URL: `http://localhost:${MOCK}/`, PMTILES_FILE: tiles } });
+    env: { ...process.env, PORT: String(APP), OSRM_URL: `http://localhost:${MOCK}`, GEOCODER_URL: `http://localhost:${MOCK}/`, PMTILES_FILE: tiles, YASAL_FIRMA: 'Muster <b>GmbH</b>', YASAL_ADRES: 'Hauptstr. 1\\n50667 Köln' } });
   await new Promise((ok, no) => { app.stdout.on('data', d => /çalışıyor/.test(d) && ok()); setTimeout(() => no(new Error('sunucu açılmadı')), 15000); });
   try {
     const H = { 'X-Requested-With': 'app', 'content-type': 'application/json' };
@@ -64,6 +64,13 @@ const mock = http.createServer((req, res) => {
     const css = await (await fetch(B + '/vendor/fonts/ibm-plex-sans/400.css')).text();
     const font = css.match(/url\(\.\/(files\/[^)]+\.woff2)\)/)[1];
     assert.strictEqual((await fetch(B + '/vendor/fonts/ibm-plex-sans/' + font)).status, 200);
+    // Impressum / Datenschutz: ortam değişkenlerinden, HTML kaçışlı, eksikler işaretli, girişsiz açılır
+    const imp = await (await fetch(B + '/impressum')).text();
+    assert.ok(imp.includes('Muster &lt;b&gt;GmbH&lt;/b&gt;'), 'firma adı kaçışlı olmalı');
+    assert.ok(imp.includes('Hauptstr. 1<br>50667 Köln'));
+    assert.ok(imp.includes('[fehlt: USTID]'));
+    const ds = await fetch(B + '/datenschutz'); assert.strictEqual(ds.status, 200); assert.ok((await ds.text()).includes('Hetzner Online GmbH'));
+    assert.ok((await (await fetch(B + '/giris')).text()).includes('href="/impressum"'));
     console.log('SERVİSLER E2E: tamam');
   } finally { app.kill(); mock.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

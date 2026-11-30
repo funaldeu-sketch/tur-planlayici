@@ -2,8 +2,14 @@
 # Kurulum ve veri hazırlığı: deploy/kurulum.sh. Ayarlar: deploy/.env (örnek: .env.example).
 name: tur
 
+# Kayıtlar boyutla sınırlı ve dönerek üzerine yazılır (Datenschutzerklärung 4. madde)
+x-kayit: &kayit
+  driver: local
+  options: { max-size: "10m", max-file: "3" }
+
 services:
   app:
+    logging: *kayit
     build: ..
     restart: unless-stopped
     env_file: .env
@@ -21,6 +27,7 @@ services:
     networks: [ic]
 
   db:
+    logging: *kayit
     image: postgres:16-bookworm
     restart: unless-stopped
     environment:
@@ -37,6 +44,7 @@ services:
 
   # Yol mesafesi ve rota (OpenStreetMap verisinden; kurulum.sh hazırlar)
   osrm:
+    logging: *kayit
     image: ghcr.io/project-osrm/osrm-backend:v5.27.1
     restart: unless-stopped
     command: osrm-routed --algorithm mld --max-table-size 1000 /data/bolge.osrm
@@ -46,6 +54,7 @@ services:
 
   # Adres arama (Photon, OpenStreetMap). Bulamadığı adreslerde uygulama posta kodu tablosuna düşer; dışarı istek gitmez.
   photon:
+    logging: *kayit
     image: eclipse-temurin:21-jre
     restart: unless-stopped
     working_dir: /photon
@@ -56,6 +65,7 @@ services:
 
   # HTTPS (Let's Encrypt sertifikasını kendisi alır ve yeniler)
   caddy:
+    logging: *kayit
     image: caddy:2.8
     restart: unless-stopped
     ports: ["80:80", "443:443"]
