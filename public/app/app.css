@@ -141,3 +141,22 @@ header .account a{color:inherit}
 .chk-row .iss{font-size:12.5px}
 .chk-row .row{gap:6px;flex-wrap:wrap}
 .chk-row select,.chk-row input{width:auto}
+/* elle sipariş girişi */
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;width:max-content;max-width:100%}
+.seg button{border:0;border-radius:0;background:var(--soft);color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
+#manualArea,#fileArea{display:grid;gap:10px}
+#manualArea[hidden],#fileArea[hidden]{display:none}
+#manualArea button.primary{font-size:16px;padding:7px 14px}
+.man-add{display:grid;grid-template-columns:minmax(0,1fr) 6.5em auto;gap:8px;align-items:start}
+.man-search{position:relative}
+.man-sug{position:absolute;z-index:20;left:0;right:0;top:100%;margin-top:2px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.15);max-height:280px;overflow:auto}
+.man-sug [role=option]{padding:7px 9px;cursor:pointer;display:grid;gap:1px;border-top:1px solid var(--grid)}
+.man-sug [role=option]:first-child{border-top:0}
+.man-sug [role=option][aria-selected=true],.man-sug [role=option]:hover{background:var(--soft)}
+.man-sug small{color:var(--muted);font-size:12px}
+.man-table input{padding:4px 6px}
+.man-table td:nth-child(3) input{width:6em;text-align:right}
+.man-new{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:8px}
+.man-table td:nth-child(4) input{min-width:8em}
