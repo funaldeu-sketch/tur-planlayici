@@ -65,7 +65,7 @@ async function untranslated(p) {
     await p.fill('#orderText', rows.join('\n')); await p.click('#loadOrders'); await p.waitForTimeout(800);
     const stops = await p.locator('#stopRows').innerText();
     check('D1: müşteri adları ekranda değişmez (Plaka, Kapat, Saat, Depo, Tur 5 Kiosk)', () => names.forEach(n => assert.ok(stops.includes(n), n)));
-    await p.click('#srcManual'); await p.waitForTimeout(200); await p.fill('#manQ', 'a'); await p.waitForTimeout(200); const sug = await p.locator('#manSug').innerText().catch(() => ''); await p.click('#srcFile');
+    await p.click('#srcManual'); await p.waitForTimeout(200); let sug = ''; for (const q of ['plaka', 'kapat', 'saat', 'kiosk']) { await p.fill('#manQ', q); await p.waitForTimeout(200); sug += (await p.locator('#manSug').innerText().catch(() => '')) + '\n'; } await p.click('#srcFile');
     check('D1c: elle girişte müşteri önerilerinde ad ve adres değişmez', () => ['Plaka', 'Kapat', 'Saat Weg 2', 'Plaka Allee 3', 'Kapat Gasse 5'].forEach(n => assert.ok(sug.includes(n), n)));
     check('D1b: ERP tur adları ekranda değişmez (Tur 3, KÖLN DEPO)', () => { assert.ok(stops.includes('Tur 3')); assert.ok(stops.includes('KÖLN DEPO')); });
     await p.click('#planBtn'); await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 }); await p.waitForTimeout(800);
@@ -79,6 +79,11 @@ async function untranslated(p) {
     check('D3b: maliyet tablosu kopyası Almanca', () => assert.ok(!/Araç|Şoför|Toplam|TOPLAM/.test(cost), cost.split('\n')[0]));
     const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#xlsxBtn')]); const f = path.join(require('os').tmpdir(), 'de-bulgu.xlsx'); await dl.saveAs(f);
     const X = require(path.join(ROOT, 'node_modules', 'xlsx')); const a = X.utils.sheet_to_json(X.readFile(f).Sheets[X.readFile(f).SheetNames[0]], { header: 1 }).flat().map(String);
+    const head = X.utils.sheet_to_json(X.readFile(f).Sheets[X.readFile(f).SheetNames[0]], { header: 1 })[0].map(String);
+    check('D5: tur planı Excel başlıkları Almanca (Depot, Tour, Kennzeichen)', () => { for (const h of ['Depo', 'Tur', 'Plaka']) assert.ok(!head.includes(h), h + ' başlığı Türkçe'); });
+    const [dl2] = await Promise.all([p.waitForEvent('download'), p.click('#repXlsx')]); const f2 = path.join(require('os').tmpdir(), 'de-bulgu-rapor.xlsx'); await dl2.saveAs(f2);
+    const wb2 = X.readFile(f2); const all2 = wb2.SheetNames.flatMap(n => X.utils.sheet_to_json(wb2.Sheets[n], { header: 1 }).flat().map(String));
+    check('D6: günlük rapor Excel\'inde Türkçe gün/başlık yok (Pazartesi…, Tur)', () => { assert.ok(!all2.some(v => /^(Pazartesi|Salı|Çarşamba|Perşembe|Cuma|Cumartesi|Pazar)$/.test(v)), 'Türkçe gün adı'); assert.ok(!all2.includes('Tur'), 'Tur başlığı'); });
     check('D4: Excel çıktısında müşteri ve tur verisi değişmez', () => { names.forEach(n => assert.ok(a.includes(n), n)); assert.ok(a.includes('Tur 3')); });
   } finally { await br.close(); app.kill(); mock.close(); if (!hadPlz) fs.unlinkSync(PLZ); }
   if (fails.length) process.exit(1);
