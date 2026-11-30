@@ -160,3 +160,5 @@ header .account a{color:inherit}
 .man-table td:nth-child(3) input{width:6em;text-align:right}
 .man-new{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:8px}
 .man-table td:nth-child(4) input{min-width:8em}
+#manualArea,.man-add>*{min-width:0}
+.man-table td{overflow-wrap:anywhere}

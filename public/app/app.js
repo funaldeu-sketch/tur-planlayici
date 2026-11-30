@@ -182,7 +182,8 @@ $('fleetPasteBtn').onclick=()=>{ const nf=parseFleet($('fleetPaste').value); if(
 let src=LS.get('tp_src','file')==='manual'?'manual':'file';
 let custList=LS.get('tp_customers',{});           // {anahtar:{cust,name,street,pk,city,country,tur}}
 let manOrders=LS.get('tp_man_orders',{});          // {tarih:[{k,kg,note}]}
-const custKey=r=>String(r.cust??'').trim()||('n:'+N(r.name));
+// numarasız müşteride ad + posta kodu: aynı adlı farklı şubeler (Köln, Bonn) ayrı kalır
+const custKey=r=>String(r.cust??'').trim()||('n:'+N(r.name)+'|'+N(String(r.pk??'').replace(/\s+/g,'')));
 const CUST_F=['cust','name','street','pk','city','country','tur'];
 function learnCustomers(rows){
   let n=0;
@@ -199,7 +200,9 @@ function saveMan(items){ const d=manDay(); if(items.length) manOrders[d]=items; 
   LS.set('tp_man_orders',manOrders); renderMan(); }
 function manualRows(){ return manItems().map(it=>{ const c=custList[it.k]; if(!c) return null;
   return {cust:c.cust||'', name:c.name, street:c.street||'', pk:c.pk, city:c.city, country:c.country||'', tur:c.tur||'', kg:String(it.kg).replace('.',','), note:it.note||''}; }).filter(Boolean); }
-function setSrc(m){ src=m; if(LS.get('tp_src','file')!==m) LS.set('tp_src',m); $('srcFile').setAttribute('aria-selected',m==='file'); $('srcManual').setAttribute('aria-selected',m==='manual');
+/* tarih ya da giriş yolu değişince önceki günün durakları ve planı ekranda kalmasın */
+function clearOrders(){ if(!stops.length && !plan) return; stops=[]; plan=null; lastRows=null; renderStops(); renderPlan(); $('orderMsg').hidden=true; $('checkBox').hidden=true; }
+function setSrc(m){ if(m!==src) clearOrders(); src=m; if(LS.get('tp_src','file')!==m) LS.set('tp_src',m); $('srcFile').setAttribute('aria-selected',m==='file'); $('srcManual').setAttribute('aria-selected',m==='manual');
   $('fileArea').hidden=m!=='file'; $('manualArea').hidden=m!=='manual'; if(m==='manual') renderMan(); }
 $('srcFile').onclick=()=>setSrc('file'); $('srcManual').onclick=()=>setSrc('manual');
 function manErr(t){ const e=$('manErr'); e.textContent=t||''; e.hidden=!t; }
@@ -259,9 +262,11 @@ $('mnSave').onclick=()=>{
   if(!r.name||!r.pk||!r.city){ manErr('Yeni müşteri için ad, posta kodu ve şehir gerekli.'); return; }
   const s=Core.groupStops([{...r,kg:'1'}],{planned:[],weekday:-1})[0]; const iss=Core.checkStop(s,PLZ).filter(x=>x.code!=='city');
   if(iss.length){ manErr(iss.map(x=>x.text).join('; ')); return; }
-  manErr(''); custList[custKey(r)]={...r}; LS.set('tp_customers',custList);
+  const k=custKey(r), old=custList[k];
+  if(old && CUST_F.some(f=>(old[f]||'')!==(r[f]||'')) && !confirm(`"${old.name}" (${[old.cust,old.street,old.pk+' '+old.city].filter(x=>String(x||'').trim()).join(', ')}) zaten kayıtlı. Bilgileri yeni girdiklerinizle güncellensin mi?`)) return;
+  manErr(''); custList[k]={...r}; LS.set('tp_customers',custList);
   ['mnName','mnCust','mnStreet','mnPk','mnCity','mnTur'].forEach(id=>$(id).value='');
-  $('manNewBox').open=false; pick=custKey(r); $('manQ').value=r.name; renderMan(); $('manKg').focus(); };
+  $('manNewBox').open=false; pick=k; $('manQ').value=r.name; renderMan(); $('manKg').focus(); };
 // müşteri listesi dosyası
 $('custFile').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
   readGridFile(f,(err,grid)=>{ if(err){ manErr('Dosya okunamadı: '+err.message); return; }
@@ -307,7 +312,7 @@ function readOrders(silent){
   }catch(e){ box.className='msg err'; box.hidden=false; box.textContent=e.message; }
 }
 $('loadOrders').onclick=()=>{ lastGrid=null; readOrders(); };
-$('date').addEventListener('change',()=>{ if(src==='manual') renderMan(); else if(lastGrid) readOrders(); });
+$('date').addEventListener('change',()=>{ if(src==='manual'){ clearOrders(); renderMan(); } else if(lastGrid) readOrders(); });
 $('orderText').addEventListener('input',()=>{ lastGrid=null; });
 function readGridFile(f,cb){ const rd=new FileReader();
   if(/\.xlsx?$/i.test(f.name)){ rd.onload=()=>{ try{ const wb=XLSX.read(rd.result,{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; cb(null, XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}).map(r=>r.map(c=>typeof c==='number'?c:String(c).trim())), null); }catch(err){ cb(err); } }; rd.readAsArrayBuffer(f); }
