@@ -16,7 +16,9 @@ ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık
 
 ## Önerilen sunucu
 
-Almanya + komşu ülkeler için 16 GB bellekli, en az 160 GB diskli bir sunucu (ör. Hetzner Cloud, Nürnberg/Falkenstein). Rota verisinin ilk hazırlığı 12-16 GB bellek ister; daha küçük sunucuda betik geçici takas alanı açar (daha yavaş). Hetzner yedekleme seçeneği (sunucu fiyatının +%20'si) ayrıca açılabilir.
+- **Pilot:** yalnız Almanya (`BOLGELER` varsayılanı) için 8 GB bellekli, en az 80 GB diskli bir sunucu (Hetzner Cloud, Nürnberg/Falkenstein). Rota verisinin hazırlığında betik geçici takas alanı açar (daha yavaş ama tek seferlik).
+- **Almanya + komşu ülkeler:** 16 GB bellek, en az 160 GB disk.
+- Sunucu Hetzner panelinden sonradan büyütülebilir (kısa kesinti, veri kaybı yok). Hetzner yedekleme seçeneği (sunucu fiyatının +%20'si) ayrıca açılabilir.
 
 ## Kurulum
 
