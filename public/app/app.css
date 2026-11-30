@@ -104,3 +104,22 @@ table.rep td.kg{text-align:right;font-family:var(--f-mono);font-weight:600;white
 
 header .account{font-size:13px;color:var(--muted,#5d6b78)}
 header .account a{color:inherit}
+
+/* kurulum sihirbazı */
+.wiz-back{position:fixed;inset:0;background:rgba(10,16,22,.55);display:grid;place-items:center;padding:16px;z-index:5000;overflow:auto}
+.wiz{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;width:100%;max-width:760px;padding:20px;display:grid;gap:14px}
+.wiz h2{margin:0}
+.wiz-steps{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted)}
+.wiz-steps .on{color:var(--ink);font-weight:600;border-bottom:2px solid var(--accent)}
+.wiz-steps .done{color:var(--ok)}
+.wiz-body{display:grid;gap:10px}
+.wiz-body p{margin:0}
+.wiz-t{width:100%;border-collapse:collapse}
+.wiz-t th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:4px}
+.wiz-t td{padding:3px 4px}
+.wiz-body > button{justify-self:start}
+.wiz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.wiz-grid label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.wiz-nav{display:flex;align-items:center;gap:8px}
+.wiz-nav span{flex:1}
+@media (max-width:560px){.wiz{padding:14px}.wiz-nav .primary{font-size:16px;padding:8px 12px}}
