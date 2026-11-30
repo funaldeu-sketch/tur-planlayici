@@ -4,6 +4,7 @@ const path = require('path');
 const { pool, migrate } = require('./db');
 const auth = require('./auth');
 const services = require('./services');
+const legal = require('./legal');
 
 const PUB = path.join(__dirname, '..', 'public');
 const DEFAULT_PROFILE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'profiles', 'default.json'), 'utf8'));
@@ -138,6 +139,7 @@ const vendor = { leaflet: 'leaflet/dist', xlsx: 'xlsx/dist', protomaps: 'protoma
 for (const [url, dir] of Object.entries(vendor)) app.use('/vendor/' + url, express.static(path.join(NM, dir), { maxAge: '30d', index: false }));
 
 app.use(services.router);
+app.use(legal.router);
 
 app.use((req, res) => res.status(404).type('text').send('Sayfa bulunamadı'));
 app.use((err, req, res, _next) => {
