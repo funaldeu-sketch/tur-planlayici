@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { pool, migrate } = require('./db');
 const auth = require('./auth');
+const services = require('./services');
 
 const PUB = path.join(__dirname, '..', 'public');
 const DEFAULT_PROFILE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'profiles', 'default.json'), 'utf8'));
@@ -10,7 +11,7 @@ const STATE_KEY = /^tp_[a-z0-9_]{1,40}$/;
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 'loopback');
+app.set('trust proxy', process.env.TRUST_PROXY || 'loopback'); // Docker'da Caddy arkasında: uniquelocal
 
 app.use((req, res, next) => {
   res.set({
@@ -95,6 +96,7 @@ app.get('/uygulama', auth.requireUser(false), async (req, res, next) => {
       user: { email: req.user.email, role: req.user.role },
       profile: c.rows[0].profile || {},
       state,
+      services: services.info(),
     };
     res.set('Cache-Control', 'no-store');
     res.type('html').send(APP_HTML.replace('/*BOOT*/null', () => safeJson(boot)));
@@ -128,6 +130,14 @@ app.put('/api/state', auth.requireUser(true), sameApp, async (req, res, next) =>
 /* Statik dosyalar (planlayıcı kodu, stil, giriş sayfası stili). Firma verisi içermez. */
 app.use('/app', express.static(path.join(PUB, 'app'), { index: false, maxAge: '1h' }));
 app.use('/static', express.static(path.join(PUB, 'static'), { maxAge: '1h' }));
+
+/* Tarayıcı kütüphaneleri ve yazı tipleri kendi sunucumuzdan (dış CDN ve Google Fonts yok: GDPR) */
+const NM = path.join(__dirname, '..', 'node_modules');
+const vendor = { leaflet: 'leaflet/dist', xlsx: 'xlsx/dist', protomaps: 'protomaps-leaflet/dist',
+  'fonts/barlow-condensed': '@fontsource/barlow-condensed', 'fonts/ibm-plex-sans': '@fontsource/ibm-plex-sans', 'fonts/ibm-plex-mono': '@fontsource/ibm-plex-mono' };
+for (const [url, dir] of Object.entries(vendor)) app.use('/vendor/' + url, express.static(path.join(NM, dir), { maxAge: '30d', index: false }));
+
+app.use(services.router);
 
 app.use((req, res) => res.status(404).type('text').send('Sayfa bulunamadı'));
 app.use((err, req, res, _next) => {
