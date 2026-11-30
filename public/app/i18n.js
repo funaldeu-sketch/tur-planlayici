@@ -183,6 +183,10 @@
     'Durağı başka tura taşı (ya da satırı sürükleyip başka turun üzerine bırakın)': 'Stopp auf eine andere Tour verschieben (oder die Zeile auf eine andere Tour ziehen)',
     "WSC alımı genelde çarşamba veya perşembe; işaretlenince HTL satırı 'HTL +WSC+HTL' olur": "WSC-Abholung meist mittwochs oder donnerstags; markiert wird die HTL-Zeile zu 'HTL +WSC+HTL'",
     'K AB 123\t12000\tAHMET MEHMET\nK AB 456\t3500\tALI (DEPO 2)': 'K AB 123\t12000\tAHMET MEHMET\nK AB 456\t3500\tALI (DEPOT 2)',
+    'Tur Listesi': 'Tourenliste', 'KG Raporu': 'kg-Bericht', 'Maliyet': 'Kosten', 'Plaka': 'Kennzeichen', 'PK': 'PLZ', 'BelgeNo': 'Belegnr.',
+    'YIL': 'JAHR', 'AY': 'MONAT', 'HAFTA': 'WOCHE', 'TONAJ': 'TONNAGE', 'Top Km': 'Gesamt km',
+    'Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı.': 'Die Adressdienste antworten gerade nicht. Gespeicherte Kunden wurden mit gespeichertem Standort geplant.',
+    '(en yakın depo)': '(nächstes Depot)',
     '(arandı / bu hafta yok)': '(angerufen / diese Woche nicht)', '(arandı / bu hafta yok işaretle)': '(als angerufen / diese Woche nicht markieren)',
   }, pat: [
     ['Tur gününde olmayanları çıkar ({0})', 'Stopps ohne Tourtag entfernen ({0})'],
@@ -212,7 +216,6 @@
     ['· {0} durak · {1} kg', '· {0} Stopps · {1} kg'], ['Tur günü değil (normal günü: {0})', 'Kein Tourtag (üblich: {0})'],
     ['En geç {0}', 'Spätestens {0}'], ['Açılış {0}', 'Öffnung {0}'], ['Durak süresi {0}', 'Standzeit {0}'], ['{0} arası', '{0}'], ['en geç {0}', 'spätestens {0}'], ['ağırlık nottan {0}', 'Gewicht aus Notiz {0}'],
     ['{0} deposunun adresi bulunamadı; adresi "Sokak No, PK Şehir, Ülke" şeklinde yazın.', 'Adresse von Depot {0} nicht gefunden; bitte als „Straße Nr., PLZ Ort, Land“ eingeben.'],
-    ['Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı{0}', 'Die Adressdienste antworten gerade nicht. Gespeicherte Kunden wurden mit gespeichertem Standort geplant{0}'],
     ['En yakın depo: {0} (merkez planlamıyor)', 'Nächstes Depot: {0} (wird nicht zentral geplant)'],
     ['{0} deposunda aktif araç yok; {1} durak planlanamadı. Araç listesine {2} aracı ekleyin.', 'Depot {0} hat kein aktives Fahrzeug; {1} Stopps nicht geplant. Fügen Sie ein Fahrzeug für {2} hinzu.'],
     ['{0} deposunda bugün çalışan şoför yok; {1} durak planlanamadı.', 'Depot {0} hat heute keinen arbeitenden Fahrer; {1} Stopps nicht geplant.'],
@@ -238,6 +241,10 @@
     // şoför föyü (panoya kopyalanan metin)
     ['TUR {0} — {1} deposu — {2}', 'TOUR {0} — Depot {1} — {2}'], ['Araç: {0} · Şoför: {1}', 'Fahrzeug: {0} · Fahrer: {1}'],
     ['Çıkış: {0} {1} depo', 'Abfahrt: {0} Depot {1}'], ['Dönüş: ~{0} · {1} km · {2} kg', 'Rückkehr: ~{0} · {1} km · {2} kg'], ['Rota: {0}', 'Route: {0}'],
+    ['2. SEFER (Tur {0} dönüşünden sonra)', '2. FAHRT (nach Rückkehr von Tour {0})'],
+    ['hedef {0} dk', 'Ziel {0} Min.'], ['Belge: {0}', 'Beleg: {0}'], ['NOT: {0}', 'NOTIZ: {0}'],
+    ['{0} yeni adres bulunamadı (durak listesinde koordinat girin).', '{0} neue Adressen nicht gefunden (Koordinaten in der Stoppliste eintragen).'],
+    ["{0}'dan sonra", 'ab {0}'], ['{0} palet', '{0} Paletten'], ['{0}–{1} arası', '{0}–{1}'],
     // genel kalıplar en sonda (parçalar ayrı ayrı çevrilir)
     ['{0} · {1} · {2}', '{0} · {1} · {2}'], ['{0} · {1}', '{0} · {1}'], ['{0} *', '{0} *'],
   ] };
@@ -251,7 +258,13 @@
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const PAT = DE.pat.map(([k, v]) => [new RegExp('^' + reEsc(sq(k)).replace(/\\\{(\d)\\\}/g, '(.+?)') + '$', 's'), v, k]);
 
+  // Müşteri/ERP verisi (ad, şehir, tur adı, plaka, şoför, not…) asla çevrilmez. Uygulama veri listesini setData ile verir.
+  let dataFn = null, dataSet = null;
+  const isData = x => { if (!dataFn) return false; if (!dataSet) { dataSet = new Set(); try { for (const v of dataFn()) if (v != null && v !== '') dataSet.add(sq(String(v))); } catch (e) { console.error("i18n veri", e); } } return dataSet.has(x); };
+  const dataChanged = () => { dataSet = null; };
+
   function one(s, d = 0) {
+    if (isData(s)) return null;
     if (EX.has(s)) return EX.get(s);
     if (d > 3) return null;
     for (const [re, v, k] of PAT) {
@@ -279,6 +292,9 @@
     return hit ? r : null;
   }
   const t = s => (lang === 'de' ? (tx(s) ?? s) : s);
+  // Kaynakta biçimlendirme: f('Çıkış: {0} {1} depo', a, b). Değerler (müşteri verisi) çeviriden geçmez.
+  const PK = new Map(DE.pat.map(([k, v]) => [k, v]));
+  const f = (k, ...a) => (lang === 'de' ? (PK.get(k) ?? EX.get(sq(k)) ?? k) : k).replace(/\{(\d)\}/g, (_, i) => (a[+i] == null ? '' : a[+i]));
   // Çok satırlı metin (panoya kopyalanan şoför föyü vb.)
   const tLines = s => (lang === 'de' ? String(s).split('\n').map(l => { const m = l.match(/^(\s*)(.*?)(\s*)$/); const r = m[2] ? tx(m[2]) : null; return r == null ? l : m[1] + r + m[3]; }).join('\n') : s);
 
@@ -309,6 +325,7 @@
     const tt = tx(document.title); if (tt) document.title = tt;
     walk(document.body);
     new MutationObserver(ms => {
+      dataChanged();
       for (const m of ms) {
         if (m.type === 'characterData') trText(m.target);
         else if (m.type === 'attributes') trEl(m.target);
@@ -318,14 +335,6 @@
     // tarayıcı pencereleri
     const c = window.confirm, a = window.alert;
     window.confirm = m => c.call(window, tLines(m)); window.alert = m => a.call(window, tLines(m));
-    // Excel dışa aktarma: sözlükte olan hücreleri (başlıklar, sabit etiketler) çevir; müşteri verisine dokunmaz
-    const xl = () => {
-      const U = window.XLSX && XLSX.utils; if (!U || U.__i18n) return; U.__i18n = true;
-      const aoa = U.aoa_to_sheet, app = U.book_append_sheet;
-      U.aoa_to_sheet = (rows, o) => aoa.call(U, rows.map(r => Array.isArray(r) ? r.map(v => (typeof v === 'string' ? (tx(v) ?? v) : v)) : r), o);
-      U.book_append_sheet = (wb, ws, name, ...r) => app.call(U, wb, ws, typeof name === 'string' ? (tx(name) ?? name).slice(0, 31) : name, ...r);
-    };
-    xl(); window.addEventListener('load', xl);
   }
 
   async function setLang(l) {
@@ -349,7 +358,7 @@
     });
   }
 
-  window.I18N = { lang, t, tx, tLines, setLang };
+  window.I18N = { lang, t, tx, tLines, f, setLang, setData: fn => { dataFn = fn; dataSet = null; }, dataChanged };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { picker(); start(); });
   else { picker(); start(); }
 })();
