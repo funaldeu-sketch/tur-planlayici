@@ -529,7 +529,7 @@ async function runPlan(){
     // 1) depo konumları (en yakın depo hesabı için hepsi)
     status('Depo konumları bulunuyor…',2);
     const KNOWN=P.knownCoords||{};
-    for(const d of depots){ d.pos = KNOWN[N(d.addr)] || (d.addr? await geocodeAddr(d.addr) : null); if(!d.pos && d.plan) warn.push(`${d.key} deposunun adresi bulunamadı; adresi "Sokak No, PK Şehir, Ülke" şeklinde yazın.`); }
+    for(const d of depots){ d.pos = KNOWN[N(d.addr)] || (d.addr? await geocodeAddr(d.addr) : null); if(!d.pos && d.plan) warn.push(f_('{0} deposunun adresi bulunamadı; adresi "Sokak No, PK Şehir, Ülke" şeklinde yazın.',d.key)); }
     // 2) durak konumları
     const todo=stops.filter(s=>s.include);
     await Promise.all([...new Set(todo.map(s=>s.cc))].map(loadPlz));
@@ -575,10 +575,10 @@ async function runPlan(){
         else if(drv){ htl={name:($('htlName').value||'HTL').trim(), driver:drv, time:clockOf($('htlTime').value,11), vehicle:null};
           avail=new Set([...avail].filter(k=>k!==N(drv)));
           if(wd>=3 && wd<=5 && tir && (tir.drivers||[]).some(x=>N(x)===N(drv))){ htl.vehicle=tir; veh=veh.filter(v=>v!==tir); } }
-        else warn.push('HTL alımı için uygun şoför yok.');
+        else warn.push(t_('HTL alımı için uygun şoför yok.'));
       }
-      if(!veh.length){ warn.push(`${d.key} deposunda aktif araç yok; ${ok.length} durak planlanamadı. Araç listesine ${d.key} aracı ekleyin.`); continue; }
-      if(!Core.maxTours(veh,avail)){ warn.push(`${d.key} deposunda bugün çalışan şoför yok; ${ok.length} durak planlanamadı.`); continue; }
+      if(!veh.length){ warn.push(f_('{0} deposunda aktif araç yok; {1} durak planlanamadı. Araç listesine {2} aracı ekleyin.',d.key,ok.length,d.key)); continue; }
+      if(!Core.maxTours(veh,avail)){ warn.push(f_('{0} deposunda bugün çalışan şoför yok; {1} durak planlanamadı.',d.key,ok.length)); continue; }
       const dp={...d.pos,name:d.key+' depo'}; ok.forEach(x=>{ x.far=Core.hav(dp,x)>180; });
       // Aynı adres (50 m içi) = tek durak (kullanıcı, 19.11.2026): planlama boyunca bölünmez; ek her müşteri +10 dk
       const SAME_EXTRA=10/60, cl=[];
@@ -593,7 +593,7 @@ async function runPlan(){
       try{ const t=await osrmTable(pts);
         D=t.distances.map((r,i)=>r.map((v,j)=>v==null? Core.hav(pts[i],pts[j])*1.3 : v/1000));
         T=t.durations.map((r,i)=>r.map((v,j)=>v==null? Core.hav(pts[i],pts[j])*1.3/70 : v/3600));
-      }catch(e){ road=false; D=pts.map(a=>pts.map(b=>Core.hav(a,b)*1.3)); T=D.map(r=>r.map(v=>v/70)); warn.push(`${d.key}: yol servisine ulaşılamadı, mesafeler tahmini.`); }
+      }catch(e){ road=false; D=pts.map(a=>pts.map(b=>Core.hav(a,b)*1.3)); T=D.map(r=>r.map(v=>v/70)); warn.push(f_('{0}: yol servisine ulaşılamadı, mesafeler tahmini.',d.key)); }
       const dF=1+Math.max(0,+$('drivePct').value||0)/100; T=T.map(r=>r.map(v=>v*dF)); // gerçek sürüş, harita tahmininden uzun
       const kg=pts.map((p,i)=>i?p.kg:0), first=pts.map((p,i)=>i?p.first:false);
       const tg=new Map(); pts.forEach((s,k)=>{ if(!k) return; const g=Core.tourKey(s.turs&&s.turs[0]||s.tur)||'(tursuz)'; if(!tg.has(g)) tg.set(g,[]); tg.get(g).push(k); });
@@ -627,15 +627,15 @@ async function runPlan(){
         const freeDr=v=>(v.drivers||[]).find(x=>avail.has(N(x)) && !busy.has(N(x)));
         if(htl.vehicle){ htl.driver=freeDr(htl.vehicle)||''; }
         else { const cand=veh.map((v,i)=>({v,i})).filter(o=>!usedV.has(o.i) && freeDr(o.v)).sort((a,b)=>b.v.cap-a.v.cap)[0]; if(cand){ htl.vehicle=cand.v; htl.driver=freeDr(cand.v); } }
-        if(!htl.driver) warn.push('HTL için boşta şoför kalmadı; tur listesindeki HTL satırına şoförü yazın.'); }
-      if(htl && !htl.vehicle && !htl.auto){ const used=new Set(routes.map(r=>r.v)); const free=veh.filter((v,i)=>!used.has(i) && (v.drivers||[]).some(x=>N(x)===N(htl.driver))).sort((a,b)=>b.cap-a.cap); htl.vehicle=free[0]||null; if(!htl.vehicle) warn.push('HTL alımı için boş araç kalmadı.'); }
+        if(!htl.driver) warn.push(t_('HTL için boşta şoför kalmadı; tur listesindeki HTL satırına şoförü yazın.')); }
+      if(htl && !htl.vehicle && !htl.auto){ const used=new Set(routes.map(r=>r.v)); const free=veh.filter((v,i)=>!used.has(i) && (v.drivers||[]).some(x=>N(x)===N(htl.driver))).sort((a,b)=>b.cap-a.cap); htl.vehicle=free[0]||null; if(!htl.vehicle) warn.push(t_('HTL alımı için boş araç kalmadı.')); }
       groups.push(grp);
     }
     let ci=0; groups.forEach(g=>g.routes.forEach(r=>{ r.color=COLORS[ci++%COLORS.length]; r.g=g; }));
     plan={groups,maxH,maxHFar,openH:clockOf($('openT').value,7),date:$('date').value,depart:$('depart').value};
     renderPlan();
-    if(missing) warn.push(`${missing} durağın konumu bulunamadı ve plana alınmadı. Durak listesinde koordinat girin.`);
-    if(movedAway.length) warn.push(`Listede olmayan turdan ${movedAway.length} müşteri, en yakın depo planlamaya kapalı olduğu için alınmadı: ${movedAway.join(', ')}.`);
+    if(missing) warn.push(f_('{0} durağın konumu bulunamadı ve plana alınmadı. Durak listesinde koordinat girin.',missing));
+    if(movedAway.length) warn.push(f_('Listede olmayan turdan {0} müşteri, en yakın depo planlamaya kapalı olduğu için alınmadı: {1}.',movedAway.length,movedAway.join(', ')));
     const nT=groups.reduce((s,g)=>s+g.routes.length,0);
     status(warn.length? warn.join(' ') : `Plan hazır: ${groups.map(g=>`${g.depot.key} ${g.routes.length} tur`).join(', ')}.`, null, warn.length?'warn':'ok');
     if(!nT && !warn.length) status('Planlanacak tur çıkmadı.',null,'warn');

@@ -90,8 +90,10 @@ async function untranslated(p) {
     // birleşik mesajlarda bir kalıbın {0}'ı önceki cümleleri yutmamalı
     const bir = await p.evaluate(() => [
       I18N.t('8 satır okundu (elle giriş) → 8 müşteri. Planlanacak: 8 durak, 800 kg. 8 durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).'),
-      I18N.t('Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı. KÖLN deposunda aktif araç yok; 3 durak planlanamadı. Araç listesine KÖLN aracı ekleyin.')]);
+      I18N.t('Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı. KÖLN deposunda aktif araç yok; 3 durak planlanamadı. Araç listesine KÖLN aracı ekleyin.'),
+      I18N.t('Die Adressdienste antworten gerade nicht. Gespeicherte Kunden wurden mit gespeichertem Standort geplant. KÖLN deposunda aktif araç yok; 3 durak planlanamadı. Araç listesine KÖLN aracı ekleyin.')]);
     assert.strictEqual(bir[0], '8 Zeilen eingelesen (manuelle Eingabe) → 8 Kunden. Zu planen: 8 Stopps, 800 kg. Bei 8 Stopps gibt es Adressprobleme (siehe Datenprüfung).');
+    assert.strictEqual(bir[2], bir[1]);
     assert.strictEqual(bir[1], 'Die Adressdienste antworten gerade nicht. Gespeicherte Kunden wurden mit gespeichertem Standort geplant. Depot KÖLN hat kein aktives Fahrzeug; 3 Stopps nicht geplant. Fügen Sie ein Fahrzeug für KÖLN hinzu.');
     assert.strictEqual(await p.locator('a[href="/cikis"]').innerText(), 'Abmelden');
     await p.fill('#manQ', 'Mar'); await p.waitForTimeout(200); note('oneri', await untranslated(p));

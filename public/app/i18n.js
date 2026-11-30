@@ -290,7 +290,7 @@
     if (EX.has(core)) return one(core);
     // Birleşik mesaj: her konumdan başlayıp en uzun çevrilebilen cümle dizisini al
     // (böylece bir kalıbın {0}'ı önceki cümleleri yutamaz)
-    const out = []; let hit = false, all = true;
+    const out = []; let hit = false;
     for (let i = 0; i < parts.length;) {
       let done = false;
       for (let j = parts.length; j > i; j--) {
@@ -299,11 +299,9 @@
         // birden çok cümleyi ancak kalıbın kendisi o kadar cümleyse kabul et
         if (r != null && (j - i === 1 || nSent(lastKey) === j - i)) { out.push(r); hit = true; i = j; done = true; break; }
       }
-      if (!done) { out.push(parts[i]); all = false; i++; }
+      if (!done) { out.push(parts[i]); i++; }
     }
-    if (all) return out.join(' ');
-    const w = one(core);
-    return w != null ? w : hit ? out.join(' ') : null;
+    return hit ? out.join(' ') : null;
   }
 
   // t(): uygulamanın kendi kaynak metni (veri değil); veri korumasına takılmaz
