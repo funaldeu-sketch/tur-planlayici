@@ -22,6 +22,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000'; const H = { 'X-Reques
   const stops = await p.locator('#stopRows tr').count();
   check('E2: elle modda tarih değişince önceki günün durakları planlamada kalmaz', () => assert.strictEqual(stops, 0));
   await p.fill('#date', d0); await p.dispatchEvent('#date', 'change');
+  await p.click('#manNewBox summary'); await p.fill('#mnName', 'Bäckerei Konditorei Yildiz GmbH'); await p.fill('#mnCust', '100245'); await p.fill('#mnPk', '50667'); await p.fill('#mnCity', 'Köln'); await p.click('#mnSave'); await p.fill('#manKg', '1250,5'); await p.press('#manKg', 'Enter');
   await p.setViewportSize({ width: 375, height: 800 }); await p.waitForTimeout(200);
   const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check('E3: 375 px telefonda yatay taşma yok', () => assert.ok(over <= 0, 'taşma ' + over + ' px'));
