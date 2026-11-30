@@ -17,7 +17,7 @@ services:
       DATABASE_URL: postgres://tur:${DB_SIFRE}@db/tur_planlayici
       TRUST_PROXY: uniquelocal
       OSRM_URL: http://osrm:5000
-      GEOCODER_URL: ${GEOCODER_URL:-}
+      GEOCODER_URL: http://photon:2322
       PMTILES_FILE: /data/harita/harita.pmtiles
     volumes:
       - ${VERI:-/srv/tur}/plz:/app/public/app/plz
@@ -52,10 +52,9 @@ services:
       - ${VERI:-/srv/tur}/osrm:/data:ro
     networks: [ic]
 
-  # Adres arama (Photon). İsteğe bağlı: "docker compose --profile adres up -d" ve .env'de GEOCODER_URL=http://photon:2322
+  # Adres arama (Photon, OpenStreetMap). Bulamadığı adreslerde uygulama posta kodu tablosuna düşer; dışarı istek gitmez.
   photon:
     logging: *kayit
-    profiles: [adres]
     image: eclipse-temurin:21-jre
     restart: unless-stopped
     working_dir: /photon

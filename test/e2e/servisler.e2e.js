@@ -40,7 +40,7 @@ const mock = http.createServer((req, res) => {
 
     const html = await (await get('/uygulama')).text();
     const boot = JSON.parse(html.match(/window\.__BOOT=(\{.*?\});\s*<\/script>|__BOOT\s*=\s*(\{.*\})/s).slice(1).find(Boolean));
-    assert.deepStrictEqual(boot.services, { route: true, geocode: true, tiles: '/harita/harita.pmtiles' });
+    assert.deepStrictEqual(boot.services, { strict: false, route: true, geocode: true, tiles: '/harita/harita.pmtiles' });
     assert.ok(!/googleapis|cdnjs/.test(html), 'dış CDN kalmamalı');
 
     const t = await get('/api/osrm/table/v1/driving/6.95,50.94;7.1,50.73?annotations=distance,duration&evil=1');
@@ -49,13 +49,15 @@ const mock = http.createServer((req, res) => {
     assert.strictEqual((await get('/api/osrm/route/v1/driving/6.95,50.94;7.1,50.73?overview=simplified&geometries=geojson')).status, 200);
     assert.strictEqual((await get('/api/osrm/table/v1/driving/x;../../etc')).status, 400);
     assert.strictEqual((await get('/api/osrm/nearest/v1/driving/6.95,50.94')).status, 404);
+    assert.strictEqual((await get('/api/osrm/table/v1/driving/6.95,95.5;7.1,50.73')).status, 400, 'enlem aralık dışı');
+    assert.strictEqual((await get('/api/osrm/table/v1/driving/190.0,50.9;7.1,50.73')).status, 400, 'boylam aralık dışı');
 
     const g = await get('/api/geocode?q=' + encodeURIComponent('Hohe Str. 1, 50667 Köln'));
-    assert.strictEqual(g.status, 200); assert.strictEqual((await g.json()).features[0].geometry.coordinates[1], 50.94);
+    assert.strictEqual(g.status, 200); assert.strictEqual(g.headers.get('content-type').split(';')[0], 'application/json'); assert.strictEqual((await g.json()).features[0].geometry.coordinates[1], 50.94);
     assert.ok(seen.some(u => u.startsWith('/api?q=Hohe') && u.includes('lang=de')));
 
     const pm = await get('/harita/harita.pmtiles', { range: 'bytes=0-6' });
-    assert.strictEqual(pm.status, 206); assert.strictEqual(await pm.text(), 'PMTiles');
+    assert.strictEqual(pm.status, 206); assert.match(pm.headers.get('cache-control'), /private/); assert.strictEqual(await pm.text(), 'PMTiles');
 
     for (const u of ['/vendor/leaflet/leaflet.js', '/vendor/xlsx/xlsx.full.min.js', '/vendor/protomaps/protomaps-leaflet.js', '/vendor/fonts/ibm-plex-sans/400.css', '/vendor/fonts/barlow-condensed/600.css'])
       assert.strictEqual((await fetch(B + u)).status, 200, u);
