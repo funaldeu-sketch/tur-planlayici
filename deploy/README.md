@@ -1,13 +1,15 @@
 # Sunucu kurulumu (Aşama 4)
 
 Hepsi tek sunucuda, Almanya'da (Hetzner) çalışır. Müşteri adresleri ve rotalar dışarıdaki bir servise gönderilmez.
+Üretimde (`NODE_ENV=production`) tarayıcı hiçbir durumda dış harita, adres ya da rota servisine gitmez: bir servis yoksa
+ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık bir hata verir.
 
 | Servis | Ne yapar | Veri kaynağı |
 | --- | --- | --- |
 | `app` | Uygulama (Node.js) | — |
 | `db` | PostgreSQL 16, firma ve kullanıcı verisi | — |
 | `osrm` | Yol mesafesi, süre ve rota | OpenStreetMap (Geofabrik), ODbL |
-| `photon` (isteğe bağlı) | Adres → koordinat | OpenStreetMap (GraphHopper Photon verisi), ODbL |
+| `photon` | Adres → koordinat (`PHOTON_ULKE`, varsayılan Almanya) | OpenStreetMap (GraphHopper Photon verisi), ODbL |
 | `caddy` | HTTPS (Let's Encrypt), sıkıştırma | — |
 | Harita dosyası | Harita görüntüsü (Protomaps, `app` üzerinden) | OpenStreetMap, ODbL |
 | Posta kodu tablosu | Posta kodu → koordinat, şehir kontrolü | GeoNames, CC BY 4.0 |
@@ -33,11 +35,12 @@ Harita, rota ve posta kodu verisini yenileme (ayda bir yeterli): `sudo bash depl
 
 ## Yedek
 
-`deploy/yedek.sh` her gece 03:15'te veritabanını `VERI/yedek` klasörüne alır ve 14 gün saklar. `.env`'de `YEDEK_HEDEF` verilirse (ör. Hetzner Storage Box) oraya da kopyalar. Geri yükleme komutu betiğin başında yazılı.
+`deploy/yedek.sh` her gece 03:15'te veritabanını `VERI/yedek` klasörüne alır, dökümün tam olduğunu doğrular ve 14 gün saklar. `.env`'de `YEDEK_HEDEF` verilirse (ör. Hetzner Storage Box) oraya da kopyalar; uzaktaki dosyalar hiç silinmez ya da değiştirilmez. `YEDEK_AGE_ALICI` verilirse uzak kopya `age` ile şifrelenir (gizli anahtar sunucuda tutulmaz). Geri yükleme komutları betiğin başında yazılı.
 
 ## Kurulumda doğrulanacaklar
 
 Bu dosyalar internet erişimi kısıtlı bir ortamda yazıldı; ilk kurulumda şunlar kontrol edilmeli:
 - `go-pmtiles` sürüm ve dosya adı (`kurulum.sh` içinde `harita`).
-- Photon sürümü ile GraphHopper veri dosyasının uyumu (`adres`). Photon kullanılmazsa adres arama posta kodu tablosuna ve
-  kayıtlı konumlara dayanır; sokak düzeyinde konum için Photon önerilir.
+- Photon sürümü ile GraphHopper veri dosyasının uyumu (`adres`). Photon tek ülke verisiyle çalışır; diğer ülkelerdeki
+  adresler posta kodu merkezine yerleşir (Durak listesinde düzeltilebilir).
+- Veri yenileme (`kurulum.sh veri`) yeni veriyi ayrı klasörde hazırlar; servisler yalnız sonda kısa bir an yeniden başlar.
