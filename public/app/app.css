@@ -123,3 +123,21 @@ header .account a{color:inherit}
 .wiz-nav{display:flex;align-items:center;gap:8px}
 .wiz-nav span{flex:1}
 @media (max-width:560px){.wiz{padding:14px}.wiz-nav .primary{font-size:16px;padding:8px 12px}}
+
+/* sütun eşleştirme ve veri kontrolü */
+.colmap{border:1px solid var(--accent);border-radius:6px;padding:12px;display:grid;gap:10px;background:var(--soft)}
+.colmap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.checks{display:grid;gap:8px;max-height:360px;overflow:auto}
+.chk-row{display:grid;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+.chk-row .iss{font-size:12.5px}
+.chk-row .row{gap:6px;flex-wrap:wrap}
+.chk-row select,.chk-row input{width:auto}
+
+/* sütun eşleştirme ve veri kontrolü */
+.colmap{border:1px solid var(--accent);border-radius:6px;padding:12px;display:grid;gap:10px;background:var(--soft)}
+.colmap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.checks{display:grid;gap:8px;max-height:360px;overflow:auto}
+.chk-row{display:grid;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+.chk-row .iss{font-size:12.5px}
+.chk-row .row{gap:6px;flex-wrap:wrap}
+.chk-row select,.chk-row input{width:auto}

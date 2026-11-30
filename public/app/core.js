@@ -27,25 +27,68 @@ function splitText(text){
   return lines.map(l=>{ if(sep==='\t') return l.split('\t').map(c=>c.trim());
     const out=[]; let cur='',q=false; for(const ch of l){ if(ch==='"'){q=!q;continue;} if(ch===sep&&!q){out.push(cur);cur='';} else cur+=ch; } out.push(cur); return out.map(c=>c.trim()); });
 }
-function gridToRows(grid){
+/* Sipariş tablosunun alanları (sütun eşleştirme ekranı için) */
+const FIELDS=[['cust','Müşteri no'],['name','Müşteri adı',1],['country','Ülke'],['pk','Posta kodu',1],['city','Şehir',1],['street','Sokak / adres'],['tur','Tur'],['kg','Ağırlık (kg)',1],['belge','Belge no'],['date','Teslim tarihi'],['note','Not']];
+const rowsFrom=(grid,h,map)=>grid.slice(h+1).map(r=>{ const o={}; for(const k in map) o[k]=r[map[k]]??''; return o; }).filter(o=>Object.values(o).some(v=>String(v).trim()!==''));
+/* saved: firmanın kaydettiği eşleştirme {headerRow, cols:{alan:sütunNo}, heads:{alan:normBaşlık}} */
+function gridToRows(grid, saved){
+  if(saved && saved.cols && saved.cols.name!=null){
+    // önce kayıtlı başlık adlarıyla ara (sütun sırası değişmiş olabilir), olmazsa kayıtlı sütun numaraları
+    if(saved.heads && Object.keys(saved.heads).length){
+      for(let h=0; h<Math.min(5,grid.length); h++){
+        const head=grid[h].map(norm), map={}; let ok=true;
+        for(const k in saved.heads){ const i=head.indexOf(saved.heads[k]); if(i<0){ ok=false; break; } map[k]=i; }
+        if(ok) return {via:'kayıtlı eşleştirme', rows:rowsFrom(grid,h,map), headerRow:h, map};
+      }
+    }
+    if(saved.headerRow!=null && saved.headerRow<grid.length){
+      const width=Math.max(0,...grid.slice(0,10).map(r=>r.length));
+      if(Object.values(saved.cols).every(i=>i<width)) return {via:'kayıtlı eşleştirme', rows:rowsFrom(grid,saved.headerRow,saved.cols), headerRow:saved.headerRow, map:{...saved.cols}};
+    }
+  }
   // 1) başlık satırı ara
   for(let h=0; h<Math.min(4,grid.length); h++){
     const head=grid[h].map(norm); const map={}; let hits=0;
     for(const k in ALIAS){ const i=head.findIndex(c=>c && ALIAS[k].includes(c)); if(i>=0){ map[k]=i; hits++; } }
     if(hits>=3 && map.name!=null){
-      return {via:'başlık', rows:grid.slice(h+1).map(r=>{ const o={}; for(const k in map) o[k]=r[map[k]]??''; return o; })};
+      return {via:'başlık', rows:rowsFrom(grid,h,map), headerRow:h, map};
     }
   }
   // 2) başlıksız CRM kopyası: ülke sütununa göre konum
-  const rows=[];
+  const rows=[]; let map=null;
   for(const r of grid){
     const ci=r.findIndex((c,i)=>i>=1 && cc(c) && String(c).length>=2);
     if(ci<1) continue;
+    if(!map){ map={name:ci-1,country:ci,pk:ci+1,city:ci+2,tur:ci+3,kg:ci+9,belge:ci+10,note:ci+11}; if(ci>=2) map.cust=ci-2; }
     const g=i=>r[ci+i]??'';
     const cust = ci>=2 ? r[ci-2] : '';
     rows.push({cust, name:r[ci-1], country:r[ci], pk:g(1), city:g(2), tur:g(3), kg:g(9), belge:g(10), note:g(11)});
   }
-  return {via:'CRM sütun sırası', rows};
+  if(map){ const width=Math.max(0,...grid.map(r=>r.length)); for(const k in map) if(map[k]>=width) delete map[k]; }
+  return {via:'CRM sütun sırası', rows, headerRow:-1, map};
+}
+/* Posta kodu biçimleri (ülkeye göre) */
+const PK_RE={de:/^\d{5}$/,at:/^\d{4}$/,ch:/^\d{4}$/,li:/^\d{4}$/,nl:/^\d{4}\s?[a-z]{2}$|^\d{4}$/i,be:/^\d{4}$/,lu:/^(l-?)?\d{4}$/i,dk:/^\d{4}$/,no:/^\d{4}$/,fr:/^\d{5}$/,it:/^\d{5}$/,es:/^\d{5}$/,pl:/^\d{2}-?\d{3}$/,cz:/^\d{3}\s?\d{2}$/,se:/^\d{3}\s?\d{2}$/};
+function guessCc(pk){ const p=String(pk||'').trim(); if(/^\d{5}$/.test(p)) return 'de'; if(/^\d{4}\s?[A-Za-z]{2}$/.test(p)) return 'nl'; return null; }
+/* Durağın adres verisini kontrol eder. plz: isteğe bağlı posta kodu tablosu {cc:{pk:[lat,lng,"Yer|Yer2"]}} */
+function checkStop(s, plz){
+  const out=[];
+  let pk=String(s.pk||'').trim(), city=String(s.city||'').trim();
+  // Hollanda: ERP "5154" + "AP Elshout" diye bölebilir
+  if(s.cc==='nl'){ const m=city.match(/^([A-Z]{2})\s+(.+)$/); if(/^\d{4}$/.test(pk) && m){ pk=pk+' '+m[1]; city=m[2]; } }
+  if(!s.ccKnown){ const g=guessCc(pk); out.push({code:'country', text: String(s.country||'').trim()? `Ülke tanınmadı: "${s.country}"` : 'Ülke boş', guess:g}); }
+  if(!pk) out.push({code:'pk', text:'Posta kodu boş'});
+  else if(PK_RE[s.cc] && !PK_RE[s.cc].test(pk)) out.push({code:'pk', text:`Posta kodu ${s.cc.toUpperCase()} biçimine uymuyor: "${pk}"`, guess:guessCc(pk)});
+  if(!city) out.push({code:'city', text:'Şehir boş'});
+  const T=plz && plz[s.cc];
+  if(T && pk && (!PK_RE[s.cc] || PK_RE[s.cc].test(pk))){
+    const key=s.cc==='nl'? pk.replace(/\s+/g,'').slice(0,4) : pk.replace(/\s+/g,'');
+    const e=T[key];
+    if(!e) out.push({code:'pk', text:`Posta kodu ${key} ${s.cc.toUpperCase()} listesinde yok`});
+    else if(city){ const places=String(e[2]||'').split('|').map(norm).filter(Boolean), c=norm(city.split(/\s*[\/,(-]\s*/)[0]);
+      if(places.length && c.length>=3 && !places.some(p=>p.includes(c)||c.includes(p))) out.push({code:'city', text:`Posta kodu ${key} "${city}" ile uyuşmuyor (listede: ${String(e[2]).split('|').slice(0,2).join(', ')})`}); }
+  }
+  return out;
 }
 /* Müşteri notları (kullanıcı, 19.11.2026): teslimatla ilgili tüm notlar okunur; ödeme/para ve teslimat dışı notlar planlamada dikkate alınmaz.
    Okunanlar: saat aralığı (9-10 arası, zwischen 9 und 10), en erken (14.30'dan sonra, ab/nach 14 Uhr, öğleden sonra), en geç (en geç 9, 10'a kadar,
@@ -106,7 +149,7 @@ function groupStops(rows, opt){
     const name=String(r.name||'').trim(); if(!name) continue;
     const pk=String(r.pk||'').trim(); let tdep=opt.tours? (tourDep(opt.tours,r.tur)||'') : ''; const pkDep=pkDepot(r.pk)||custDepot(name,pk); if(pkDep) tdep=pkDep; const stDep=streetDepot(tdep,r.street); if(stDep) tdep=stDep; const key=(String(r.cust||'').trim()||norm(name))+'|'+norm(pk)+'|'+norm(tdep);
     let s=by.get(key);
-    if(!s){ s={key, cust:String(r.cust||'').trim(), name, country:String(r.country||'').trim(), cc:cc(r.country)||'de', pk, city:String(r.city||'').trim(), street:String(r.street||'').trim(), turs:[], kg:0, belge:[], notes:[]}; by.set(key,s); }
+    if(!s){ s={key, cust:String(r.cust||'').trim(), name, country:String(r.country||'').trim(), cc:cc(r.country)||guessCc(r.pk)||'de', ccKnown:!!cc(r.country), pk, city:String(r.city||'').trim(), street:String(r.street||'').trim(), turs:[], kg:0, belge:[], notes:[]}; by.set(key,s); }
     s.kg += num(r.kg);
     const t=String(r.tur||'').trim(); if(t && !s.turs.includes(t)) s.turs.push(t);
     const b=String(r.belge||'').trim(); if(b) s.belge.push(b);
@@ -430,6 +473,6 @@ function resequence({routes,pts,T,D,svcH,openH}){
     R.stops=flat(r); }
 }
 function tourKey(t){ const s=String(t||''); return (RULES.tourStrip? s.replace(RULES.tourStrip,' ') : s).replace(/\s+/g,' ').trim() || s; }
-return {setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,gridToRows,groupStops,hav,solve};
+return {FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,gridToRows,groupStops,hav,solve};
 })();
 if(typeof module!=='undefined') module.exports=Core;
