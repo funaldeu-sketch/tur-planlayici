@@ -13,12 +13,16 @@ VERI=${VERI:-/srv/tur}
 ad="tur-$(date +%Y%m%d-%H%M).sql.gz"
 dosya="$VERI/yedek/$ad"
 trap 'rm -f "$dosya.tmp"' EXIT
+hata(){ echo "$(date -Is) YEDEK HATASI: $*" | tee "$VERI/yedek/SON_HATA" >&2; exit 1; }
 
-docker compose exec -T db pg_dump -U tur -d tur_planlayici --clean --if-exists | gzip -9 > "$dosya.tmp"
+docker compose exec -T db pg_dump -U tur -d tur_planlayici --clean --if-exists | gzip -9 > "$dosya.tmp" || hata "pg_dump başarısız"
 # Doğrulama: arşiv sağlam, döküm tamamlanmış ve tablolar içinde
-gzip -t "$dosya.tmp"
-gunzip -c "$dosya.tmp" | tail -n 5 | grep -q 'PostgreSQL database dump complete' || { echo "Yedek eksik: döküm tamamlanmamış"; exit 1; }
-gunzip -c "$dosya.tmp" | grep -q 'CREATE TABLE public.companies' || { echo "Yedek eksik: tablolar yok"; exit 1; }
+# (grep -q erken çıkınca gunzip SIGPIPE alır ve pipefail bunu hata sayar; bu yüzden süreç ikamesi / tail kullanılır)
+gzip -t "$dosya.tmp" || hata "arşiv bozuk"
+son=$(gunzip -c "$dosya.tmp" | tail -n 5)
+grep -q 'PostgreSQL database dump complete' <<<"$son" || hata "döküm tamamlanmamış"
+grep -q 'CREATE TABLE public.companies' < <(gunzip -c "$dosya.tmp") || hata "tablolar yok"
+rm -f "$VERI/yedek/SON_HATA"
 mv "$dosya.tmp" "$dosya"
 find "$VERI/yedek" -name 'tur-*.sql.gz' -mtime +14 -delete
 
