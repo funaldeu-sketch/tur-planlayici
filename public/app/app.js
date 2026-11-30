@@ -894,7 +894,7 @@ function isoWeek(dt){ const d=new Date(Date.UTC(dt.getFullYear(),dt.getMonth(),d
 function driveRows(){
   if(!plan) return [];
   const dt=new Date(plan.date+'T12:00:00'); const tr=plan.date.split('-').reverse().join('.');
-  const gun=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][dt.getDay()];
+  const gun=t_(['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][dt.getDay()]);
   const LS=tourLines(); let n=LS.filter(L=>!L.htl).length; // HTL satırı da sıra no alır (özlük tablosundaki gibi)
   return LS.map(L=>[tr,dt.getFullYear(),dt.getMonth()+1,isoWeek(dt),gun,L.htl?(L.no!==''&&L.no!=null?L.no:++n):L.no,L.name,L.driver,L.plate,L.time,L.cap,L.kg,L.km]);
 }

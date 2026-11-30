@@ -176,7 +176,7 @@
     'Bu e-posta ile zaten bir hesap var. Giriş yapın.': 'Für diese E-Mail gibt es bereits ein Konto. Bitte anmelden.', 'E-posta veya şifre hatalı.': 'E-Mail oder Passwort falsch.',
     'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.': 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.', 'Çok fazla istek; bir dakika sonra tekrar deneyin.': 'Zu viele Anfragen; bitte in einer Minute erneut versuchen.',
     // günler
-    'Pazartesi': 'Montag', 'Salı': 'Dienstag', 'Çarşamba': 'Mittwoch', 'Perşembe': 'Donnerstag', 'Cuma': 'Freitag', 'Cumartesi': 'Samstag', 'Pazar': 'Sonntag',
+    'Pazar': 'Sonntag', 'Pazartesi': 'Montag', 'Salı': 'Dienstag', 'Çarşamba': 'Mittwoch', 'Perşembe': 'Donnerstag', 'Cuma': 'Freitag', 'Cumartesi': 'Samstag', 'Pazar': 'Sonntag',
     'Depolarınızı ve araçlarınızı girip aynı gün planlamaya başlayın.': 'Depots und Fahrzeuge eingeben und noch am selben Tag mit der Planung beginnen.',
     'TUR': 'TOUR', 'Toplam €': 'Gesamt €', 'TOPLAM': 'GESAMT', 'DEPOSU BELİRSİZ': 'DEPOT UNBEKANNT', 'MÜŞTERİ KENDİSİ ALIYOR': 'SELBSTABHOLUNG', 'SPEDİSYON': 'SPEDITION', 'KG': 'KG',
     'GÜNLÜK MAL CIKIS DETAYLI KG RAPORU': 'TÄGLICHER WARENAUSGANG – KG-BERICHT', 'Taşı': 'Verschieben', 'Çıkış → dönüş': 'Abfahrt → Rückkehr', 'Belge': 'Beleg',
@@ -214,7 +214,7 @@
     ['Posta kodu {0} {1} listesinde yok', 'PLZ {0} ist in der Liste {1} nicht vorhanden'], ['Posta kodu {0} "{1}" ile uyuşmuyor (listede: {2})', 'PLZ {0} passt nicht zu „{1}“ (laut Liste: {2})'],
     ['Adres: {0}', 'Adresse: {0}'], ['{0} deposu', 'Depot {0}'], ['{0} sa {1} dk', '{0} Std. {1} Min.'], ['{0} DEPO', 'DEPOT {0}'],
     ['· {0} durak · {1} kg', '· {0} Stopps · {1} kg'], ['Tur günü değil (normal günü: {0})', 'Kein Tourtag (üblich: {0})'],
-    ['En geç {0}', 'Spätestens {0}'], ['Açılış {0}', 'Öffnung {0}'], ['Durak süresi {0}', 'Standzeit {0}'], ['{0} arası', '{0}'], ['en geç {0}', 'spätestens {0}'], ['ağırlık nottan {0}', 'Gewicht aus Notiz {0}'],
+    ['En geç {0}', 'Spätestens {0}'], ['Açılış {0}', 'Öffnung {0}'], ['açılış {0}', 'Öffnung {0}'], ['Durak süresi {0}', 'Standzeit {0}'], ['{0} arası', '{0}'], ['en geç {0}', 'spätestens {0}'], ['ağırlık nottan {0}', 'Gewicht aus Notiz {0}'],
     ['{0} deposunun adresi bulunamadı; adresi "Sokak No, PK Şehir, Ülke" şeklinde yazın.', 'Adresse von Depot {0} nicht gefunden; bitte als „Straße Nr., PLZ Ort, Land“ eingeben.'],
     ['En yakın depo: {0} (merkez planlamıyor)', 'Nächstes Depot: {0} (wird nicht zentral geplant)'],
     ['{0} deposunda aktif araç yok; {1} durak planlanamadı. Araç listesine {2} aracı ekleyin.', 'Depot {0} hat kein aktives Fahrzeug; {1} Stopps nicht geplant. Fügen Sie ein Fahrzeug für {2} hinzu.'],
@@ -259,19 +259,21 @@
   const PAT = DE.pat.map(([k, v]) => [new RegExp('^' + reEsc(sq(k)).replace(/\\\{(\d)\\\}/g, '(.+?)') + '$', 's'), v, k]);
 
   // Müşteri/ERP verisi (ad, şehir, tur adı, plaka, şoför, not…) asla çevrilmez. Uygulama veri listesini setData ile verir.
-  let dataFn = null, dataSet = null;
+  let dataFn = null, dataSet = null, guard = true;
   const isData = x => { if (!dataFn) return false; if (!dataSet) { dataSet = new Set(); try { for (const v of dataFn()) if (v != null && v !== '') dataSet.add(sq(String(v))); } catch (e) { console.error("i18n veri", e); } } return dataSet.has(x); };
   const dataChanged = () => { dataSet = null; };
 
+  let lastKey = '';
+  const nSent = k => sq(k).split(/(?<=[.!?])\s+(?=\S)/).length;
   function one(s, d = 0) {
-    if (isData(s)) return null;
-    if (EX.has(s)) return EX.get(s);
+    if (guard && isData(s)) return null;
+    if (EX.has(s)) { if (!d) lastKey = s; return EX.get(s); }
     if (d > 3) return null;
     for (const [re, v, k] of PAT) {
       const m = s.match(re); if (!m) continue;
       let hit = v !== k;
       const r = v.replace(/\{(\d)\}/g, (_, i) => { const x = m[+i + 1]; const y = one(x, d + 1); if (y != null) { hit = true; return y; } return x; });
-      if (r !== s || hit) return sing(r);
+      if (r !== s || hit) { if (!d) lastKey = k; return sing(r); }
     }
     // virgüllü liste: parçaları ayrı ayrı çevir
     if (s.includes(', ')) { let h = false; const r = s.split(', ').map(x => { const y = one(x, d + 1); if (y != null) { h = true; return y; } return x; }).join(', '); if (h) return r; }
@@ -283,15 +285,29 @@
   function tx(text) {
     const core = sq(String(text));
     if (!core) return null;
-    let r = one(core);
-    if (r != null) return r;
     const parts = core.split(/(?<=[.!?])\s+(?=\S)/);
-    if (parts.length < 2) return null;
-    let hit = false;
-    r = parts.map(p => { const t = one(p); if (t != null) { hit = true; return t; } return p; }).join(' ');
-    return hit ? r : null;
+    if (parts.length < 2) return one(core);
+    if (EX.has(core)) return one(core);
+    // Birleşik mesaj: her konumdan başlayıp en uzun çevrilebilen cümle dizisini al
+    // (böylece bir kalıbın {0}'ı önceki cümleleri yutamaz)
+    const out = []; let hit = false, all = true;
+    for (let i = 0; i < parts.length;) {
+      let done = false;
+      for (let j = parts.length; j > i; j--) {
+        lastKey = '';
+        const r = one(parts.slice(i, j).join(' '));
+        // birden çok cümleyi ancak kalıbın kendisi o kadar cümleyse kabul et
+        if (r != null && (j - i === 1 || nSent(lastKey) === j - i)) { out.push(r); hit = true; i = j; done = true; break; }
+      }
+      if (!done) { out.push(parts[i]); all = false; i++; }
+    }
+    if (all) return out.join(' ');
+    const w = one(core);
+    return w != null ? w : hit ? out.join(' ') : null;
   }
-  const t = s => (lang === 'de' ? (tx(s) ?? s) : s);
+
+  // t(): uygulamanın kendi kaynak metni (veri değil); veri korumasına takılmaz
+  const t = s => { if (lang !== 'de') return s; guard = false; try { return tx(s) ?? s; } finally { guard = true; } };
   // Kaynakta biçimlendirme: f('Çıkış: {0} {1} depo', a, b). Değerler (müşteri verisi) çeviriden geçmez.
   const PK = new Map(DE.pat.map(([k, v]) => [k, v]));
   const f = (k, ...a) => (lang === 'de' ? (PK.get(k) ?? EX.get(sq(k)) ?? k) : k).replace(/\{(\d)\}/g, (_, i) => (a[+i] == null ? '' : a[+i]));
