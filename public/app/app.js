@@ -198,13 +198,15 @@ function readOrders(silent){
     lastRows=rows; remindCheck(rows);
     stops=Core.groupStops(rows,{tours:tourMap,fixed:fixedSet,exZero:$('exZero').checked,planned:plannedKeys(),weekday:wd});
     stops.forEach(s=>{ if(manual[s.key]){ s.lat=manual[s.key].lat; s.lng=manual[s.key].lng; s.geo='manuel'; } });
-    weekCheck(); renderStops(); plan=null; renderPlan(); runChecks();
-    const inc=stops.filter(s=>s.include), unk=[...new Set(stops.filter(s=>s.unknown).map(s=>s.tur||'(boş)'))];
+    weekCheck(); renderStops(); plan=null; renderPlan();
+    const inc=stops.filter(s=>s.include), unk=[...new Set(stops.filter(s=>s.unknown && String(s.tur||'').trim()).map(s=>s.tur))];
     const per=plannedKeys().map(k=>{ const c=inc.filter(s=>N(s.depo)===N(k)).length; return c?`${k} ${c}`:''; }).filter(Boolean).join(', ');
-    const nBad=stops.filter(s=>s.include && s.issues && s.issues.length).length;
     if(missF.length) unk.length=0;
+    const cur=stops;
+    const show=()=>{ if(cur!==stops) return; const nBad=stops.filter(s=>s.include && s.issues && s.issues.length).length;
     if(!silent || unk.length || nBad){ box.className='msg ok'; box.hidden=false;
-      box.textContent=`${rows.length} satır okundu (${via})${dateNote} → ${stops.length} müşteri. Planlanacak: ${inc.length} durak, ${fmt(inc.reduce((a,s)=>a+s.kg,0))} kg${per?' ('+per+')':''}.`+(stops.some(s=>s.offDay)?` Tur gününde olmayan ${stops.filter(s=>s.offDay).length} müşteri var (durak listesinde işaretli).`:'')+(unk.length?` Listede olmayan turlar (${unk.join(', ')}) adrese göre en yakın depoya verilecek.`:'')+(missF.length?` Bulunamayan sütunlar: ${missF.join(', ')} (eşleştirme ekranına bakın).`:'')+(nBad?` ${nBad} durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).`:''); }
+      box.textContent=`${rows.length} satır okundu (${via})${dateNote} → ${stops.length} müşteri. Planlanacak: ${inc.length} durak, ${fmt(inc.reduce((a,s)=>a+s.kg,0))} kg${per?' ('+per+')':''}.`+(stops.some(s=>s.offDay)?` Tur gününde olmayan ${stops.filter(s=>s.offDay).length} müşteri var (durak listesinde işaretli).`:'')+(unk.length?` Listede olmayan turlar (${unk.join(', ')}) adrese göre en yakın depoya verilecek.`:'')+(missF.length?` Bulunamayan sütunlar: ${missF.join(', ')} (eşleştirme ekranına bakın).`:'')+(nBad?` ${nBad} durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).`:''); } };
+    show(); runChecks().then(show);
   }catch(e){ box.className='msg err'; box.hidden=false; box.textContent=e.message; }
 }
 $('loadOrders').onclick=()=>{ lastGrid=null; readOrders(); };
@@ -225,7 +227,9 @@ function openColMap(){
   const box=$('colMap'); if(!lastGrid || !lastGrid.length){ box.hidden=false; box.innerHTML='<div class="msg warn">Önce siparişleri yapıştırın ya da dosya yükleyin.</div>'; return; }
   const G=lastGrid, width=Math.max(...G.slice(0,30).map(r=>r.length));
   const det=lastDetect||{}; const looksHead=r=>!!r && r.some(c=>String(c).trim()) && !r.some(c=>typeof c==='number' || /^\s*-?\d[\d.,]*\s*$/.test(String(c)));
-  let hr=det.headerRow!=null && det.headerRow>=0? det.headerRow : (looksHead(G[0])? 0 : -1); const cur={...(det.map||{})};
+  let hr=det.headerRow!=null && det.headerRow>=0? det.headerRow : (looksHead(G[0])? 0 : -1);
+  // CRM sırası tahmini yalnız başlıksız ve satır okunabilmiş tabloda önerilir; başlıklı dosyada yanlış alanları (ör. Tur = kg) önceden doldurur
+  const crmGuess=det.via==='CRM sütun sırası'; const cur=(crmGuess && (hr>=0 || !(det.rows||[]).length))? {} : {...(det.map||{})};
   const draw=()=>{
     const head=hr>=0? G[hr]||[] : [], body=G.slice(hr+1).filter(r=>r.some(c=>String(c).trim()!==''));
     const sample=i=>{ const v=body.slice(0,40).map(r=>r[i]).find(v=>String(v??'').trim()!==''); return v==null?'':String(v).slice(0,24); };
@@ -244,6 +248,9 @@ function openColMap(){
     box.querySelector('[data-s]').onclick=()=>{
       const miss=Core.FIELDS.filter(f=>f[2] && cur[f[0]]==null).map(f=>f[1]); const er=box.querySelector('[data-e]');
       if(miss.length){ er.textContent='Seçilmesi gereken: '+miss.join(', '); er.hidden=false; return; }
+      const byCol={}; for(const k in cur) (byCol[cur[k]]=byCol[cur[k]]||[]).push(Core.FIELDS.find(f=>f[0]===k)[1]);
+      const dup=Object.entries(byCol).filter(([,v])=>v.length>1);
+      if(dup.length){ er.textContent='Aynı sütun birden fazla alana seçilmiş: '+dup.map(([i,v])=>colName(+i)+' → '+v.join(', ')).join('; '); er.hidden=false; return; }
       const heads={}; if(hr>=0){ for(const k in cur){ const h=N(head[cur[k]]); if(!h){ for(const kk in heads) delete heads[kk]; break; } heads[k]=h; } }
       if(new Set(Object.values(heads)).size!==Object.keys(heads).length) for(const kk in heads) delete heads[kk];
       LS.set('tp_colmap',{headerRow:hr,cols:{...cur},heads}); box.hidden=true; readOrders(); };
