@@ -136,6 +136,11 @@
 
       <section class="box">
         <h2>3 · Günün siparişleri</h2>
+        <div class="seg" role="tablist" aria-label="Sipariş girişi">
+          <button type="button" role="tab" id="srcFile" aria-selected="true">Dosya / yapıştır</button>
+          <button type="button" role="tab" id="srcManual" aria-selected="false">Elle giriş</button>
+        </div>
+        <div id="fileArea">
         <p class="hint" style="margin:0">CRM tablosunu (Belge ekranı) seçip kopyalayın ve buraya yapıştırın, ya da Excel/CSV dosyasını yükleyin. Aynı müşterinin birden fazla belgesi tek durakta birleşir.</p>
         <textarea id="orderText" spellcheck="false" placeholder="CRM tablosunu buraya yapıştırın"></textarea>
         <div class="row">
@@ -145,6 +150,42 @@
           <button type="button" id="mapBtn" title="ERP çıktınızdaki sütunları bir kez eşleştirin">Sütunları eşleştir</button>
         </div>
         <div id="colMap" hidden></div>
+        </div>
+        <div id="manualArea" hidden>
+          <p class="hint" style="margin:0">Müşteri adının, numarasının ya da şehrinin ilk harflerini yazın, listeden seçin, kg girip Enter'a basın. Liste seçili tarih için kaydedilir. Müşteri listesi okunan her sipariş dosyasından kendiliğinden öğrenilir (<span id="custCount">0</span> müşteri).</p>
+          <div class="man-add">
+            <div class="man-search"><input id="manQ" autocomplete="off" placeholder="Müşteri ara…" aria-label="Müşteri ara" role="combobox" aria-expanded="false" aria-controls="manSug"><div id="manSug" class="man-sug" role="listbox" hidden></div></div>
+            <input id="manKg" inputmode="decimal" placeholder="kg" aria-label="Ağırlık (kg)">
+            <button type="button" id="manAdd" class="primary">Ekle</button>
+          </div>
+          <div class="msg err" id="manErr" hidden></div>
+          <div class="scroll" style="max-height:none"><table class="man-table"><thead><tr><th>Müşteri</th><th>PK / Şehir</th><th>kg</th><th>Not</th><th></th></tr></thead><tbody id="manRows"></tbody></table></div>
+          <p class="hint" id="manEmpty" style="margin:0">Bu tarih için henüz sipariş yok.</p>
+          <div class="row">
+            <button type="button" id="manPlan" class="primary">Planlamaya al</button>
+            <button type="button" id="manLast">Geçen seferkileri ekle</button>
+            <button type="button" id="manClear" class="ghost">Listeyi temizle</button>
+          </div>
+          <details id="manNewBox">
+            <summary>Yeni müşteri ekle</summary>
+            <div class="man-new">
+              <label class="field"><span class="label">Müşteri adı *</span><input id="mnName"></label>
+              <label class="field"><span class="label">Müşteri no</span><input id="mnCust"></label>
+              <label class="field"><span class="label">Sokak / adres</span><input id="mnStreet"></label>
+              <label class="field"><span class="label">Posta kodu *</span><input id="mnPk" inputmode="numeric"></label>
+              <label class="field"><span class="label">Şehir *</span><input id="mnCity"></label>
+              <label class="field"><span class="label">Ülke</span><select id="mnCountry"></select></label>
+              <label class="field"><span class="label">Tur</span><input id="mnTur"></label>
+            </div>
+            <div class="row"><button type="button" id="mnSave">Müşteriyi kaydet</button></div>
+          </details>
+          <details>
+            <summary>Müşteri listesini dosyadan yükle</summary>
+            <p class="hint">Başlık satırı olan bir Excel/CSV dosyası (ör. Kundennr, Name, PLZ, Ort, Straße, Land). Var olan müşteriler güncellenir.</p>
+            <label class="btn" for="custFile">Müşteri dosyası seç…</label>
+            <input id="custFile" type="file" accept=".xlsx,.xls,.csv,.txt" hidden>
+          </details>
+        </div>
         <div class="field">
           <span class="label">Planlamaya alma</span>
           <p class="hint" style="margin:0">Planlanan depoların turları alınır (şu an: <b id="plannedList"></b>). Selbstabholung ve spedisyon (SP.) turları hariç tutulur.</p>

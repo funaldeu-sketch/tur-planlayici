@@ -15,6 +15,8 @@ Toptancılar için web tabanlı tur ve rota planlayıcı. Firma hesabı açılı
 - Adres kontrolü: tanınmayan ülke, ülke biçimine uymayan posta kodu ve posta kodu-şehir uyuşmazlığı listelenir. Düzeltme müşteri için hatırlanır ve sonraki günlerde kendiliğinden uygulanır.
 - Posta kodu koordinat tablosu (GeoNames, CC BY 4.0) sunucuda `node scripts/build-plz.js` ile bir kez oluşturulur (`public/app/plz/*.json`, depoya eklenmez). Tablo yoksa kontrol yalnızca biçime bakar.
 
+- Elle sipariş girişi (Excel'siz): "Elle giriş" sekmesinde müşteri adı, numarası ya da şehrinin ilk harfleri yazılır, listeden seçilir, kg girilir. Liste tarih başına kaydedilir; "Geçen seferkileri ekle" önceki günün siparişlerini getirir. Müşteri listesi okunan her sipariş dosyasından kendiliğinden öğrenilir, ayrıca elle ya da başlıklı bir müşteri dosyasıyla eklenir.
+
 Henüz yok (sonraki aşamalar): kendi harita/rota sunucumuz, abonelik ödemesi, Hanware bağlantısı, Almanca arayüz.
 
 **Dikkat:** Adres ve rota için hâlâ ücretsiz herkese açık servisler (Nominatim, Photon, OSRM demo, Esri harita) kullanılıyor. Bunlar ticari kullanıma uygun değil; Aşama 4'te kendi sunucumuza taşınacak.
@@ -29,6 +31,7 @@ createdb tur_planlayici
 export DATABASE_URL=postgres://KULLANICI:SIFRE@localhost/tur_planlayici
 npm start            # veritabanını günceller ve http://localhost:3000 adresinde açar
 npm test             # planlama motoru testleri
+npm run e2e          # tarayıcı testleri (sunucu açıkken; Playwright gerekir)
 ```
 
 Hazır profille firma oluşturmak (ör. mevcut bir müşterinin ayarlarını taşımak):
