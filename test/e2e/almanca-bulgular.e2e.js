@@ -59,16 +59,20 @@ async function untranslated(p) {
     await p.goto(B + '/uygulama'); await p.waitForTimeout(800);
     const names = ['Plaka', 'Kapat', 'Saat', 'Depo', 'Tur 5 Kiosk'];
     const rows = ['Kundennr\tName\tLand\tPLZ\tOrt\tStrasse\tTour\tGewicht'];
-    names.forEach((n, i) => rows.push(`${10 + i}\t${n}\tDeutschland\t53111\tBonn\tHohe Str. ${i + 1}\t${i % 2 ? 'Tur 3' : 'KÖLN DEPO'}\t100`));
+    // adres alanları da sözlük kelimelerine benzer (kullanıcı kuralı: özel isim ve adres asla çevrilmez)
+    const streets = ['Depo Str. 1', 'Saat Weg 2', 'Plaka Allee 3', 'Tur Platz 4', 'Kapat Gasse 5'];
+    names.forEach((n, i) => rows.push(`${10 + i}\t${n}\tDeutschland\t53111\tBonn\t${streets[i]}\t${i % 2 ? 'Tur 3' : 'KÖLN DEPO'}\t100`));
     await p.fill('#orderText', rows.join('\n')); await p.click('#loadOrders'); await p.waitForTimeout(800);
     const stops = await p.locator('#stopRows').innerText();
     check('D1: müşteri adları ekranda değişmez (Plaka, Kapat, Saat, Depo, Tur 5 Kiosk)', () => names.forEach(n => assert.ok(stops.includes(n), n)));
+    await p.click('#srcManual'); await p.waitForTimeout(200); await p.fill('#manQ', 'a'); await p.waitForTimeout(200); const sug = await p.locator('#manSug').innerText().catch(() => ''); await p.click('#srcFile');
+    check('D1c: elle girişte müşteri önerilerinde ad ve adres değişmez', () => ['Plaka', 'Kapat', 'Saat Weg 2', 'Plaka Allee 3', 'Kapat Gasse 5'].forEach(n => assert.ok(sug.includes(n), n)));
     check('D1b: ERP tur adları ekranda değişmez (Tur 3, KÖLN DEPO)', () => { assert.ok(stops.includes('Tur 3')); assert.ok(stops.includes('KÖLN DEPO')); });
     await p.click('#planBtn'); await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 }); await p.waitForTimeout(800);
     await p.locator('#tours button:has-text("Fahrer")').first().click(); await p.waitForTimeout(300);
     const sheet = await p.evaluate(() => navigator.clipboard.readText());
     check('D2: şoför föyünde Türkçe satır kalmaz (Çıkış, hedef, Belge, NOT)', () => assert.ok(!/Çıkış|hedef|Belge:|NOT:/.test(sheet), sheet.split('\n').slice(2, 4).join(' / ')));
-    check('D2b: şoför föyünde müşteri adları değişmez', () => names.forEach(n => assert.ok(sheet.includes(n), n)));
+    check('D2b: şoför föyünde müşteri adları ve depo adı değişmez', () => { names.forEach(n => assert.ok(sheet.includes(n), n)); assert.ok(!/KÖLN Depots/.test(sheet)); });
     await p.click('#repCopyKg'); await p.waitForTimeout(300); const kg = await p.evaluate(() => navigator.clipboard.readText());
     check('D3: KG raporu kopyası Almanca', () => assert.ok(!/TOPLAM|MÜŞTERİ|SPEDİSYON/.test(kg), kg.split('\n').slice(1, 3).join(' / ')));
     await p.click('#repCopyCost'); await p.waitForTimeout(300); const cost = await p.evaluate(() => navigator.clipboard.readText());
