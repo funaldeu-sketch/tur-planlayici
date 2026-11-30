@@ -2,7 +2,7 @@
 
 Toptancılar için web tabanlı tur ve rota planlayıcı. Firma hesabı açılır, depolar ve araçlar girilir, günün siparişleri (Excel/CSV ya da ERP ekranından kopyala-yapıştır) yüklenir ve turlar araç kapasitesi, şoför, tur süresi ve teslim saatlerine göre oluşturulur.
 
-## Durum: Aşama 2 (kurulum sihirbazı)
+## Durum: Aşama 3 (veri girişi)
 
 - Giriş, kayıt, çıkış; her firmanın ayrı hesabı.
 - Ayarlar (depolar, araçlar, şoförler, tur listesi, konum önbelleği) tarayıcıda değil sunucuda, firma başına saklanır.
@@ -11,7 +11,11 @@ Toptancılar için web tabanlı tur ve rota planlayıcı. Firma hesabı açılı
 
 - Yeni firma ilk girişte kurulum sihirbazıyla depo, araç/şoför ve çalışma kurallarını adım adım girer (sonra başlıktaki "Kurulum sihirbazı" bağlantısıyla tekrar açılır).
 
-Henüz yok (sonraki aşamalar): sütun eşleştirme ve adres kontrol ekranı, kendi harita/rota sunucumuz, abonelik ödemesi, Hanware bağlantısı, Almanca arayüz.
+- Sipariş dosyasında zorunlu sütun (müşteri adı, posta kodu, şehir, kg) bulunamazsa "Sütun eşleştirme" ekranı açılır. Eşleştirme firma başına kaydedilir; sonraki dosyalarda sütun sırası değişse bile başlık adlarına göre bulunur.
+- Adres kontrolü: tanınmayan ülke, ülke biçimine uymayan posta kodu ve posta kodu-şehir uyuşmazlığı listelenir. Düzeltme müşteri için hatırlanır ve sonraki günlerde kendiliğinden uygulanır.
+- Posta kodu koordinat tablosu (GeoNames, CC BY 4.0) sunucuda `node scripts/build-plz.js` ile bir kez oluşturulur (`public/app/plz/*.json`, depoya eklenmez). Tablo yoksa kontrol yalnızca biçime bakar.
+
+Henüz yok (sonraki aşamalar): kendi harita/rota sunucumuz, abonelik ödemesi, Hanware bağlantısı, Almanca arayüz.
 
 **Dikkat:** Adres ve rota için hâlâ ücretsiz herkese açık servisler (Nominatim, Photon, OSRM demo, Esri harita) kullanılıyor. Bunlar ticari kullanıma uygun değil; Aşama 4'te kendi sunucumuza taşınacak.
 

@@ -42,7 +42,7 @@ $('addDepot').onclick=()=>{ let n=depots.length+1, k='DEPO '+n; while(depots.som
 
 /* ---------- genel ayarlar ---------- */
 let geo=LS.get('tp_geo',{}), manual=LS.get('tp_manual',{});
-let stops=[], plan=null, map, layer, busy=false, lastGrid=null;
+let stops=[], plan=null, map, layer, busy=false, lastGrid=null, lastDetect=null;
 const st=LS.get('tp_settings',{});
 if(st.depart) $('depart').value=st.depart; if(st.v>=5){ if(st.drivePct!=null) $('drivePct').value=st.drivePct; } if(st.v>=5){ if(st.svc!=null) $('svc').value=st.svc; if(st.svcKg!=null) $('svcKg').value=st.svcKg; } if(st.v>=3 && st.v<6 && String(st.bigTh)==='3500') st.bigTh='2800'; // kullanıcı kararı: 2,8 t ve üstü büyük araç
   if(st.v>=3){ if(st.maxH) $('maxH').value=st.maxH; if(st.maxHFar) $('maxHFar').value=st.maxHFar; ['openT','bigTh','gapBig','gapSmall','goal','tourPen'].forEach(k=>{ if(st[k]!=null && st[k]!=='') $(k).value=st[k]; }); }
@@ -183,7 +183,10 @@ function readOrders(silent){
   const box=$('orderMsg');
   try{
     if(!lastGrid){ const t=$('orderText').value.trim(); if(!t) throw new Error('Önce CRM tablosunu yapıştırın veya dosya yükleyin.'); lastGrid=Core.splitText(t); }
-    let {via,rows}=Core.gridToRows(lastGrid);
+    const gr=Core.gridToRows(lastGrid, LS.get('tp_colmap',null)); let {via,rows}=gr; lastDetect=gr;
+    const missF=Core.FIELDS.filter(f=>f[2] && (!gr.map || gr.map[f[0]]==null)).map(f=>f[1]);
+    if(!rows.length || missF.length){ openColMap(); if(!rows.length) throw new Error('Sütunlar tanınamadı. Aşağıdaki eşleştirme ekranında hangi sütunun ne olduğunu seçip "Kaydet ve oku"ya basın.'); }
+    rows=applyAddrFix(rows);
     // Teslim tarihi sütunu varsa: tek tarihse planlama tarihini ona ayarla, birden fazlaysa seçili tarihi al
     const toIso=v=>{ if(v==null||v==='') return ''; if(typeof v==='number'){ const d=new Date(Math.round((v-25569)*864e5)); return d.toISOString().slice(0,10); } const m=String(v).match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/); if(m){ const y=m[3].length===2?'20'+m[3]:m[3]; return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; } const m2=String(v).match(/\d{4}-\d{2}-\d{2}/); return m2?m2[0]:''; };
     const dates=[...new Set(rows.map(r=>toIso(r.date)).filter(Boolean))].sort();
@@ -195,11 +198,13 @@ function readOrders(silent){
     lastRows=rows; remindCheck(rows);
     stops=Core.groupStops(rows,{tours:tourMap,fixed:fixedSet,exZero:$('exZero').checked,planned:plannedKeys(),weekday:wd});
     stops.forEach(s=>{ if(manual[s.key]){ s.lat=manual[s.key].lat; s.lng=manual[s.key].lng; s.geo='manuel'; } });
-    weekCheck(); renderStops(); plan=null; renderPlan();
+    weekCheck(); renderStops(); plan=null; renderPlan(); runChecks();
     const inc=stops.filter(s=>s.include), unk=[...new Set(stops.filter(s=>s.unknown).map(s=>s.tur||'(boş)'))];
     const per=plannedKeys().map(k=>{ const c=inc.filter(s=>N(s.depo)===N(k)).length; return c?`${k} ${c}`:''; }).filter(Boolean).join(', ');
-    if(!silent || unk.length){ box.className='msg ok'; box.hidden=false;
-      box.textContent=`${rows.length} satır okundu (${via})${dateNote} → ${stops.length} müşteri. Planlanacak: ${inc.length} durak, ${fmt(inc.reduce((a,s)=>a+s.kg,0))} kg${per?' ('+per+')':''}.`+(stops.some(s=>s.offDay)?` Tur gününde olmayan ${stops.filter(s=>s.offDay).length} müşteri var (durak listesinde işaretli).`:'')+(unk.length?` Listede olmayan turlar (${unk.join(', ')}) adrese göre en yakın depoya verilecek.`:''); }
+    const nBad=stops.filter(s=>s.include && s.issues && s.issues.length).length;
+    if(missF.length) unk.length=0;
+    if(!silent || unk.length || nBad){ box.className='msg ok'; box.hidden=false;
+      box.textContent=`${rows.length} satır okundu (${via})${dateNote} → ${stops.length} müşteri. Planlanacak: ${inc.length} durak, ${fmt(inc.reduce((a,s)=>a+s.kg,0))} kg${per?' ('+per+')':''}.`+(stops.some(s=>s.offDay)?` Tur gününde olmayan ${stops.filter(s=>s.offDay).length} müşteri var (durak listesinde işaretli).`:'')+(unk.length?` Listede olmayan turlar (${unk.join(', ')}) adrese göre en yakın depoya verilecek.`:'')+(missF.length?` Bulunamayan sütunlar: ${missF.join(', ')} (eşleştirme ekranına bakın).`:'')+(nBad?` ${nBad} durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).`:''); }
   }catch(e){ box.className='msg err'; box.hidden=false; box.textContent=e.message; }
 }
 $('loadOrders').onclick=()=>{ lastGrid=null; readOrders(); };
@@ -213,6 +218,73 @@ $('fileIn').onchange=e=>{
   } else { rd.onload=()=>{ $('orderText').value=rd.result; lastGrid=null; readOrders(); }; rd.readAsText(f); }
   e.target.value='';
 };
+
+/* ---------- sütun eşleştirme (firma başına bir kez; ERP çıktısının başlıklarına göre kaydedilir) ---------- */
+function colName(i){ let s=''; i++; while(i>0){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26); } return s; }
+function openColMap(){
+  const box=$('colMap'); if(!lastGrid || !lastGrid.length){ box.hidden=false; box.innerHTML='<div class="msg warn">Önce siparişleri yapıştırın ya da dosya yükleyin.</div>'; return; }
+  const G=lastGrid, width=Math.max(...G.slice(0,30).map(r=>r.length));
+  const det=lastDetect||{}; const looksHead=r=>!!r && r.some(c=>String(c).trim()) && !r.some(c=>typeof c==='number' || /^\s*-?\d[\d.,]*\s*$/.test(String(c)));
+  let hr=det.headerRow!=null && det.headerRow>=0? det.headerRow : (looksHead(G[0])? 0 : -1); const cur={...(det.map||{})};
+  const draw=()=>{
+    const head=hr>=0? G[hr]||[] : [], body=G.slice(hr+1).filter(r=>r.some(c=>String(c).trim()!==''));
+    const sample=i=>{ const v=body.slice(0,40).map(r=>r[i]).find(v=>String(v??'').trim()!==''); return v==null?'':String(v).slice(0,24); };
+    const opt=i=>`${colName(i)}${head[i]!=null&&String(head[i]).trim()?': '+esc(String(head[i]).slice(0,28)):''}${sample(i)!==''?' (örn. '+esc(sample(i))+')':''}`;
+    box.innerHTML=`<div class="colmap"><div class="row" style="justify-content:space-between;align-items:center"><b>Sütun eşleştirme</b><button type="button" class="ghost" data-x aria-label="Kapat">✕</button></div>
+      <p class="hint" style="margin:0">ERP çıktınızdaki her bilginin hangi sütunda olduğunu seçin. Bir kez kaydedilir; sonraki dosyalarda başlık adlarına göre kendiliğinden bulunur. * zorunlu.</p>
+      <label class="field"><span class="label">Başlık satırı</span><select data-h>${[-1,0,1,2,3,4].filter(h=>h<G.length).map(h=>`<option value="${h}" ${h===hr?'selected':''}>${h<0?'Başlık satırı yok':(h+1)+'. satır'}</option>`).join('')}</select></label>
+      <div class="colmap-grid">${Core.FIELDS.map(([k,l,req])=>`<label class="field"><span class="label">${l}${req?' *':''}</span><select data-k="${k}"><option value="">— yok —</option>${Array.from({length:width},(_,i)=>`<option value="${i}" ${cur[k]===i?'selected':''}>${opt(i)}</option>`).join('')}</select></label>`).join('')}</div>
+      <div class="msg err" data-e hidden></div>
+      <div class="row"><button type="button" class="primary" data-s style="font-size:16px">Kaydet ve oku</button>${LS.get('tp_colmap',null)?'<button type="button" data-r>Kayıtlı eşleştirmeyi sil</button>':''}</div></div>`;
+    box.hidden=false;
+    box.querySelector('[data-x]').onclick=()=>{ box.hidden=true; };
+    box.querySelector('[data-h]').onchange=e=>{ hr=+e.target.value; draw(); };
+    box.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{ if(el.value==='') delete cur[el.dataset.k]; else cur[el.dataset.k]=+el.value; });
+    const rb=box.querySelector('[data-r]'); if(rb) rb.onclick=()=>{ LS.del('tp_colmap'); box.hidden=true; readOrders(); };
+    box.querySelector('[data-s]').onclick=()=>{
+      const miss=Core.FIELDS.filter(f=>f[2] && cur[f[0]]==null).map(f=>f[1]); const er=box.querySelector('[data-e]');
+      if(miss.length){ er.textContent='Seçilmesi gereken: '+miss.join(', '); er.hidden=false; return; }
+      const heads={}; if(hr>=0){ for(const k in cur){ const h=N(head[cur[k]]); if(!h){ for(const kk in heads) delete heads[kk]; break; } heads[k]=h; } }
+      if(new Set(Object.values(heads)).size!==Object.keys(heads).length) for(const kk in heads) delete heads[kk];
+      LS.set('tp_colmap',{headerRow:hr,cols:{...cur},heads}); box.hidden=true; readOrders(); };
+  };
+  draw();
+}
+$('mapBtn').onclick=()=>{ if(!lastGrid){ const t=$('orderText').value.trim(); if(t) lastGrid=Core.splitText(t); } if(lastGrid && !lastDetect) lastDetect=Core.gridToRows(lastGrid, LS.get('tp_colmap',null)); openColMap(); };
+
+/* ---------- adres veri kontrolü ve düzeltmeleri (müşteri + eski posta kodu başına hatırlanır) ---------- */
+let addrFix=LS.get('tp_addrfix',{});
+const fixKey=r=>(String(r.cust||'').trim()||N(r.name))+'|'+N(r.pk);
+function applyAddrFix(rows){ return rows.map(r=>{ const f=addrFix[fixKey(r)]; return f? {...r, country:f.country??r.country, pk:f.pk??r.pk, city:f.city??r.city, _orig:r} : r; }); }
+const PLZ={}; const plzWait={};
+function loadPlz(cc){ if(PLZ[cc]!==undefined) return Promise.resolve(PLZ[cc]); if(plzWait[cc]) return plzWait[cc];
+  return plzWait[cc]=fetch('/app/plz/'+cc+'.json').then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{ PLZ[cc]=j; return j; }); }
+async function runChecks(){
+  const ccs=[...new Set(stops.map(s=>s.cc))]; await Promise.all(ccs.map(loadPlz));
+  stops.forEach(s=>{ s.issues=Core.checkStop(s,PLZ); }); renderChecks(); renderStops();
+}
+function renderChecks(){
+  const box=$('checkBox'); const bad=stops.filter(s=>s.include && s.issues && s.issues.length);
+  const nFix=Object.keys(addrFix).length;
+  if(!bad.length && !nFix){ box.hidden=true; return; }
+  box.hidden=false; box.className='msg '+(bad.length?'err':'ok');
+  const ccOpts=sel=>Object.entries(Core.COUNTRY_NAME).map(([k,v])=>`<option value="${v}" ${k===sel?'selected':''}>${v}</option>`).join('');
+  box.innerHTML=`<div style="font-weight:600">${bad.length?`Veri kontrolü: ${bad.length} durağın adresinde sorun var`:'Veri kontrolü: sorun yok'}</div>
+    ${bad.length?'<p class="hint" style="margin:4px 0 8px">Düzeltip "Düzelt"e basın. Düzeltme bu müşteri için hatırlanır; sonraki günlerde aynı hatalı veri gelirse kendiliğinden uygulanır. Asıl kaydı ERP\'de de düzeltmenizi öneririz.</p>':''}
+    <div class="checks">${bad.map((s,i)=>`<div class="chk-row" data-i="${stops.indexOf(s)}"><div><b></b> <span class="hint"></span><div class="iss"></div></div>
+      <div class="row"><select data-f="country">${ccOpts(s.issues.find(x=>x.guess)? s.issues.find(x=>x.guess).guess : s.cc)}</select><input data-f="pk" style="width:7em"><input data-f="city" style="width:10em"><button type="button" data-ok>Düzelt</button></div></div>`).join('')}</div>
+    ${nFix?`<p class="hint" style="margin:8px 0 0">${nFix} kayıtlı adres düzeltmesi uygulanıyor. <button type="button" class="ghost" data-clear>Hepsini sil</button></p>`:''}`;
+  box.querySelectorAll('.chk-row').forEach(el=>{ const s=stops[+el.dataset.i];
+    el.querySelector('b').textContent=s.name; el.querySelector('.hint').textContent=`${s.pk} ${s.city} · ${s.country||'ülke yok'}`;
+    el.querySelector('.iss').textContent=s.issues.map(x=>x.text).join(' · ');
+    el.querySelector('[data-f=pk]').value=s.pk; el.querySelector('[data-f=city]').value=s.city;
+    el.querySelector('[data-ok]').onclick=()=>{ const v=k=>el.querySelector(`[data-f=${k}]`).value.trim();
+      const src=(lastRows||[]).filter(r=>(String(r.cust||'').trim()||N(r.name))===(s.cust||N(s.name)));
+      const keys=new Set((src.length?src:[s]).map(r=>fixKey(r._orig||r)));
+      keys.forEach(k=>{ addrFix[k]={country:v('country'),pk:v('pk'),city:v('city')}; });
+      LS.set('tp_addrfix',addrFix); readOrders(true); }; });
+  const c=box.querySelector('[data-clear]'); if(c) c.onclick=()=>{ addrFix={}; LS.set('tp_addrfix',addrFix); readOrders(true); };
+}
 
 function renderStops(){
   try{ weekCheck(); }catch(e){}
@@ -229,6 +301,7 @@ function renderStops(){
     if(s.autoDepo) tr.querySelector('.dp').title='Adresine en yakın depo olarak atandı';
     const stt=tr.querySelector('.stt'); const tags=[];
     if(s.unknown) tags.push(['first','Tur listede yok']);
+    if(s.issues&&s.issues.length) tags.push(['bad','Adres: '+s.issues.map(x=>x.text).join(', ')]);
     if(s.reason) tags.push(['ex',s.reason]); if(s.first) tags.push(['first','İlk durak']); if(s.offDay) tags.push(['bad','Tur günü değil (normal günü: '+s.offDay+')']); if(s.noteInfo&&s.noteInfo.length) tags.push(['first','Not: '+s.noteInfo.join(', ')]); else { if(s.deadline!=null) tags.push(['first','En geç '+clock(s.deadline)]); if(s.open!=null) tags.push(['first','Açılış '+clock(s.open)]); } if(s.svcMin!=null) tags.push(['','Durak süresi '+s.svcMin+' dk']); if(s.noteIgnored&&s.noteIgnored.length) tags.push(['','Ödeme notu: planlamada yok sayıldı']); if(s.altAddr) tags.push(['first','Teslim adresi nottan: '+s.pk+' '+s.city]); if(s.fixed && s.include) tags.push(['','Sabit tur']);
     if(s.geo==='yok') tags.push(['bad','Konum yok']); else if(s.geo==='manuel') tags.push(['','Manuel konum']); else if(s.geo==='şehir') tags.push(['bad','Şehir merkezi (adres bulunamadı)']); else if(s.geo==='PK') tags.push(['first','Posta kodu merkezi (adres bulunamadı)']); else if(s.geo==='kayıt') tags.push(['','Kayıtlı konum']);
     tags.forEach(([c,t])=>{ const sp=document.createElement('span'); sp.className='tag '+c; sp.textContent=t; stt.appendChild(sp); stt.append(' '); });
@@ -276,6 +349,10 @@ async function geocodeStop(s, offline){
   if(s.cc==='nl'){ const m=pk.replace(/\s+/g,'').match(/^(\d{4})([A-Za-z]{2})?/); if(m) pk=m[1]+(m[2]?' '+m[2].toUpperCase():''); }
   else pk=pk.replace(/[^0-9A-Za-z-]/g,' ').trim().split(/\s+/)[0];
   const pk4=pk.split(' ')[0];
+  // Posta kodu tablosu (sunucudaki yerel liste): sokak yoksa ağ servisine hiç gitmeden posta kodu merkezi kullanılır
+  const PT=PLZ[s.cc], pte=PT && PT[s.cc==='nl'? pk.replace(/\s+/g,'').slice(0,4) : pk.replace(/\s+/g,'')];
+  const ptHit=pte? {lat:pte[0],lng:pte[1],level:'PK'} : null;
+  if(ptHit && !String(s.street||'').trim()) return ptHit;
   // 19.11.2026: önbellek sürümü v2 (adres temizliği + posta kodu kontrolü; eski hatalı konumlar yeniden aranır)
   const key=[s.cc,pk,N(city),N(s.street)].join('|');
   if(geo[key]) return geo[key];
@@ -286,12 +363,12 @@ async function geocodeStop(s, offline){
   if(pk4!==pk) tries.push([{postalcode:pk4,countrycodes:s.cc},'PK']);
   tries.push([{city,countrycodes:s.cc},'şehir'],[{q:`${pk} ${city}`},'PK'],[{q:city},'şehir']); // son çare: ülke kodu yanlış girilmiş olabilir
   // posta kodu merkezi: adres sonucu bundan çok uzaksa (DE 12 km, diğer 20 km) yanlış yer sayılır
-  if(offline) return null;
+  if(offline) return ptHit;
   const pkKey=['pkc',s.cc,pk].join('|'), maxKm=s.cc==='de'?12:20;
-  const pcOf=async()=>{ if(geo[pkKey]===undefined){ geo[pkKey]=(await nominatim({postalcode:pk,countrycodes:s.cc}))||null; } return geo[pkKey]; };
-  for(const [p,level] of tries){ const r=await nominatim(p);
+  const pcOf=async()=>{ if(ptHit) return ptHit; if(geo[pkKey]===undefined){ geo[pkKey]=(await nominatim({postalcode:pk,countrycodes:s.cc}))||null; } return geo[pkKey]; };
+  for(const [p,level] of tries){ if(ptHit && level!=='adres') break; const r=await nominatim(p);
     if(r){ if(level==='adres'){ const pc=await pcOf(); if(pc && Core.hav(r,pc)>maxKm) continue; } r.level=level; geo[key]=r; LS.set('tp_geo',geo); return r; } }
-  return null;
+  return ptHit;
 }
 // CRM'deki düzensiz yazımlar: "Friedens str.116" → "Friedensstr. 116" / "Friedens Str. 116", "Schiller Str.28" → "Schiller Str. 28"
 function streetVariants(st){ st=String(st||'').trim(); if(!st) return [];
@@ -335,6 +412,7 @@ async function runPlan(){
     for(const d of depots){ d.pos = KNOWN[N(d.addr)] || (d.addr? await geocodeAddr(d.addr) : null); if(!d.pos && d.plan) warn.push(`${d.key} deposunun adresi bulunamadı; adresi "Sokak No, PK Şehir, Ülke" şeklinde yazın.`); }
     // 2) durak konumları
     const todo=stops.filter(s=>s.include);
+    await Promise.all([...new Set(todo.map(s=>s.cc))].map(loadPlz));
     const need=todo.filter(s=>s.geo!=='manuel');
     for(let i=0;i<need.length;i++){
       const s=need[i]; status(`Adresler bulunuyor: ${i+1}/${need.length} · ${s.name}`, 5+i/Math.max(1,need.length)*50);

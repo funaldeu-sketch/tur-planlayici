@@ -142,7 +142,9 @@
           <label class="btn" for="fileIn">Dosya yükle…</label>
           <input id="fileIn" type="file" accept=".xlsx,.xls,.csv,.txt" hidden>
           <button type="button" id="loadOrders">Verileri oku</button>
+          <button type="button" id="mapBtn" title="ERP çıktınızdaki sütunları bir kez eşleştirin">Sütunları eşleştir</button>
         </div>
+        <div id="colMap" hidden></div>
         <div class="field">
           <span class="label">Planlamaya alma</span>
           <p class="hint" style="margin:0">Planlanan depoların turları alınır (şu an: <b id="plannedList"></b>). Selbstabholung ve spedisyon (SP.) turları hariç tutulur.</p>
@@ -198,6 +200,7 @@
           <button id="offDayBtn" type="button" hidden title="Haftalık tur listesine göre bugün gitmeyen durakları plandan çıkarır (kutucuktan geri alınabilir)">Tur gününde olmayanları çıkar</button>
         </div>
         <div id="remindBox" class="msg" hidden></div>
+        <div id="checkBox" class="msg" hidden></div>
         <div class="scroll" style="max-height:420px">
           <table>
             <thead><tr><th title="Planlamaya dahil">✓</th><th>Müşteri</th><th>PK / Şehir</th><th>CRM Tur</th><th>Depo</th><th class="num">kg</th><th>Durum</th><th>Koordinat</th></tr></thead>
@@ -208,8 +211,8 @@
       </section>
     </div>
   </div>
+  <footer class="hint" style="margin-top:16px">Harita ve yol verisi © OpenStreetMap katkıcıları. Posta kodu verisi: GeoNames (CC BY 4.0).</footer>
 </div>
-
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
