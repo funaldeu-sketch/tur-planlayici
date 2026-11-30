@@ -22,3 +22,9 @@ mark.fehlt{background:#ffe08a;color:#1c2329;padding:0 4px;border-radius:3px}
 h2.sec{font:600 18px/1.3 "Barlow Condensed",system-ui,sans-serif;margin:22px 0 6px}
 .btn-link{display:inline-block;margin-top:10px;padding:9px 14px;border:1px solid var(--line);border-radius:6px;text-decoration:none;font-weight:600}
 button.danger{background:var(--danger)}
+
+/* dil seçici */
+.dil-secici{display:inline-flex;gap:2px;vertical-align:middle}
+.dil-btn{font:inherit;font-size:12px;padding:1px 6px;border:1px solid currentColor;background:transparent;color:inherit;opacity:.55;cursor:pointer;border-radius:3px}
+.dil-btn[aria-pressed="true"]{opacity:1;font-weight:600}
+form .dil-secici, main .dil-secici{margin-top:14px}

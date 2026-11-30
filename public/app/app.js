@@ -18,6 +18,8 @@ const ADV=k=> !P.advancedDepots || P.advancedDepots.some(x=>N(x)===N(k));
 const N=Core.norm;
 const fmt=(v,d=0)=>Number(v).toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d});
 function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+/* dil: t_(metin), f_(kalıp, değerler…). Değerler (müşteri verisi) çevrilmez. */
+const t_=s=>window.I18N?I18N.t(s):s, f_=(k,...a)=>window.I18N?I18N.f(k,...a):k.replace(/\{(\d)\}/g,(_,i)=>a[+i]==null?'':a[+i]);
 
 /* ---------- depolar ---------- */
 let depots=LS.get('tp_depots',null)||(P.depots||[]).map(d=>({...d}));
@@ -210,7 +212,7 @@ function renderMan(){
   $('custCount').textContent=fmt(Object.keys(custList).length);
   const items=manItems(), tb=$('manRows'); tb.innerHTML='';
   items.forEach((it,i)=>{ const c=custList[it.k]||{name:'(silinmiş müşteri)',pk:'',city:''}; const tr=document.createElement('tr');
-    tr.innerHTML=`<td>${esc(c.name)}${c.cust?` <span class="hint mono">${esc(c.cust)}</span>`:''}</td><td>${esc(c.pk)} ${esc(c.city)}</td><td><input data-kg inputmode="decimal" aria-label="kg"></td><td><input data-note aria-label="Not" placeholder="Not"></td><td><button type="button" class="ghost" aria-label="Siparişi sil">✕</button></td>`;
+    tr.innerHTML=`<td data-noi18n>${esc(c.name)}${c.cust?` <span class="hint mono">${esc(c.cust)}</span>`:''}</td><td data-noi18n>${esc(c.pk)} ${esc(c.city)}</td><td><input data-kg inputmode="decimal" aria-label="kg"></td><td><input data-note aria-label="Not" placeholder="Not"></td><td><button type="button" class="ghost" aria-label="Siparişi sil">✕</button></td>`;
     tr.querySelector('[data-kg]').value=String(it.kg).replace('.',','); tr.querySelector('[data-note]').value=it.note||'';
     tr.querySelector('[data-kg]').onchange=e=>{ const v=Core.num(e.target.value); if(!(v>0)){ e.target.value=String(it.kg).replace('.',','); manErr('kg sıfırdan büyük olmalı.'); return; } manErr(''); const a=manItems().slice(); a[i]={...it,kg:v}; saveMan(a); };
     tr.querySelector('[data-note]').onchange=e=>{ const a=manItems().slice(); a[i]={...it,note:e.target.value.trim()}; saveMan(a); };
@@ -231,7 +233,7 @@ function findCust(q){ const nq=N(q); if(!nq) return [];
   return out.sort((a,b)=>b[0]-a[0]||a[2].name.localeCompare(b[2].name,'de')).slice(0,8); }
 function showSug(){ const box=$('manSug'), q=$('manQ');
   if(!sugList.length){ box.hidden=true; q.setAttribute('aria-expanded','false'); return; }
-  box.innerHTML=sugList.map(([,k,c],i)=>`<div role="option" id="sug${i}" data-i="${i}" aria-selected="${i===sugIdx}"><span>${esc(c.name)}</span><small>${esc([c.cust,c.street,c.pk+' '+c.city].filter(x=>String(x||'').trim()).join(' · '))}</small></div>`).join('');
+  box.innerHTML=sugList.map(([,k,c],i)=>`<div role="option" id="sug${i}" data-i="${i}" aria-selected="${i===sugIdx}"><span data-noi18n>${esc(c.name)}</span><small data-noi18n>${esc([c.cust,c.street,c.pk+' '+c.city].filter(x=>String(x||'').trim()).join(' · '))}</small></div>`).join('');
   box.hidden=false; q.setAttribute('aria-expanded','true'); if(sugIdx>=0) q.setAttribute('aria-activedescendant','sug'+sugIdx); else q.removeAttribute('aria-activedescendant');
   box.querySelectorAll('[role=option]').forEach(el=>el.onmousedown=e=>{ e.preventDefault(); choose(+el.dataset.i); }); }
 function choose(i){ const s=sugList[i]; if(!s) return; pick=s[1]; $('manQ').value=s[2].name; sugList=[]; showSug(); $('manKg').focus(); }
@@ -384,7 +386,7 @@ function renderChecks(){
       <div class="row"><select data-f="country">${ccOpts(s.issues.find(x=>x.guess)? s.issues.find(x=>x.guess).guess : s.cc)}</select><input data-f="pk" style="width:7em"><input data-f="city" style="width:10em"><button type="button" data-ok>Düzelt</button></div></div>`).join('')}</div>
     ${nFix?`<p class="hint" style="margin:8px 0 0">${nFix} kayıtlı adres düzeltmesi uygulanıyor. <button type="button" class="ghost" data-clear>Hepsini sil</button></p>`:''}`;
   box.querySelectorAll('.chk-row').forEach(el=>{ const s=stops[+el.dataset.i];
-    el.querySelector('b').textContent=s.name; el.querySelector('.hint').textContent=`${s.pk} ${s.city} · ${s.country||'ülke yok'}`;
+    el.querySelector('b').textContent=s.name; el.querySelector('b').setAttribute('data-noi18n',''); el.querySelector('.hint').textContent=`${s.pk} ${s.city} · ${s.country||'ülke yok'}`;
     el.querySelector('.iss').textContent=s.issues.map(x=>x.text).join(' · ');
     el.querySelector('[data-f=pk]').value=s.pk; el.querySelector('[data-f=city]').value=s.city;
     el.querySelector('[data-ok]').onclick=()=>{ const v=k=>el.querySelector(`[data-f=${k}]`).value.trim();
@@ -403,7 +405,7 @@ function renderStops(){
   stops.forEach((s,i)=>{
     const tr=document.createElement('tr'); if(!s.include) tr.className='off';
     tr.innerHTML=`<td><input type="checkbox" id="inc${i}"></td><td><div class="nm"></div><div class="hint nt"></div></td><td class="loc"></td><td class="tr hint"></td><td class="dp mono"></td><td class="num">${fmt(s.kg,1)}</td><td class="stt"></td><td><input class="ll" id="ll${i}" placeholder="enlem, boylam"></td>`;
-    tr.querySelector('.nm').textContent=s.name; tr.querySelector('.nt').textContent=s.notes.join(' · ');
+    tr.querySelector('.nm').textContent=s.name; tr.querySelector('.nt').textContent=s.notes.join(' · '); ['.nm','.nt','.loc','.tr'].forEach(q=>tr.querySelector(q).setAttribute('data-noi18n',''));
     tr.querySelector('.loc').textContent=`${s.pk} ${s.city}${s.cc!=='de'?' ('+s.cc.toUpperCase()+')':''}`;
     tr.querySelector('.tr').textContent=s.tur;
     tr.querySelector('.dp').textContent = s.depo ? s.depo+(s.autoDepo?' *':'') : (s.unknown?'en yakın':'');
@@ -527,7 +529,7 @@ async function runPlan(){
     // 1) depo konumları (en yakın depo hesabı için hepsi)
     status('Depo konumları bulunuyor…',2);
     const KNOWN=P.knownCoords||{};
-    for(const d of depots){ d.pos = KNOWN[N(d.addr)] || (d.addr? await geocodeAddr(d.addr) : null); if(!d.pos && d.plan) warn.push(`${d.key} deposunun adresi bulunamadı; adresi "Sokak No, PK Şehir, Ülke" şeklinde yazın.`); }
+    for(const d of depots){ d.pos = KNOWN[N(d.addr)] || (d.addr? await geocodeAddr(d.addr) : null); if(!d.pos && d.plan) warn.push(f_('{0} deposunun adresi bulunamadı; adresi "Sokak No, PK Şehir, Ülke" şeklinde yazın.',d.key)); }
     // 2) durak konumları
     const todo=stops.filter(s=>s.include);
     await Promise.all([...new Set(todo.map(s=>s.cc))].map(loadPlz));
@@ -537,7 +539,7 @@ async function runPlan(){
       let r=null; try{ r=await geocodeStop(s, geoState.down); }catch(e){ if(e.message!=='GEO_DOWN') throw e; r=await geocodeStop(s, true); }
       if(r){ s.lat=r.lat; s.lng=r.lng; s.geo = r.level==='şehir'?'şehir': r.level==='kayıt'?'kayıt': r.level==='PK'?'PK':'ok'; } else { s.lat=s.lng=undefined; s.geo='yok'; }
     }
-    if(geoState.down){ const n=todo.filter(s=>s.geo==='yok').length; warn.push(`Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı${n?`; ${n} yeni adres bulunamadı (durak listesinde koordinat girin)`:''}.`); }
+    if(geoState.down){ const n=todo.filter(s=>s.geo==='yok').length; warn.push(t_('Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı.')+(n?' '+f_('{0} yeni adres bulunamadı (durak listesinde koordinat girin).',n):'')); }
     // 3) depo ataması
     const all=depots.filter(d=>d.pos), plannedD=all.filter(d=>d.plan);
     const nearest=(s,list)=>list.reduce((b,d)=>{ const k=Core.hav(s,d.pos); return !b||k<b.k?{d,k}:b; },null);
@@ -573,10 +575,10 @@ async function runPlan(){
         else if(drv){ htl={name:($('htlName').value||'HTL').trim(), driver:drv, time:clockOf($('htlTime').value,11), vehicle:null};
           avail=new Set([...avail].filter(k=>k!==N(drv)));
           if(wd>=3 && wd<=5 && tir && (tir.drivers||[]).some(x=>N(x)===N(drv))){ htl.vehicle=tir; veh=veh.filter(v=>v!==tir); } }
-        else warn.push('HTL alımı için uygun şoför yok.');
+        else warn.push(t_('HTL alımı için uygun şoför yok.'));
       }
-      if(!veh.length){ warn.push(`${d.key} deposunda aktif araç yok; ${ok.length} durak planlanamadı. Araç listesine ${d.key} aracı ekleyin.`); continue; }
-      if(!Core.maxTours(veh,avail)){ warn.push(`${d.key} deposunda bugün çalışan şoför yok; ${ok.length} durak planlanamadı.`); continue; }
+      if(!veh.length){ warn.push(f_('{0} deposunda aktif araç yok; {1} durak planlanamadı. Araç listesine {2} aracı ekleyin.',d.key,ok.length,d.key)); continue; }
+      if(!Core.maxTours(veh,avail)){ warn.push(f_('{0} deposunda bugün çalışan şoför yok; {1} durak planlanamadı.',d.key,ok.length)); continue; }
       const dp={...d.pos,name:d.key+' depo'}; ok.forEach(x=>{ x.far=Core.hav(dp,x)>180; });
       // Aynı adres (50 m içi) = tek durak (kullanıcı, 19.11.2026): planlama boyunca bölünmez; ek her müşteri +10 dk
       const SAME_EXTRA=10/60, cl=[];
@@ -591,7 +593,7 @@ async function runPlan(){
       try{ const t=await osrmTable(pts);
         D=t.distances.map((r,i)=>r.map((v,j)=>v==null? Core.hav(pts[i],pts[j])*1.3 : v/1000));
         T=t.durations.map((r,i)=>r.map((v,j)=>v==null? Core.hav(pts[i],pts[j])*1.3/70 : v/3600));
-      }catch(e){ road=false; D=pts.map(a=>pts.map(b=>Core.hav(a,b)*1.3)); T=D.map(r=>r.map(v=>v/70)); warn.push(`${d.key}: yol servisine ulaşılamadı, mesafeler tahmini.`); }
+      }catch(e){ road=false; D=pts.map(a=>pts.map(b=>Core.hav(a,b)*1.3)); T=D.map(r=>r.map(v=>v/70)); warn.push(f_('{0}: yol servisine ulaşılamadı, mesafeler tahmini.',d.key)); }
       const dF=1+Math.max(0,+$('drivePct').value||0)/100; T=T.map(r=>r.map(v=>v*dF)); // gerçek sürüş, harita tahmininden uzun
       const kg=pts.map((p,i)=>i?p.kg:0), first=pts.map((p,i)=>i?p.first:false);
       const tg=new Map(); pts.forEach((s,k)=>{ if(!k) return; const g=Core.tourKey(s.turs&&s.turs[0]||s.tur)||'(tursuz)'; if(!tg.has(g)) tg.set(g,[]); tg.get(g).push(k); });
@@ -625,15 +627,15 @@ async function runPlan(){
         const freeDr=v=>(v.drivers||[]).find(x=>avail.has(N(x)) && !busy.has(N(x)));
         if(htl.vehicle){ htl.driver=freeDr(htl.vehicle)||''; }
         else { const cand=veh.map((v,i)=>({v,i})).filter(o=>!usedV.has(o.i) && freeDr(o.v)).sort((a,b)=>b.v.cap-a.v.cap)[0]; if(cand){ htl.vehicle=cand.v; htl.driver=freeDr(cand.v); } }
-        if(!htl.driver) warn.push('HTL için boşta şoför kalmadı; tur listesindeki HTL satırına şoförü yazın.'); }
-      if(htl && !htl.vehicle && !htl.auto){ const used=new Set(routes.map(r=>r.v)); const free=veh.filter((v,i)=>!used.has(i) && (v.drivers||[]).some(x=>N(x)===N(htl.driver))).sort((a,b)=>b.cap-a.cap); htl.vehicle=free[0]||null; if(!htl.vehicle) warn.push('HTL alımı için boş araç kalmadı.'); }
+        if(!htl.driver) warn.push(t_('HTL için boşta şoför kalmadı; tur listesindeki HTL satırına şoförü yazın.')); }
+      if(htl && !htl.vehicle && !htl.auto){ const used=new Set(routes.map(r=>r.v)); const free=veh.filter((v,i)=>!used.has(i) && (v.drivers||[]).some(x=>N(x)===N(htl.driver))).sort((a,b)=>b.cap-a.cap); htl.vehicle=free[0]||null; if(!htl.vehicle) warn.push(t_('HTL alımı için boş araç kalmadı.')); }
       groups.push(grp);
     }
     let ci=0; groups.forEach(g=>g.routes.forEach(r=>{ r.color=COLORS[ci++%COLORS.length]; r.g=g; }));
     plan={groups,maxH,maxHFar,openH:clockOf($('openT').value,7),date:$('date').value,depart:$('depart').value};
     renderPlan();
-    if(missing) warn.push(`${missing} durağın konumu bulunamadı ve plana alınmadı. Durak listesinde koordinat girin.`);
-    if(movedAway.length) warn.push(`Listede olmayan turdan ${movedAway.length} müşteri, en yakın depo planlamaya kapalı olduğu için alınmadı: ${movedAway.join(', ')}.`);
+    if(missing) warn.push(f_('{0} durağın konumu bulunamadı ve plana alınmadı. Durak listesinde koordinat girin.',missing));
+    if(movedAway.length) warn.push(f_('Listede olmayan turdan {0} müşteri, en yakın depo planlamaya kapalı olduğu için alınmadı: {1}.',movedAway.length,movedAway.join(', ')));
     const nT=groups.reduce((s,g)=>s+g.routes.length,0);
     status(warn.length? warn.join(' ') : `Plan hazır: ${groups.map(g=>`${g.depot.key} ${g.routes.length} tur`).join(', ')}.`, null, warn.length?'warn':'ok');
     if(!nT && !warn.length) status('Planlanacak tur çıkmadı.',null,'warn');
@@ -690,10 +692,11 @@ function mapsLinks(r){
 const vehOf=r=> r.v>=0? r.g.veh[r.v] : null;
 function driverText(r){
   const v=vehOf(r), e=etas(r), d=plan.date? plan.date.split('-').reverse().join('.') : '';
-  let t=`TUR ${r.label}${r.name?' ('+r.name+')':''} — ${r.g.depot.key} deposu — ${d}\nAraç: ${v?v.plate:'ATANMADI'} · Şoför: ${r.driver||'ATANMADI'}${r.second?' · 2. SEFER (Tur '+r.second.label+' dönüşünden sonra)':''}\nÇıkış: ${fc(e.dep)} ${r.g.depot.key} depo\n`;
+  const NA=t_('ATANMADI');
+  let t=f_('TUR {0} — {1} deposu — {2}', r.label+(r.name?' ('+r.name+')':''), r.g.depot.key, d)+'\n'+f_('Araç: {0} · Şoför: {1}', v?v.plate:NA, r.driver||NA)+(r.second?' · '+f_('2. SEFER (Tur {0} dönüşünden sonra)', r.second.label):'')+'\n'+f_('Çıkış: {0} {1} depo', fc(e.dep), r.g.depot.key)+'\n';
   const hedef=kg=>kg<=150?8:kg<=600?12:kg<=1500?20:25; // şoför hedef boşaltma süresi (dk)
-  r.stops.forEach((k,j)=>{ const p=r.g.pts[k]; t+=`${j+1}) ~${fc(e.arr[j])}  [hedef ${hedef(p.kg)} dk]  ${p.name} — ${p.pk} ${p.city}${p.cc!=='de'?' ('+p.cc.toUpperCase()+')':''} — ${fmt(p.kg,1)} kg — Belge: ${p.belge.join(', ')}${p.notes.length?'\n   NOT: '+p.notes.join(' / '):''}\n`; });
-  t+=`Dönüş: ~${fc(e.back)} · ${fmt(r.km)} km · ${fmt(r.kg)} kg\nRota: ${mapsLinks(r).join('\n')}\n`;
+  r.stops.forEach((k,j)=>{ const p=r.g.pts[k]; t+=`${j+1}) ~${fc(e.arr[j])}  [${f_('hedef {0} dk', hedef(p.kg))}]  ${p.name} — ${p.pk} ${p.city}${p.cc!=='de'?' ('+p.cc.toUpperCase()+')':''} — ${fmt(p.kg,1)} kg — ${f_('Belge: {0}', p.belge.join(', '))}${p.notes.length?'\n   '+f_('NOT: {0}', p.notes.join(' / ')):''}\n`; });
+  t+=f_('Dönüş: ~{0} · {1} km · {2} kg', fc(e.back), fmt(r.km), fmt(r.kg))+'\n'+f_('Rota: {0}', mapsLinks(r).join('\n'))+'\n';
   return t;
 }
 function copy(txt,btn){ const done=()=>{const o=btn.textContent;btn.textContent='Kopyalandı';setTimeout(()=>btn.textContent=o,1500)}; const fb=()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){}ta.remove()}; try{navigator.clipboard.writeText(txt).then(done,fb)}catch(e){fb()} }
@@ -802,8 +805,8 @@ function renderPlan(){
         tr.draggable=true; tr.dataset.k=k;
         tr.innerHTML=`<td class="seq" title="Sürükleyip başka tura ya da bu turda başka sıraya bırakın">⠿ ${j+1}</td><td class="mono" style="${isLate?'color:var(--danger);font-weight:600':''}">${fc(e.arr[j])}${p.deadline!=null?`<div class="hint">en geç ${clock(p.deadline)}</div>`:''}${p.open!=null?`<div class="hint">açılış ${clock(p.open)}</div>`:''}</td><td><div class="nm"></div><div class="note"></div></td><td class="loc"></td><td class="hint tr"></td><td class="num">${fmt(p.kg,1)}</td><td class="mono hint">${esc(p.belge.join(', '))}</td><td><select class="mv"></select></td>`;
         moveSelect(tr.querySelector('.mv'), g, r, k); dragRow(tr, g, r, k);
-        tr.querySelector('.nm').textContent=p.name; tr.querySelector('.note').textContent=p.notes.join(' / ')+(p.noteInfo&&p.noteInfo.length?' → '+p.noteInfo.join(', '):'');
-        tr.querySelector('.tr').textContent=p.tur+(p.autoDepo?' (en yakın depo)':'');
+        tr.querySelector('.nm').textContent=p.name; tr.querySelector('.nm').setAttribute('data-noi18n',''); tr.querySelector('.loc').setAttribute('data-noi18n',''); { const nt=tr.querySelector('.note'); nt.textContent=p.notes.join(' / '); nt.setAttribute('data-noi18n',''); if(p.noteInfo&&p.noteInfo.length){ const i=document.createElement('span'); i.textContent=' → '+p.noteInfo.map(t_).join(', '); nt.after(i); } }
+        { const c=tr.querySelector('.tr'); c.textContent=''; const a=document.createElement('span'); a.textContent=p.tur; a.setAttribute('data-noi18n',''); c.appendChild(a); if(p.autoDepo) c.appendChild(document.createTextNode(' '+t_('(en yakın depo)'))); }
         tr.querySelector('.loc').textContent=`${p.pk} ${p.city}${p.cc!=='de'?' ('+p.cc.toUpperCase()+')':''}`; tb.appendChild(tr); });
       const act=el.querySelector('.actions');
       mapsLinks(r).forEach((u,k,arr)=>{ const a=document.createElement('a'); a.className='btn'; a.href=u; a.target='_blank'; a.rel='noopener'; a.textContent=arr.length>1?`Google Maps ${k+1}. kısım`:'Google Maps\'te aç'; act.appendChild(a); });
@@ -857,7 +860,7 @@ function drawMap(){
 /* ---------- günlük rapor (eski planlama formatı) ---------- */
 function tourName(r){ // CRM'de bu turda en çok geçen tur adı
   const cnt=new Map(); r.stops.forEach(k=>{ const p=r.g.pts[k]; const ts=(p.turs&&p.turs.length)?p.turs:[p.tur||'']; const w=ts.length===1? Math.max(1,(p.belge||[]).length) : 1; ts.forEach(t=>{ t=String(t||'').trim(); if(t) cnt.set(t,(cnt.get(t)||0)+w); }); });
-  let best='',bn=-1; cnt.forEach((n,t)=>{ if(n>bn){ bn=n; best=t; } }); return (best||r.name||'TUR').toUpperCase(); }
+  let best='',bn=-1; cnt.forEach((n,t)=>{ if(n>bn){ bn=n; best=t; } }); return (best||r.name||(window.I18N?I18N.t('TUR'):'TUR')).toUpperCase(); }
 const shortPlate=pl=>String(pl||'').replace(/^(K|MN)\s+(?=TN)/,'');
 function dateLong(iso){ try{ return new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'long',year:'numeric'}).format(new Date(iso+'T12:00:00')); }catch(e){ return iso; } }
 const halfHour=h=>clock(Math.round(h*2)/2).replace(':','.'); // planlama listesinde saatler yarım saate yuvarlanır
@@ -891,7 +894,7 @@ function isoWeek(dt){ const d=new Date(Date.UTC(dt.getFullYear(),dt.getMonth(),d
 function driveRows(){
   if(!plan) return [];
   const dt=new Date(plan.date+'T12:00:00'); const tr=plan.date.split('-').reverse().join('.');
-  const gun=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][dt.getDay()];
+  const gun=t_(['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][dt.getDay()]);
   const LS=tourLines(); let n=LS.filter(L=>!L.htl).length; // HTL satırı da sıra no alır (özlük tablosundaki gibi)
   return LS.map(L=>[tr,dt.getFullYear(),dt.getMonth()+1,isoWeek(dt),gun,L.htl?(L.no!==''&&L.no!=null?L.no:++n):L.no,L.name,L.driver,L.plate,L.time,L.cap,L.kg,L.km]);
 }
@@ -936,8 +939,8 @@ function kgRowsGeneric(){
     if(/abholung|selbst/.test(tn)) selbst+=kg; else if(/^sp/.test(tn) || N(s.depo)==='spedition') sped+=kg;
     else { const d=depotByKey(s.depo); if(d) per.set(d.key,per.get(d.key)+kg); else other+=kg; } });
   const iso=$('date').value, d=iso? iso.split('-').reverse().join('.') : '';
-  const out=[['TOPLAM',top],...[...per.entries()].map(([k,v])=>[k+' DEPO',v])];
-  if(other) out.push(['DEPOSU BELİRSİZ',other]); out.push(['MÜŞTERİ KENDİSİ ALIYOR',selbst],['SPEDİSYON',sped]);
+  const out=[[t_('TOPLAM'),top],...[...per.entries()].map(([k,v])=>[f_('{0} DEPO',k),v])];
+  if(other) out.push([t_('DEPOSU BELİRSİZ'),other]); out.push([t_('MÜŞTERİ KENDİSİ ALIYOR'),selbst],[t_('SPEDİSYON'),sped]);
   return out.map(([a,b])=>[d,a,Math.round(b)]);
 }
 function renderReport(){
@@ -963,8 +966,8 @@ function renderReport(){
     kb.appendChild(t); });
 }
 const tsv=rows=>rows.map(r=>r.join('\t')).join('\n');
-$('repCopyTours').onclick=()=>copy(tsv([['Tarih','No','TUR ROTASI','TUR SÜRÜCÜ','PLAKA','SAAT'],...tourRows()]),$('repCopyTours'));
-$('repDriveCopy').onclick=()=>{ const r=driveRows(); if(r.length) copy(tsv([DRIVE_HEAD,...r]),$('repDriveCopy')); };
+$('repCopyTours').onclick=()=>copy(tsv([['Tarih','No','TUR ROTASI','TUR SÜRÜCÜ','PLAKA','SAAT'].map(t_),...tourRows()]),$('repCopyTours'));
+$('repDriveCopy').onclick=()=>{ const r=driveRows(); if(r.length) copy(tsv([DRIVE_HEAD.map(t_),...r]),$('repDriveCopy')); };
 $('repDrive').onclick=async()=>{
   const rows=driveRows(), btn=$('repDrive');
   if(!rows.length){ status('Önce rotaları hesaplayın.',null,'warn'); return; }
@@ -984,15 +987,15 @@ $('repDrive').onclick=async()=>{
     catch(e2){ status('Drive\'a bağlanılamadı: '+e2.message,null,'err'); }
   }finally{ btn.disabled=false; btn.textContent=old; }
 };
-$('repCopyCost').onclick=()=>{ const ct=costTable(); if(ct) copy(tsv([ct.head,...ct.body,ct.total]),$('repCopyCost')); };
-$('repCopyKg').onclick=()=>copy('GÜNLÜK MAL CIKIS DETAYLI KG RAPORU\n'+tsv(kgRows().map(([d,a,b])=>[d,a,fmt(b)+' KG'])),$('repCopyKg'));
+$('repCopyCost').onclick=()=>{ const ct=costTable(); if(ct) copy(tsv([ct.head.map(t_),...ct.body,[t_(ct.total[0]),...ct.total.slice(1)]]),$('repCopyCost')); };
+$('repCopyKg').onclick=()=>copy(t_('GÜNLÜK MAL CIKIS DETAYLI KG RAPORU')+'\n'+tsv(kgRows().map(([d,a,b])=>[d,a,fmt(b)+' KG'])),$('repCopyKg'));
 $('repXlsx').onclick=()=>{
   if(typeof XLSX==='undefined'){ status('Excel kütüphanesi yüklenemedi; "kopyala" düğmeleriyle Excel\'e yapıştırabilirsiniz.',null,'warn'); return; }
   const wb=XLSX.utils.book_new();
-  const ws1=XLSX.utils.aoa_to_sheet([['Tarih','No','TUR ROTASI','TUR SÜRÜCÜ','PLAKA','SAAT'],...tourRows()]); ws1['!cols']=[{wch:24},{wch:4},{wch:34},{wch:16},{wch:10},{wch:7}]; XLSX.utils.book_append_sheet(wb,ws1,'Tur Listesi');
-  const ws2=XLSX.utils.aoa_to_sheet([['GÜNLÜK MAL CIKIS DETAYLI KG RAPORU'],...kgRows().map(([d,a,b])=>[d,a,b,'KG'])]); ws2['!cols']=[{wch:12},{wch:24},{wch:10},{wch:4}]; XLSX.utils.book_append_sheet(wb,ws2,'KG Raporu');
-  { const wsD=XLSX.utils.aoa_to_sheet([DRIVE_HEAD,...driveRows()]); wsD['!cols']=[{wch:11},{wch:5},{wch:4},{wch:6},{wch:10},{wch:4},{wch:24},{wch:14},{wch:9},{wch:6},{wch:9},{wch:8},{wch:7}]; XLSX.utils.book_append_sheet(wb,wsD,'Drive'); }
-  const ct=costTable(); if(ct){ const ws3=XLSX.utils.aoa_to_sheet([ct.head,...ct.raw.map(r=>[r.tur,r.arac,r.sofor,Math.round(r.kg),Math.round(r.km),+r.h.toFixed(1),Math.round(r.veh),Math.round(r.dr),Math.round(r.tot),+r.perKg.toFixed(2)]),['TOPLAM','','',Math.round(ct.T.kg),Math.round(ct.T.km),+ct.T.h.toFixed(1),Math.round(ct.T.veh),Math.round(ct.T.dr),Math.round(ct.T.tot),ct.T.kg?+(ct.T.tot/ct.T.kg).toFixed(2):0]]); ws3['!cols']=[{wch:30},{wch:10},{wch:12},{wch:8},{wch:7},{wch:9},{wch:14},{wch:10},{wch:10},{wch:7}]; XLSX.utils.book_append_sheet(wb,ws3,'Maliyet'); }
+  const ws1=XLSX.utils.aoa_to_sheet([['Tarih','No','TUR ROTASI','TUR SÜRÜCÜ','PLAKA','SAAT'].map(t_),...tourRows()]); ws1['!cols']=[{wch:24},{wch:4},{wch:34},{wch:16},{wch:10},{wch:7}]; XLSX.utils.book_append_sheet(wb,ws1,t_('Tur Listesi'));
+  const ws2=XLSX.utils.aoa_to_sheet([[t_('GÜNLÜK MAL CIKIS DETAYLI KG RAPORU')],...kgRows().map(([d,a,b])=>[d,a,b,'KG'])]); ws2['!cols']=[{wch:12},{wch:24},{wch:10},{wch:4}]; XLSX.utils.book_append_sheet(wb,ws2,t_('KG Raporu'));
+  { const wsD=XLSX.utils.aoa_to_sheet([DRIVE_HEAD.map(t_),...driveRows()]); wsD['!cols']=[{wch:11},{wch:5},{wch:4},{wch:6},{wch:10},{wch:4},{wch:24},{wch:14},{wch:9},{wch:6},{wch:9},{wch:8},{wch:7}]; XLSX.utils.book_append_sheet(wb,wsD,'Drive'); }
+  const ct=costTable(); if(ct){ const ws3=XLSX.utils.aoa_to_sheet([ct.head.map(t_),...ct.raw.map(r=>[r.tur,r.arac,r.sofor,Math.round(r.kg),Math.round(r.km),+r.h.toFixed(1),Math.round(r.veh),Math.round(r.dr),Math.round(r.tot),+r.perKg.toFixed(2)]),[t_('TOPLAM'),'','',Math.round(ct.T.kg),Math.round(ct.T.km),+ct.T.h.toFixed(1),Math.round(ct.T.veh),Math.round(ct.T.dr),Math.round(ct.T.tot),ct.T.kg?+(ct.T.tot/ct.T.kg).toFixed(2):0]]); ws3['!cols']=[{wch:30},{wch:10},{wch:12},{wch:8},{wch:7},{wch:9},{wch:14},{wch:10},{wch:10},{wch:7}]; XLSX.utils.book_append_sheet(wb,ws3,t_('Maliyet')); }
   XLSX.writeFile(wb,`gunluk-rapor-${$('date').value||'gun'}.xlsx`);
 };
 
@@ -1000,14 +1003,14 @@ $('copyAllBtn').onclick=()=>{ if(plan) copy(allRoutes().map(driverText).join('\n
 $('xlsxBtn').onclick=()=>{
   if(!plan||typeof XLSX==='undefined') return;
   const wb=XLSX.utils.book_new();
-  const head=['Depo','Tur','CRM Tur','Plaka','Şoför','Sıra','Varış','MüsteriNo','Müşteri','PK','Şehir','Ülke','kg','BelgeNo','Not'];
+  const head=['Depo','Tur','CRM Tur','Plaka','Şoför','Sıra','Varış','MüsteriNo','Müşteri','PK','Şehir','Ülke','kg','BelgeNo','Not'].map(t_);
   const cols=[{wch:11},{wch:6},{wch:16},{wch:12},{wch:16},{wch:5},{wch:9},{wch:10},{wch:38},{wch:8},{wch:20},{wch:12},{wch:9},{wch:18},{wch:40}];
   plan.groups.forEach(g=>{
     const rows=[head];
     g.routes.forEach(r=>{ const v=vehOf(r), e=etas(r), dk=g.depot.key;
-      rows.push([dk,r.label,r.name||'',v?v.plate:'',r.driver||'',0,fc(e.dep),'','DEPO çıkış','','','','','','']);
+      rows.push([dk,r.label,r.name||'',v?v.plate:'',r.driver||'',0,fc(e.dep),'',t_('DEPO çıkış'),'','','','','','']);
       r.stops.forEach((k,j)=>{ const p=g.pts[k]; rows.push([dk,r.label,p.tur,v?v.plate:'',r.driver||'',j+1,fc(e.arr[j]),p.cust,p.name,p.pk,p.city,p.country,p.kg,p.belge.join(', '),p.notes.join(' / ')]); });
-      rows.push([dk,r.label,'',v?v.plate:'',r.driver||'','',fc(e.back),'','DEPO dönüş','','','',r.kg,'',`${fmt(r.km)} km`]);
+      rows.push([dk,r.label,'',v?v.plate:'',r.driver||'','',fc(e.back),'',t_('DEPO dönüş'),'','','',r.kg,'',`${fmt(r.km)} km`]);
     });
     const ws=XLSX.utils.aoa_to_sheet(rows); ws['!cols']=cols; XLSX.utils.book_append_sheet(wb,ws,g.depot.key.slice(0,31));
   });
@@ -1020,6 +1023,13 @@ function applyFeatures(){
   hide('[data-ft=htl]',!!FT.htl); hide('[data-ft=wsc]',!!FT.wsc); hide('[data-ft=drive]',!!FT.drive);
   if(!FT.htl && $('htlOn')) $('htlOn').checked=false;
 }
+/* dil: ekranda müşteri/ERP verisi çevrilmesin (ad, şehir, tur adı, plaka, şoför, not…) */
+if(window.I18N) I18N.setData(()=>{ const a=[]; const add=v=>{ if(Array.isArray(v)) v.forEach(add); else if(v!=null&&v!=='') a.push(String(v)); };
+  stops.forEach(s=>{ add([s.name,s.cust,s.city,s.street,s.pk,s.country,s.tur,s.turs,s.notes,s.belge]); });
+  Object.values(custList).forEach(c=>add([c.name,c.cust,c.city,c.street,c.tur]));
+  fleet.forEach(v=>add([v.plate,v.drivers,v.depo])); depots.forEach(d=>add([d.key,d.addr,d.code])); add(Object.keys(tourMap));
+  if(plan) plan.groups.forEach(g=>g.routes.forEach(r=>add([r.label,r.name,r.driver,tourName(r)])));
+  return a; });
 /* ---------- açılış ---------- */
 renderDepots(); renderFleet();
 applyFeatures(); setSrc(src);

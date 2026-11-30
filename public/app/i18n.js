@@ -1,0 +1,378 @@
+/*
+  Arayüz dili (Türkçe / Almanca).
+  Kaynak metinler Türkçedir; Almanca seçiliyse ekrandaki metinler bu sözlükle çevrilir. Sayfa dinamik olarak
+  yeniden çizildiğinde de (MutationObserver) çeviri uygulanır, böylece uygulama kodundaki metinlere tek tek
+  dokunmak gerekmez.
+  - DE.exact: birebir metinler
+  - DE.pat: değişken içeren metinler; {0}, {1} … herhangi bir değeri yakalar
+  Uzun mesajlar cümle cümle çevrilir. Yeni bir metin eklerken buraya Almancasını ekleyin;
+  test/e2e/almanca.e2e.js çevrilmemiş Türkçe metin kalırsa uyarır.
+  Dil seçimi: kullanıcı başına sunucuda (users.lang), girişten önce "dil" çerezi, yoksa tarayıcı dili.
+*/
+(function () {
+  const BOOT = window.__BOOT || {};
+  const ck = (document.cookie.match(/(?:^|;\s*)dil=(tr|de)/) || [])[1];
+  const nav = (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'tr';
+  const lang = (BOOT.user && BOOT.user.lang) || ck || nav;
+
+  const DE = { exact: {
+    // başlık ve genel
+    'Tur Planlayıcı': 'Tourenplaner', 'araç kapasitesine göre tur ve rota': 'Touren und Routen nach Fahrzeugkapazität',
+    'Kurulum sihirbazı': 'Einrichtungsassistent', 'Hesap': 'Konto', 'Çıkış': 'Abmelden',
+    'Son değişiklikler sunucuya kaydedilemedi. İnternet bağlantınızı kontrol edin; sayfa açık kaldıkça tekrar denenir.': 'Die letzten Änderungen konnten nicht gespeichert werden. Bitte Internetverbindung prüfen; solange die Seite offen ist, wird es erneut versucht.',
+    'Teslim tarihi': 'Lieferdatum', 'Rotaları hesapla': 'Routen berechnen', 'Sıralamaları yap': 'Reihenfolgen optimieren',
+    'Turların içeriğine ve araçlarına dokunmadan sadece durak sıralarını yeniden yapar': 'Optimiert nur die Reihenfolge der Stopps, ohne Touren oder Fahrzeuge zu ändern',
+    'Kopyalandı': 'Kopiert', 'Kapat': 'Schließen', 'Ekle': 'Hinzufügen', 'Dil': 'Sprache',
+    // 1. bölüm
+    '1 · Depolar ve kurallar': '1 · Depots und Regeln', 'Planla': 'Planen', 'Depo': 'Depot', 'Merkezden planlanır': 'Wird zentral geplant',
+    'Adres (çıkış ve dönüş)': 'Adresse (Abfahrt und Rückkehr)', '+ Depo ekle': '+ Depot hinzufügen', 'Depoyu sil': 'Depot löschen',
+    'Henüz depo yok. "+ Depo ekle" ile deponuzu ekleyin ve adresini "Sokak No, PK Şehir, Ülke" şeklinde yazın.': 'Noch kein Depot. Fügen Sie mit „+ Depot hinzufügen“ Ihr Depot hinzu und geben Sie die Adresse als „Straße Nr., PLZ Ort, Land“ ein.',
+    'Her depo kendi araçlarıyla ayrı planlanır. Turu listede olmayan müşteri, adresine en yakın depoya verilir.': 'Jedes Depot wird mit seinen eigenen Fahrzeugen geplant. Kunden ohne bekannte Tour werden dem nächstgelegenen Depot zugeordnet.',
+    'İlk çıkış saati': 'Erste Abfahrt', 'En erken teslim': 'Früheste Lieferung', 'Durak süresi sabit (dk)': 'Standzeit fix (Min.)',
+    '+ 100 kg başına (dk)': '+ je 100 kg (Min.)', 'Yol süresi payı (%)': 'Fahrzeitzuschlag (%)', 'Maks. tur süresi (saat)': 'Max. Tourdauer (Std.)',
+    'Uzak tur süre sınırı (saat)': 'Max. Dauer Ferntour (Std.)', 'Depodan kuş uçuşu 180 km\'den uzak durağı olan turlar': 'Touren mit einem Stopp über 180 km Luftlinie vom Depot',
+    'Program, turları bu süreyi aşmayacak şekilde oluşturur. Sabit turlara (tur listesinde SABİT işaretli uzun turlar) uygulanmaz.': 'Touren werden so gebildet, dass diese Dauer nicht überschritten wird. Gilt nicht für feste Touren (in der Tourenliste als FEST markierte Ferntouren).',
+    'Büyük araç (kg ve üstü)': 'Großes Fahrzeug (ab kg)', 'Büyük araçtan sonra (dk)': 'Nach großem Fahrzeug (Min.)', 'Küçük araçtan sonra (dk)': 'Nach kleinem Fahrzeug (Min.)',
+    'Her depoda önce büyük araçlar çıkar. Bir araç çıktıktan sonra sıradaki araç, büyük araçtan sonra 60 dk, küçük araçtan sonra 30 dk bekler. İlk müşteriye 07:00\'den önce varacak araç daha geç çıkar.': 'In jedem Depot fahren große Fahrzeuge zuerst. Danach wartet das nächste Fahrzeug 60 Min. nach einem großen und 30 Min. nach einem kleinen Fahrzeug. Ein Fahrzeug, das vor 07:00 beim ersten Kunden wäre, fährt später ab.',
+    'Turlar nasıl oluşsun?': 'Wie sollen Touren gebildet werden?',
+    'Program turları kendisi oluştursun (kapasite + mesafe)': 'Touren automatisch bilden (Kapazität + Entfernung)',
+    'CRM\'deki "Tur" gruplarını koru, sadece sırayı optimize et': '„Tour“-Gruppen aus dem ERP beibehalten, nur Reihenfolge optimieren',
+    'Karma: CRM turları korunur, araç tonajı ve tur süresi dolana kadar başka turlardan durak eklenir (sabit turlar sadece sıralanır)': 'Gemischt: ERP-Touren bleiben, bis Tonnage und Tourdauer erreicht sind, werden Stopps anderer Touren ergänzt (feste Touren werden nur sortiert)',
+    'CRM tur bütünlüğü': 'Treue zu ERP-Touren', 'Serbest: müşteriler turlar arasında serbestçe taşınır': 'Frei: Kunden werden frei zwischen Touren verschoben',
+    'Korumalı: müşteri ancak ~40 km\'den fazla kazanç varsa başka tura geçer': 'Geschützt: Kunden wechseln nur bei mehr als ~40 km Ersparnis die Tour',
+    'Sıkı: CRM turları neredeyse hiç bölünmez': 'Streng: ERP-Touren werden fast nie aufgeteilt',
+    'Planlama hedefi': 'Planungsziel', 'Dengeli': 'Ausgewogen', 'Kısa turlar: mevcut şoförlerin hepsini kullan': 'Kurze Touren: alle verfügbaren Fahrer einsetzen',
+    'Az araç: turları doldur (araç/şoför azalınca)': 'Wenige Fahrzeuge: Touren auffüllen (bei wenig Fahrzeugen/Fahrern)',
+    'HTL alımı (her gün)': 'HTL-Abholung (täglich)', 'Sefer adı': 'Name der Fahrt', 'Saat': 'Uhrzeit', 'Şoför': 'Fahrer', 'Otomatik (boştaki şoför)': 'Automatisch (freier Fahrer)',
+    'Boş bırakılırsa program turlardan boş kalan, HTL aracını kullanabilen bir şoför seçer. İsim yazılırsa o şoför teslimat turlarına verilmez.': 'Leer lassen: Das Programm wählt einen freien Fahrer, der das HTL-Fahrzeug fahren darf. Mit Namen wird dieser Fahrer keiner Liefertour zugeteilt.',
+    'Bu şoför teslimat turlarına verilmez. Araç: çarşamba–cuma tır; diğer günler turlardan boş kalan en büyük araç.': 'Dieser Fahrer wird keiner Liefertour zugeteilt. Fahrzeug: Mittwoch–Freitag Sattelzug; an anderen Tagen das größte freie Fahrzeug.',
+    'Sipariş hatırlatma (düzenli müşteriler)': 'Bestellerinnerung (Stammkunden)', 'Her satır:': 'Jede Zeile:', 'Günler: CRM\'deki müşteri adı | açıklama': 'Tage: Kundenname im ERP | Bemerkung',
+    '. Teslim gününün dosyasında bu müşterinin hiç satırı yoksa (Selbstabholung ve spedisyon dahil) durak listesinin üstünde hatırlatılır. Ad, CRM adının başı olarak yazılabilir (ör. "Müller GmbH" Müller GmbH\'nin tüm şubelerini kapsar).': '. Enthält die Datei des Liefertags keine Zeile dieses Kunden (auch Selbstabholung und Spedition), erscheint oberhalb der Stoppliste eine Erinnerung. Der Name kann als Anfang des ERP-Namens geschrieben werden (z. B. „Müller GmbH“ umfasst alle Filialen der Müller GmbH).',
+    'Varsayılana dön': 'Zurücksetzen', 'Haftalık tur günleri': 'Wöchentliche Tourtage', 'Gün: şehir, tur ya da müşteri, …': 'Tag: Ort, Tour oder Kunde, …',
+    '. Şehir, CRM turu veya müşteri adı başka bir günün listesinde olup o günün listesinde olmayan duraklar işaretlenir.': '. Stopps, deren Ort, ERP-Tour oder Kunde nur in der Liste eines anderen Tages steht, werden markiert.',
+    'Drive bağlantısı (özlük tablosu)': 'Drive-Verbindung (Personaltabelle)', 'Google Apps Script web uygulaması adresi': 'Adresse der Google-Apps-Script-Web-App', 'Anahtar': 'Schlüssel',
+    'Apps Script kodundaki TOKEN': 'TOKEN aus dem Apps-Script-Code',
+    '"Drive\'a kaydet" o günün tur satırlarını Drive\'daki tabloya yazar; aynı tarih tekrar kaydedilirse eski satırlar yenileriyle değişir.': '„In Drive speichern“ schreibt die Tourzeilen des Tages in die Drive-Tabelle; wird dasselbe Datum erneut gespeichert, werden die alten Zeilen ersetzt.',
+    'Maliyet varsayımları (sadece rapor için)': 'Kostenannahmen (nur für den Bericht)', 'Motorin €/L': 'Diesel €/l', 'Şoför €/saat': 'Fahrer €/Std.', 'Araç sınıfı': 'Fahrzeugklasse',
+    'L/100 km': 'l/100 km', 'Aşınma €/km': 'Verschleiß €/km', 'Minibüs (<2,8 t)': 'Transporter (<2,8 t)', 'Iveco (2,8–6 t)': 'Iveco (2,8–6 t)', 'Kamyon (6–12 t)': 'Lkw (6–12 t)', 'Tır (12 t+)': 'Sattelzug (12 t+)',
+    'Varsayılanlar tahmindir; kendi rakamlarınızı girin. Planlama bu rakamları kullanmaz, sadece günlük rapordaki maliyet tablosu.': 'Die Standardwerte sind Schätzungen; tragen Sie Ihre eigenen Zahlen ein. Die Planung nutzt sie nicht, nur die Kostentabelle im Tagesbericht.',
+    // 2. bölüm
+    '2 · Araçlar ve şoförler': '2 · Fahrzeuge und Fahrer', 'Plaka': 'Kennzeichen', 'Kapasite kg': 'Kapazität kg', 'Kullanabilen şoförler': 'Berechtigte Fahrer', '+ Araç ekle': '+ Fahrzeug hinzufügen',
+    'Bugün kullanılabilir': 'Heute verfügbar', 'Şoför adları': 'Fahrernamen', 'Aracı sil': 'Fahrzeug löschen', 'Yeni araç': 'Neues Fahrzeug', 'Önce bir depo ekleyin.': 'Bitte zuerst ein Depot hinzufügen.',
+    'Bugün çalışan şoförler': 'Heute arbeitende Fahrer',
+    'Bugün çalışan şoförleri işaretleyin; izinli veya hasta olanın işaretini kaldırın. Program her tura, o aracı kullanabilen ve boşta olan bir şoför verir; günlük tur sayısı çalışan şoför sayısını geçmez.': 'Markieren Sie die heute arbeitenden Fahrer; entfernen Sie die Markierung bei Urlaub oder Krankheit. Jede Tour erhält einen freien Fahrer, der das Fahrzeug fahren darf; es gibt nicht mehr Touren als Fahrer.',
+    'Listeyi yapıştır': 'Liste einfügen', 'Listeyi değiştir': 'Liste übernehmen',
+    'Her satır: plaka, tonaj (kg), aracı kullanabilen şoförler (boşlukla ayrılmış). Depo parantez içinde yazılabilir, örn. "AHMET (DEPO 2)"; yazılmazsa ilk depo sayılır.': 'Jede Zeile: Kennzeichen, Tonnage (kg), berechtigte Fahrer (durch Leerzeichen getrennt). Das Depot kann in Klammern stehen, z. B. „AHMET (DEPOT 2)“; sonst gilt das erste Depot.',
+    // 3. bölüm
+    '3 · Günün siparişleri': '3 · Aufträge des Tages', 'Sipariş girişi': 'Auftragserfassung', 'Dosya / yapıştır': 'Datei / Einfügen', 'Elle giriş': 'Manuelle Eingabe',
+    'CRM tablosunu (Belge ekranı) seçip kopyalayın ve buraya yapıştırın, ya da Excel/CSV dosyasını yükleyin. Aynı müşterinin birden fazla belgesi tek durakta birleşir.': 'Kopieren Sie die Belegtabelle aus Ihrem ERP und fügen Sie sie hier ein, oder laden Sie eine Excel-/CSV-Datei hoch. Mehrere Belege desselben Kunden werden zu einem Stopp zusammengefasst.',
+    'CRM tablosunu buraya yapıştırın': 'ERP-Tabelle hier einfügen', 'Dosya yükle…': 'Datei hochladen…', 'Verileri oku': 'Daten einlesen', 'Sütunları eşleştir': 'Spalten zuordnen',
+    'ERP çıktınızdaki sütunları bir kez eşleştirin': 'Ordnen Sie die Spalten Ihres ERP-Exports einmalig zu',
+    'Müşteri adının, numarasının ya da şehrinin ilk harflerini yazın, listeden seçin, kg girip Enter\'a basın. Liste seçili tarih için kaydedilir. Müşteri listesi okunan her sipariş dosyasından kendiliğinden öğrenilir (': 'Geben Sie die ersten Buchstaben von Kundenname, Kundennummer oder Ort ein, wählen Sie aus der Liste, tragen Sie kg ein und drücken Sie Enter. Die Liste wird für das gewählte Datum gespeichert. Die Kundenliste wird aus jeder eingelesenen Auftragsdatei automatisch übernommen (',
+    'müşteri).': 'Kunden).', 'Müşteri': 'Kunde', 'PK / Şehir': 'PLZ / Ort', 'kg': 'kg', 'Not': 'Notiz', 'Siparişi sil': 'Auftrag löschen',
+    'Bu tarih için henüz sipariş yok.': 'Für dieses Datum gibt es noch keine Aufträge.', 'Planlamaya al': 'In die Planung übernehmen', 'Geçen seferkileri ekle': 'Aufträge vom letzten Mal hinzufügen',
+    'Listeyi temizle': 'Liste leeren', 'Yeni müşteri ekle': 'Neuen Kunden anlegen', 'Müşteri adı *': 'Kundenname *', 'Müşteri no': 'Kundennr.', 'Sokak / adres': 'Straße / Adresse',
+    'Posta kodu *': 'PLZ *', 'Şehir *': 'Ort *', 'Ülke': 'Land', 'Tur': 'Tour', 'Müşteriyi kaydet': 'Kunden speichern', 'Müşteri listesini dosyadan yükle': 'Kundenliste aus Datei laden',
+    'Başlık satırı olan bir Excel/CSV dosyası (ör. Kundennr, Name, PLZ, Ort, Straße, Land). Var olan müşteriler güncellenir.': 'Eine Excel-/CSV-Datei mit Kopfzeile (z. B. Kundennr, Name, PLZ, Ort, Straße, Land). Vorhandene Kunden werden aktualisiert.',
+    'Müşteri dosyası seç…': 'Kundendatei wählen…', 'Müşteri ara…': 'Kunde suchen…', 'Müşteri ara': 'Kunde suchen', 'Ağırlık (kg)': 'Gewicht (kg)',
+    'Bulunamadı. Aşağıdan "Yeni müşteri ekle"yi kullanın.': 'Nicht gefunden. Nutzen Sie unten „Neuen Kunden anlegen“.',
+    'Listeden bir müşteri seçin ya da "Yeni müşteri ekle" ile müşteriyi kaydedin.': 'Wählen Sie einen Kunden aus der Liste oder legen Sie ihn mit „Neuen Kunden anlegen“ an.',
+    'Ağırlığı (kg) girin.': 'Bitte Gewicht (kg) eingeben.', 'kg sıfırdan büyük olmalı.': 'kg muss größer als null sein.', 'Geçen seferkilerin hepsi zaten listede.': 'Alle Aufträge vom letzten Mal sind schon in der Liste.',
+    'Bu tarihin elle girilen siparişleri silinsin mi?': 'Manuell erfasste Aufträge dieses Datums löschen?', 'Yeni müşteri için ad, posta kodu ve şehir gerekli.': 'Für einen neuen Kunden sind Name, PLZ und Ort erforderlich.',
+    '(silinmiş müşteri)': '(gelöschter Kunde)',
+    'Başlık satırı tanınamadı. İlk satırda en az müşteri adı, posta kodu ve şehir başlıkları olmalı (ör. Name, PLZ, Ort).': 'Kopfzeile nicht erkannt. Die erste Zeile muss mindestens Kundenname, PLZ und Ort enthalten (z. B. Name, PLZ, Ort).',
+    'Bu tarih için elle girilmiş sipariş yok. Müşteri arayıp kg girerek ekleyin.': 'Für dieses Datum gibt es keine manuell erfassten Aufträge. Suchen Sie einen Kunden und tragen Sie kg ein.',
+    'Planlamaya alma': 'Von der Planung ausschließen', 'Planlanan depoların turları alınır (şu an:': 'Übernommen werden die Touren der geplanten Depots (derzeit:',
+    '). Selbstabholung ve spedisyon (SP.) turları hariç tutulur.': '). Selbstabholung und Spedition (SP.) werden ausgeschlossen.', 'hiçbiri': 'keines',
+    '0 kg satırları da alma': 'Zeilen mit 0 kg ebenfalls ausschließen', 'Tur – depo listesi (': 'Tour – Depot-Liste (', 'tur)': 'Touren)',
+    'Her satır: tur adı, depo (depo tablosundaki adlardan biri ya da SPEDITION) ve isteğe bağlı SABİT sütunu. SABİT sütununa "x" yazılan turlar (uzun mesafe turları) bölünmez ve başka turla karıştırılmaz; sadece durak sırası optimize edilir. Diğer turların durakları program tarafından yeniden gruplanır.': 'Jede Zeile: Tourname, Depot (ein Name aus der Depottabelle oder SPEDITION) und optional die Spalte FEST. Mit „x“ in FEST markierte Touren (Ferntouren) werden nicht aufgeteilt und nicht gemischt; nur die Reihenfolge wird optimiert. Stopps anderer Touren werden neu gruppiert.',
+    'Listeyi kaydet': 'Liste speichern', 'Önce CRM tablosunu yapıştırın veya dosya yükleyin.': 'Bitte zuerst die ERP-Tabelle einfügen oder eine Datei hochladen.',
+    'Sütunlar tanınamadı. Aşağıdaki eşleştirme ekranında hangi sütunun ne olduğunu seçip "Kaydet ve oku"ya basın.': 'Spalten nicht erkannt. Wählen Sie unten in der Zuordnung, welche Spalte was enthält, und klicken Sie auf „Speichern und einlesen“.',
+    'Satırlar okunamadı. Tabloyu başlık satırıyla birlikte (MüsteriNo, Irsaliye Ismi1, Teslim PK …) kopyalamayı deneyin.': 'Zeilen konnten nicht gelesen werden. Kopieren Sie die Tabelle mitsamt Kopfzeile.',
+    'Önce siparişleri yapıştırın ya da dosya yükleyin.': 'Bitte zuerst Aufträge einfügen oder eine Datei hochladen.',
+    'Sütun eşleştirme': 'Spaltenzuordnung', 'ERP çıktınızdaki her bilginin hangi sütunda olduğunu seçin. Bir kez kaydedilir; sonraki dosyalarda başlık adlarına göre kendiliğinden bulunur. * zorunlu.': 'Wählen Sie, in welcher Spalte Ihres ERP-Exports welche Angabe steht. Die Zuordnung wird einmal gespeichert und in weiteren Dateien anhand der Spaltenüberschriften automatisch gefunden. * Pflichtfeld.',
+    'Başlık satırı': 'Kopfzeile', 'Başlık satırı yok': 'Keine Kopfzeile', '— yok —': '— keine —', 'Kaydet ve oku': 'Speichern und einlesen', 'Kayıtlı eşleştirmeyi sil': 'Gespeicherte Zuordnung löschen',
+    'Müşteri adı': 'Kundenname', 'Posta kodu': 'PLZ', 'Şehir': 'Ort', 'Teslim tarihi ': 'Lieferdatum', 'Belge no': 'Belegnr.',
+    'kayıtlı eşleştirme': 'gespeicherte Zuordnung', 'başlık': 'Kopfzeile', 'CRM sütun sırası': 'ERP-Spaltenreihenfolge', 'elle giriş': 'manuelle Eingabe',
+    // veri kontrolü
+    'Veri kontrolü: sorun yok': 'Datenprüfung: keine Probleme', 'Düzelt': 'Korrigieren', 'Hepsini sil': 'Alle löschen', 'ülke yok': 'kein Land',
+    'Düzeltip "Düzelt"e basın. Düzeltme bu müşteri için hatırlanır; sonraki günlerde aynı hatalı veri gelirse kendiliğinden uygulanır. Asıl kaydı ERP\'de de düzeltmenizi öneririz.': 'Korrigieren Sie die Angaben und klicken Sie auf „Korrigieren“. Die Korrektur wird für diesen Kunden gespeichert und künftig automatisch angewendet. Wir empfehlen, den Datensatz auch im ERP zu korrigieren.',
+    'Ülke boş': 'Land fehlt', 'Posta kodu boş': 'PLZ fehlt', 'Şehir boş': 'Ort fehlt',
+    // turlar ve rapor
+    'Turlar': 'Touren', 'Excel\'e aktar': 'Nach Excel exportieren', 'Tüm turları kopyala': 'Alle Touren kopieren',
+    'Siparişler okundu. Turları ve rotaları oluşturmak için': 'Aufträge eingelesen. Um Touren und Routen zu erstellen, klicken Sie auf', '\'ya basın.': '.',
+    'Önce günün siparişlerini yapıştırın.': 'Bitte zuerst die Aufträge des Tages einfügen.',
+    'Günlük rapor': 'Tagesbericht', 'Tur listesini kopyala': 'Tourenliste kopieren', 'KG raporunu kopyala': 'kg-Bericht kopieren', 'Drive satırlarını kopyala': 'Drive-Zeilen kopieren',
+    'Drive\'a kaydet': 'In Drive speichern', 'Bugün WSC alımı var': 'Heute WSC-Abholung', 'Tur listesi': 'Tourenliste',
+    '— tur adı, şoför, plaka ve saat tıklanarak düzeltilebilir; kopyalama ve Excel düzeltilmiş hali kullanır': '— Tourname, Fahrer, Kennzeichen und Uhrzeit lassen sich per Klick ändern; Kopie und Excel übernehmen die Änderungen',
+    'Günlük mal çıkış detaylı kg raporu': 'Täglicher Warenausgang – kg-Bericht', 'Tur maliyetleri (tahmini)': 'Tourkosten (geschätzt)', 'Maliyet tablosunu kopyala': 'Kostentabelle kopieren',
+    'KG raporu günün tüm siparişlerinden hesaplanır (planlanmayanlar dahil). Müşterinin kendisi aldığı ve spedisyonla giden siparişler ayrı satırda gösterilir.': 'Der kg-Bericht wird aus allen Aufträgen des Tages berechnet (auch nicht geplanten). Selbstabholung und Spedition stehen in eigenen Zeilen.',
+    'Rotaları hesaplayınca tur listesi burada oluşur.': 'Nach der Routenberechnung erscheint hier die Tourenliste.', 'Rotaları hesaplayınca tur maliyetleri burada oluşur.': 'Nach der Routenberechnung erscheinen hier die Tourkosten.',
+    'Düzeltmek için tıklayın': 'Zum Ändern klicken', 'Tarih': 'Datum', 'No': 'Nr.', 'TUR ROTASI': 'TOURROUTE', 'TUR SÜRÜCÜ': 'TOUR FAHRER', 'PLAKA': 'KENNZEICHEN', 'SAAT': 'UHRZEIT',
+    'Süre (sa)': 'Dauer (Std.)', 'Yakıt+aşınma €': 'Kraftstoff+Verschleiß €', 'Şoför €': 'Fahrer €', 'KAPASİTE': 'KAPAZITÄT', 'GÜN': 'TAG',
+    'Yük': 'Ladung', 'Yol': 'Strecke', 'Süre': 'Dauer', 'Dönüş': 'Rückkehr', 'Araç': 'Fahrzeug', 'sabit': 'fest',
+    '— araç yok —': '— kein Fahrzeug —', '— şoför yok —': '— kein Fahrer —', ' (bugün yok)': ' (heute nicht da)', ' (bu araçta yetkisiz)': ' (für dieses Fahrzeug nicht berechtigt)',
+    'Taşı…': 'Verschieben…', 'Yeni tur': 'Neue Tour', 'Araç / şoför atanmadı': 'Fahrzeug / Fahrer nicht zugeteilt', 'Google Maps\'te aç': 'In Google Maps öffnen', 'Şoför için kopyala': 'Für Fahrer kopieren',
+    'Sürükleyip başka tura ya da bu turda başka sıraya bırakın': 'Auf eine andere Tour oder Position ziehen', ' (en yakın depo)': ' (nächstes Depot)', 'Toplam yol': 'Gesamtstrecke', 'Toplam yük': 'Gesamtladung',
+    'Varış': 'Ankunft', 'Sıra': 'Nr.', 'MüsteriNo': 'Kundennr.', 'DEPO çıkış': 'DEPOT Abfahrt', 'DEPO dönüş': 'DEPOT Rückkehr', 'ATANMADI': 'NICHT ZUGETEILT',
+    'Önce rotaları hesaplayın.': 'Bitte zuerst die Routen berechnen.',
+    'Elle değişiklik uygulandı. Taşınan durak bırakıldığı sırada duruyor; en iyi sıra için "Sıralamaları yap"a basın.': 'Manuelle Änderung übernommen. Der verschobene Stopp steht an der abgelegten Position; für die beste Reihenfolge „Reihenfolgen optimieren“ klicken.',
+    'Sıralamalar yapıldı. Turların içeriği, araçları ve şoförleri değişmedi.': 'Reihenfolgen optimiert. Inhalt, Fahrzeuge und Fahrer der Touren sind unverändert.',
+    'Harita yüklenemedi (internet bağlantısı gerekli).': 'Karte konnte nicht geladen werden (Internetverbindung nötig).', 'Harita dosyası yüklenmedi': 'Kartendatei nicht geladen',
+    ' (planlanmıyor)': ' (wird nicht geplant)', 'Planlanacak tur çıkmadı.': 'Es ergaben sich keine Touren.',
+    'Excel kütüphanesi yüklenemedi; "kopyala" düğmeleriyle Excel\'e yapıştırabilirsiniz.': 'Excel-Bibliothek nicht geladen; Sie können über die „Kopieren“-Schaltflächen in Excel einfügen.',
+    'Durak listesi': 'Stoppliste', 'Tur gününde olmayanları çıkar': 'Stopps ohne Tourtag entfernen', 'Haftalık tur listesine göre bugün gitmeyen durakları plandan çıkarır (kutucuktan geri alınabilir)': 'Entfernt Stopps, die laut Wochenplan heute nicht angefahren werden (per Kästchen rückgängig)',
+    'Planlamaya dahil': 'In Planung', 'CRM Tur': 'ERP-Tour', 'Durum': 'Status', 'Koordinat': 'Koordinate', 'enlem, boylam': 'Breite, Länge',
+    'Koordinat bulunamazsa ya da yanlışsa Google Maps\'te yeri sağ tıklayıp koordinatı kopyalayın ve "enlem, boylam" olarak yazın. Program bunu o müşteri için hatırlar.': 'Fehlt die Koordinate oder ist sie falsch: In Google Maps mit Rechtsklick die Koordinate kopieren und als „Breite, Länge“ eintragen. Das Programm merkt sie sich für diesen Kunden.',
+    'en yakın': 'nächstes', 'Adresine en yakın depo olarak atandı': 'Als nächstgelegenes Depot zugeordnet', 'Tur listede yok': 'Tour nicht in Liste', 'İlk durak': 'Erster Stopp',
+    'Ödeme notu: planlamada yok sayıldı': 'Zahlungshinweis: in der Planung ignoriert', 'Sabit tur': 'Feste Tour', 'Konum yok': 'Kein Standort', 'şehir': 'Ort',
+    'Şehir merkezi (adres bulunamadı)': 'Ortsmitte (Adresse nicht gefunden)', 'Posta kodu merkezi (adres bulunamadı)': 'PLZ-Mitte (Adresse nicht gefunden)', 'kayıt': 'gespeichert', 'Kayıtlı konum': 'Gespeicherter Standort',
+    'adres': 'Adresse', 'posta kodu': 'PLZ', 'manuel': 'manuell',
+    'Müşteri kendisi alıyor': 'Selbstabholung', 'varmadan önce aranacak': 'vor Ankunft anrufen', 'Kısa turlar': 'Kurze Touren',
+    'Harita ve yol verisi © OpenStreetMap katkıcıları. Posta kodu verisi: GeoNames (CC BY 4.0).': 'Karten- und Straßendaten © OpenStreetMap-Mitwirkende. PLZ-Daten: GeoNames (CC BY 4.0).',
+    // planlama durum mesajları
+    'Rota servisi ayarlı değil (sunucu yöneticisine bildirin).': 'Routendienst nicht eingerichtet (bitte den Administrator informieren).',
+    'Hiçbir depo planlamaya açık değil. Depolar tablosunda en az birini işaretleyin.': 'Kein Depot ist zur Planung freigegeben. Markieren Sie mindestens eines in der Depottabelle.',
+    'Planlanacak durak yok. Siparişleri okuyun ve listede en az bir durağı işaretleyin.': 'Keine Stopps zu planen. Lesen Sie die Aufträge ein und markieren Sie mindestens einen Stopp.',
+    'Depo konumları bulunuyor…': 'Depotstandorte werden ermittelt…', 'HTL alımı için uygun şoför yok.': 'Kein passender Fahrer für die HTL-Abholung.',
+    'HTL için boşta şoför kalmadı; tur listesindeki HTL satırına şoförü yazın.': 'Kein freier Fahrer für HTL; tragen Sie den Fahrer in der HTL-Zeile der Tourenliste ein.', 'HTL alımı için boş araç kalmadı.': 'Kein freies Fahrzeug für die HTL-Abholung.',
+    'İnternet bağlantısı yok ya da servis engellendi. Bağlantıyı kontrol edip tekrar deneyin.': 'Keine Internetverbindung oder Dienst blockiert. Bitte Verbindung prüfen und erneut versuchen.',
+    // Drive
+    'Drive bağlantısı kurulmamış: Ayarlar → "Drive bağlantısı" alanına Apps Script adresini girin. O zamana kadar "Drive satırlarını kopyala" ile tabloya yapıştırabilirsiniz.': 'Drive-Verbindung nicht eingerichtet: Tragen Sie unter „Drive-Verbindung“ die Apps-Script-Adresse ein. Bis dahin können Sie mit „Drive-Zeilen kopieren“ in die Tabelle einfügen.',
+    'Drive anahtarı girilmemiş: Ayarlar → "Drive bağlantısı" → Anahtar alanına Apps Script kodundaki TOKEN değerini yapıştırın.': 'Drive-Schlüssel fehlt: Tragen Sie unter „Drive-Verbindung“ → Schlüssel den TOKEN aus dem Apps-Script-Code ein.',
+    'Drive\'a gönderildi (onay okunamadı). Tabloyu açıp bugünün satırlarını kontrol edin.': 'An Drive gesendet (Bestätigung nicht lesbar). Bitte die Tabelle öffnen und die Zeilen von heute prüfen.',
+    // örnek ve başlangıç
+    'Örnek veriler yüklü.': 'Beispieldaten geladen.', 'Kendi verinizi yapıştırıp "Verileri oku"ya basın.': 'Fügen Sie Ihre eigenen Daten ein und klicken Sie auf „Daten einlesen“.',
+    'Günün siparişlerini (Excel/CSV ya da ERP ekranından kopyala-yapıştır) yükleyip "Verileri oku"ya basın.': 'Laden Sie die Aufträge des Tages (Excel/CSV oder per Kopieren aus dem ERP) und klicken Sie auf „Daten einlesen“.',
+    'Başlamak için 1. bölümde deponuzu ekleyin, 2. bölümde araçlarınızı girin, sonra günün siparişlerini yükleyin.': 'Fügen Sie zum Start in Abschnitt 1 Ihr Depot und in Abschnitt 2 Ihre Fahrzeuge hinzu und laden Sie dann die Aufträge des Tages.',
+    // kurulum sihirbazı
+    'Depolar': 'Depots', 'Araçlar ve şoförler': 'Fahrzeuge und Fahrer', 'Çalışma kuralları': 'Arbeitsregeln', 'Hazır': 'Fertig',
+    'Sonra yaparım': 'Später', 'Geri': 'Zurück', 'İleri': 'Weiter', 'Kaydet ve başla': 'Speichern und starten',
+    'Araçlarınızın sabah çıkıp akşam döndüğü depoları girin. Adresi "Sokak No, Posta kodu Şehir, Ülke" şeklinde yazın; program depoyu haritada bu adresle bulur.': 'Geben Sie die Depots ein, von denen Ihre Fahrzeuge morgens abfahren und zu denen sie abends zurückkehren. Adresse als „Straße Nr., PLZ Ort, Land“ – damit findet das Programm das Depot auf der Karte.',
+    'Depo adı': 'Depotname', 'Adres': 'Adresse', 'Bu depo buradan planlanır': 'Dieses Depot wird hier geplant', 'ör. KÖLN': 'z. B. KÖLN', 'ör. Domstraße 1, 50668 Köln, Deutschland': 'z. B. Domstraße 1, 50668 Köln, Deutschland',
+    '+ Depo ekle ': '+ Depot hinzufügen', 'Sil': 'Löschen', 'ör. AHMET MEHMET': 'z. B. AHMET MEHMET', 'ör. K AB 123': 'z. B. K AB 123', 'Şoförler': 'Fahrer', 'Kapasite (kg)': 'Kapazität (kg)',
+    'Her araç için plaka, taşıyabileceği en fazla yük (kg) ve o aracı kullanabilen şoförleri yazın. Şoför adlarını boşlukla ayırın; bir şoför birden fazla araçta yazılabilir. Program her tura, o aracı kullanabilen ve o gün çalışan bir şoför verir.': 'Geben Sie für jedes Fahrzeug Kennzeichen, maximale Zuladung (kg) und die berechtigten Fahrer ein. Fahrernamen durch Leerzeichen trennen; ein Fahrer darf bei mehreren Fahrzeugen stehen. Jede Tour erhält einen berechtigten Fahrer, der an dem Tag arbeitet.',
+    'Bu değerler her gün kullanılır; sonra planlayıcının 1. bölümünden değiştirebilirsiniz.': 'Diese Werte gelten täglich; Sie können sie später in Abschnitt 1 ändern.',
+    'İlk araç çıkış saati': 'Abfahrt erstes Fahrzeug', 'Müşteriye en erken teslim': 'Früheste Lieferung beim Kunden', 'Durak başına süre (dk)': 'Standzeit je Stopp (Min.)',
+    'En uzun tur süresi (saat)': 'Längste Tourdauer (Std.)', 'Yol süresine eklenecek pay (%)': 'Zuschlag auf die Fahrzeit (%)',
+    'En az bir depo girin.': 'Bitte mindestens ein Depot eingeben.', 'Her deponun bir adı olmalı.': 'Jedes Depot braucht einen Namen.', 'İki depo aynı adı taşıyamaz.': 'Zwei Depots dürfen nicht gleich heißen.',
+    'En az bir depoda "Planla" işaretli olmalı.': 'Mindestens ein Depot muss „Planen“ markiert haben.', 'En az bir araç girin.': 'Bitte mindestens ein Fahrzeug eingeben.', 'Her aracın plakası olmalı.': 'Jedes Fahrzeug braucht ein Kennzeichen.',
+    'En uzun tur süresi en az 1 saat olmalı.': 'Die längste Tourdauer muss mindestens 1 Stunde betragen.',
+    // giriş, kayıt, hesap
+    'Giriş · Tur Planlayıcı': 'Anmelden · Tourenplaner', 'Kayıt · Tur Planlayıcı': 'Registrieren · Tourenplaner', 'Hesap · Tur Planlayıcı': 'Konto · Tourenplaner',
+    'Hesabınıza giriş yapın.': 'Melden Sie sich an.', 'E-posta': 'E-Mail', 'Şifre': 'Passwort', 'Giriş yap': 'Anmelden', 'Hesabınız yok mu?': 'Noch kein Konto?', 'Firma hesabı oluşturun': 'Firmenkonto anlegen',
+    'Hesabınız silindi.': 'Ihr Konto wurde gelöscht.', 'Firma hesabı oluşturun ve tur planlamaya başlayın.': 'Legen Sie ein Firmenkonto an und starten Sie mit der Tourenplanung.',
+    'Firma adı': 'Firmenname', 'Şifre (en az 10 karakter)': 'Passwort (mind. 10 Zeichen)', 'Şifre tekrar': 'Passwort wiederholen', 'Hesap oluştur': 'Konto anlegen',
+    'Hesap oluşturarak': 'Mit dem Anlegen des Kontos bestätigen Sie, die', '\'ı okuduğunuzu onaylarsınız.': ' gelesen zu haben.', 'Datenschutzerklärung': 'Datenschutzerklärung',
+    'Zaten hesabınız var mı?': 'Schon ein Konto?', 'Giriş yapın': 'Anmelden', 'Şifreler aynı değil.': 'Die Passwörter stimmen nicht überein.', 'Bir hata oluştu.': 'Es ist ein Fehler aufgetreten.', 'Sunucuya ulaşılamadı.': 'Server nicht erreichbar.',
+    '← Planlayıcıya dön': '← Zurück zum Planer', 'Verilerinizi indirin': 'Daten herunterladen',
+    'Firma ayarlarınız, müşteri listeniz, siparişleriniz ve kayıtlı konumlarınız tek bir JSON dosyası olarak.': 'Ihre Einstellungen, Kundenliste, Aufträge und gespeicherten Standorte als eine JSON-Datei.',
+    'Verilerimi indir': 'Meine Daten herunterladen', 'Hesabı sil': 'Konto löschen',
+    'Firma hesabının sahibi silerse firmanın tüm verileri ve tüm kullanıcıları kalıcı olarak silinir. Sahip olmayan bir kullanıcı silerse yalnız kendi kullanıcısı silinir. Yedeklerden de en geç 14 gün içinde kalkar. Geri alınamaz.': 'Löscht der Inhaber des Firmenkontos, werden alle Daten und alle Benutzer der Firma dauerhaft gelöscht. Löscht ein anderer Benutzer, wird nur sein eigener Zugang gelöscht. Aus Sicherungen verschwinden die Daten spätestens nach 14 Tagen. Dies kann nicht rückgängig gemacht werden.',
+    'Şifreniz': 'Ihr Passwort', 'Onay için büyük harflerle SİL yazın': 'Zur Bestätigung LÖSCHEN in Großbuchstaben eingeben', 'Hesabı kalıcı olarak sil': 'Konto endgültig löschen',
+    'Onay için SİL yazın.': 'Zur Bestätigung LÖSCHEN eingeben.', 'Şifre hatalı.': 'Passwort falsch.',
+    // sunucu hata mesajları
+    'Firma adını yazın.': 'Bitte Firmennamen eingeben.', 'Geçerli bir e-posta adresi yazın.': 'Bitte eine gültige E-Mail-Adresse eingeben.', 'Şifre en az 10 karakter olmalı.': 'Das Passwort muss mindestens 10 Zeichen haben.',
+    'Bu e-posta ile zaten bir hesap var. Giriş yapın.': 'Für diese E-Mail gibt es bereits ein Konto. Bitte anmelden.', 'E-posta veya şifre hatalı.': 'E-Mail oder Passwort falsch.',
+    'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.': 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.', 'Çok fazla istek; bir dakika sonra tekrar deneyin.': 'Zu viele Anfragen; bitte in einer Minute erneut versuchen.',
+    // günler
+    'Pazar': 'Sonntag', 'Pazartesi': 'Montag', 'Salı': 'Dienstag', 'Çarşamba': 'Mittwoch', 'Perşembe': 'Donnerstag', 'Cuma': 'Freitag', 'Cumartesi': 'Samstag', 'Pazar': 'Sonntag',
+    'Depolarınızı ve araçlarınızı girip aynı gün planlamaya başlayın.': 'Depots und Fahrzeuge eingeben und noch am selben Tag mit der Planung beginnen.',
+    'TUR': 'TOUR', 'Toplam €': 'Gesamt €', 'TOPLAM': 'GESAMT', 'DEPOSU BELİRSİZ': 'DEPOT UNBEKANNT', 'MÜŞTERİ KENDİSİ ALIYOR': 'SELBSTABHOLUNG', 'SPEDİSYON': 'SPEDITION', 'KG': 'KG',
+    'GÜNLÜK MAL CIKIS DETAYLI KG RAPORU': 'TÄGLICHER WARENAUSGANG – KG-BERICHT', 'Taşı': 'Verschieben', 'Çıkış → dönüş': 'Abfahrt → Rückkehr', 'Belge': 'Beleg',
+    'Durağı başka tura taşı (ya da satırı sürükleyip başka turun üzerine bırakın)': 'Stopp auf eine andere Tour verschieben (oder die Zeile auf eine andere Tour ziehen)',
+    "WSC alımı genelde çarşamba veya perşembe; işaretlenince HTL satırı 'HTL +WSC+HTL' olur": "WSC-Abholung meist mittwochs oder donnerstags; markiert wird die HTL-Zeile zu 'HTL +WSC+HTL'",
+    'K AB 123\t12000\tAHMET MEHMET\nK AB 456\t3500\tALI (DEPO 2)': 'K AB 123\t12000\tAHMET MEHMET\nK AB 456\t3500\tALI (DEPOT 2)',
+    'Tur Listesi': 'Tourenliste', 'KG Raporu': 'kg-Bericht', 'Maliyet': 'Kosten', 'Plaka': 'Kennzeichen', 'PK': 'PLZ', 'BelgeNo': 'Belegnr.',
+    'YIL': 'JAHR', 'AY': 'MONAT', 'HAFTA': 'WOCHE', 'TONAJ': 'TONNAGE', 'Top Km': 'Gesamt km',
+    'Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı.': 'Die Adressdienste antworten gerade nicht. Gespeicherte Kunden wurden mit gespeichertem Standort geplant.',
+    '(en yakın depo)': '(nächstes Depot)',
+    '(arandı / bu hafta yok)': '(angerufen / diese Woche nicht)', '(arandı / bu hafta yok işaretle)': '(als angerufen / diese Woche nicht markieren)',
+  }, pat: [
+    ['Tur gününde olmayanları çıkar ({0})', 'Stopps ohne Tourtag entfernen ({0})'],
+    ['Sipariş hatırlatma: bugün beklenen {0} müşterinin hepsinin siparişi dosyada var.', 'Bestellerinnerung: Alle {0} heute erwarteten Kunden haben einen Auftrag in der Datei.'],
+    ['Siparişi beklenen ama dosyada olmayan {0} müşteri ({1}):', '{0} erwartete Kunden ohne Auftrag in der Datei ({1}):'],
+    ['Sipariş hatırlatma: eksikler kontrol edildi ({0}).', 'Bestellerinnerung: Fehlende Kunden geprüft ({0}).'],
+    ['{0}: {1} araç, {2} şoför', '{0}: {1} Fahrzeuge, {2} Fahrer'],
+    ['{0} deposunun araçları var. Depo yine de silinsin mi?', 'Depot {0} hat Fahrzeuge. Trotzdem löschen?'],
+    ['Planlamaya al ({0} sipariş, {1} kg)', 'In die Planung übernehmen ({0} Aufträge, {1} kg)'],
+    ['Geçen seferkileri ekle ({0})', 'Aufträge vom {0} hinzufügen'],
+    ['"{0}" ({1}) zaten kayıtlı. Bilgileri yeni girdiklerinizle güncellensin mi?', '„{0}“ ({1}) ist bereits gespeichert. Mit den neuen Angaben aktualisieren?'],
+    ['Dosya okunamadı: {0}', 'Datei konnte nicht gelesen werden: {0}'], ['Excel dosyası okunamadı: {0}', 'Excel-Datei konnte nicht gelesen werden: {0}'],
+    ['{0} müşteri satırı okundu; {1} müşteri eklendi ya da güncellendi.', '{0} Kundenzeilen eingelesen; {1} Kunden hinzugefügt oder aktualisiert.'], ['Toplam {0} müşteri.', 'Insgesamt {0} Kunden.'],
+    ['Dosyada {0} teslim tarihi var; {1} alındı (üstteki tarihten değiştirebilirsiniz).', 'Die Datei enthält {0} Liefertermine; {1} wurde übernommen (oben änderbar).'],
+    ['{0} satır okundu ({1}) → {2} müşteri.', '{0} Zeilen eingelesen ({1}) → {2} Kunden.'],
+    ['Planlanacak: {0} durak, {1} kg ({2}).', 'Zu planen: {0} Stopps, {1} kg ({2}).'], ['Planlanacak: {0} durak, {1} kg.', 'Zu planen: {0} Stopps, {1} kg.'],
+    ['Tur gününde olmayan {0} müşteri var (durak listesinde işaretli).', '{0} Kunden ohne Tourtag (in der Stoppliste markiert).'],
+    ['Listede olmayan turlar ({0}) adrese göre en yakın depoya verilecek.', 'Touren ohne Eintrag in der Liste ({0}) werden nach Adresse dem nächsten Depot zugeordnet.'],
+    ['Bulunamayan sütunlar: {0} (eşleştirme ekranına bakın).', 'Nicht gefundene Spalten: {0} (siehe Zuordnung).'],
+    ['{0} durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).', 'Bei {0} Stopps gibt es Adressprobleme (siehe Datenprüfung).'],
+    ['[{0} yüklendi]', '[{0} geladen]'], ['{0}. satır', '{0}. Zeile'], ['{0} (örn. {1})', '{0} (z. B. {1})'],
+    ['Seçilmesi gereken: {0}', 'Bitte auswählen: {0}'], ['Aynı sütun birden fazla alana seçilmiş: {0}', 'Dieselbe Spalte ist mehreren Feldern zugeordnet: {0}'],
+    ['Veri kontrolü: {0} durağın adresinde sorun var', 'Datenprüfung: Adressprobleme bei {0} Stopps'], ['{0} kayıtlı adres düzeltmesi uygulanıyor.', '{0} gespeicherte Adresskorrekturen werden angewendet.'],
+    ['Ülke tanınmadı: "{0}"', 'Land nicht erkannt: „{0}“'], ['Posta kodu {0} biçimine uymuyor: "{1}"', 'PLZ passt nicht zum Format {0}: „{1}“'],
+    ['Posta kodu {0} {1} listesinde yok', 'PLZ {0} ist in der Liste {1} nicht vorhanden'], ['Posta kodu {0} "{1}" ile uyuşmuyor (listede: {2})', 'PLZ {0} passt nicht zu „{1}“ (laut Liste: {2})'],
+    ['Adres: {0}', 'Adresse: {0}'], ['{0} deposu', 'Depot {0}'], ['{0} sa {1} dk', '{0} Std. {1} Min.'], ['{0} DEPO', 'DEPOT {0}'],
+    ['· {0} durak · {1} kg', '· {0} Stopps · {1} kg'], ['Tur günü değil (normal günü: {0})', 'Kein Tourtag (üblich: {0})'],
+    ['En geç {0}', 'Spätestens {0}'], ['Açılış {0}', 'Öffnung {0}'], ['açılış {0}', 'Öffnung {0}'], ['Durak süresi {0}', 'Standzeit {0}'], ['{0} arası', '{0}'], ['en geç {0}', 'spätestens {0}'], ['ağırlık nottan {0}', 'Gewicht aus Notiz {0}'],
+    ['{0} deposunun adresi bulunamadı; adresi "Sokak No, PK Şehir, Ülke" şeklinde yazın.', 'Adresse von Depot {0} nicht gefunden; bitte als „Straße Nr., PLZ Ort, Land“ eingeben.'],
+    ['En yakın depo: {0} (merkez planlamıyor)', 'Nächstes Depot: {0} (wird nicht zentral geplant)'],
+    ['{0} deposunda aktif araç yok; {1} durak planlanamadı. Araç listesine {2} aracı ekleyin.', 'Depot {0} hat kein aktives Fahrzeug; {1} Stopps nicht geplant. Fügen Sie ein Fahrzeug für {2} hinzu.'],
+    ['{0} deposunda bugün çalışan şoför yok; {1} durak planlanamadı.', 'Depot {0} hat heute keinen arbeitenden Fahrer; {1} Stopps nicht geplant.'],
+    ['{0}: yol mesafeleri hesaplanıyor…', '{0}: Fahrstrecken werden berechnet…'], ['{0}: yol servisine ulaşılamadı, mesafeler tahmini.', '{0}: Routendienst nicht erreichbar, Entfernungen geschätzt.'],
+    ['{0}: rota çiziliyor {1}', '{0}: Route wird gezeichnet {1}'], ['Yol çizgileri güncelleniyor {0}', 'Routenlinien werden aktualisiert {0}'],
+    ['{0} durağın konumu bulunamadı ve plana alınmadı. Durak listesinde koordinat girin.', 'Für {0} Stopps wurde kein Standort gefunden; sie wurden nicht geplant. Tragen Sie in der Stoppliste Koordinaten ein.'],
+    ['Listede olmayan turdan {0} müşteri, en yakın depo planlamaya kapalı olduğu için alınmadı: {1}.', '{0} Kunden ohne Tour wurden nicht übernommen, weil ihr nächstes Depot nicht geplant wird: {1}.'],
+    ['Plan hazır: {0}', 'Plan fertig: {0}'], ['{0} {1} tur', '{0} {1} Touren'], ['{0} tur', '{0} Touren'], ['{0} tur · {1} km · {2} kg', '{0} Touren · {1} km · {2} kg'],
+    ['Tur {0}', 'Tour {0}'], ['Tur {0} · {1}', 'Tour {0} · {1}'], ['Tur {0} · {1}. durak', 'Tour {0} · {1}. Stopp'], ['{0}. durak', '{0}. Stopp'],
+    ['Google Maps {0}. kısım', 'Google Maps Teil {0}'], [' · 2. sefer (Tur {0} dönüşünden sonra)', ' · 2. Fahrt (nach Rückkehr von Tour {0})'], ['2. sefer (Tur {0} dönüşünden sonra)', '2. Fahrt (nach Rückkehr von Tour {0})'],
+    ['Teslim saati kaçıyor: {0}. Bu turu daha erken çıkacak bir araca verin ya da ilk çıkış saatini öne alın.', 'Lieferzeit wird verpasst: {0}. Geben Sie die Tour einem früher abfahrenden Fahrzeug oder ziehen Sie die erste Abfahrt vor.'],
+    ['Kapasite sınırında: +{0} kg (%5 tolerans içinde).', 'An der Kapazitätsgrenze: +{0} kg (innerhalb 5 % Toleranz).'], ['Kapasite {0} kg aşılıyor.', 'Kapazität um {0} kg überschritten.'],
+    ['{0} aynı saatlerde Tur {1} için de seçili.', '{0} ist zur selben Zeit auch für Tour {1} eingeteilt.'], ['2. sefer: şoförün günü {0} oluyor (10 saati aşıyor).', '2. Fahrt: Der Arbeitstag des Fahrers wird {0} (über 10 Stunden).'],
+    ['{0}, araç listesinde {1} için yetkili görünmüyor.', '{0} ist laut Fahrzeugliste für {1} nicht berechtigt.'], ['Tur süresi {0} saati aşıyor (uzak tur sınırı).', 'Tourdauer überschreitet {0} Stunden (Grenze Ferntour).'], ['Tur süresi {0} saati aşıyor.', 'Tourdauer überschreitet {0} Stunden.'],
+    ['{0} deposunda bu tur için boş araç veya uygun şoför kalmadı.', 'Im Depot {0} ist kein freies Fahrzeug oder passender Fahrer für diese Tour übrig.'],
+    ['{0}: boş kalan araçlar {1}', '{0}: freie Fahrzeuge {1}'], [' · boşta şoförler {0}', ' · freie Fahrer {0}'],
+    ['Drive\'a kaydedildi: {0} satır ({1}).', 'In Drive gespeichert: {0} Zeilen ({1}).'], ['Bu tarihin eski {0} satırı değiştirildi.', '{0} alte Zeilen dieses Datums wurden ersetzt.'],
+    ['Drive kaydı reddedildi: {0}. Anahtarın Apps Script\'teki ile aynı olduğunu kontrol edin.', 'Drive hat das Speichern abgelehnt: {0}. Prüfen Sie, ob der Schlüssel mit dem im Apps Script übereinstimmt.'], ['Drive\'a bağlanılamadı: {0}', 'Keine Verbindung zu Drive: {0}'],
+    ['Kurulum tamam: {0} depo, {1} araç, {2} şoför.', 'Einrichtung abgeschlossen: {0} Depots, {1} Fahrzeuge, {2} Fahrer.'], ['{0} depo', '{0} Depots'], ['{0} araç', '{0} Fahrzeuge'], ['{0} şoför', '{0} Fahrer'],
+    ['{0} deposunun adresinde posta kodu olmalı (ör. "Domstraße 1, 50668 Köln, Deutschland").', 'Die Adresse von Depot {0} braucht eine PLZ (z. B. „Domstraße 1, 50668 Köln, Deutschland“).'],
+    ['{0} için kapasiteyi kg olarak yazın.', 'Bitte Kapazität für {0} in kg angeben.'], ['{0} aracını kullanabilen en az bir şoför yazın.', 'Bitte mindestens einen Fahrer für {0} angeben.'],
+    ['Adım {0} / {1}', 'Schritt {0} / {1}'],
+    // şoför föyü (panoya kopyalanan metin)
+    ['TUR {0} — {1} deposu — {2}', 'TOUR {0} — Depot {1} — {2}'], ['Araç: {0} · Şoför: {1}', 'Fahrzeug: {0} · Fahrer: {1}'],
+    ['Çıkış: {0} {1} depo', 'Abfahrt: {0} Depot {1}'], ['Dönüş: ~{0} · {1} km · {2} kg', 'Rückkehr: ~{0} · {1} km · {2} kg'], ['Rota: {0}', 'Route: {0}'],
+    ['2. SEFER (Tur {0} dönüşünden sonra)', '2. FAHRT (nach Rückkehr von Tour {0})'],
+    ['hedef {0} dk', 'Ziel {0} Min.'], ['Belge: {0}', 'Beleg: {0}'], ['NOT: {0}', 'NOTIZ: {0}'],
+    ['{0} yeni adres bulunamadı (durak listesinde koordinat girin).', '{0} neue Adressen nicht gefunden (Koordinaten in der Stoppliste eintragen).'],
+    ["{0}'dan sonra", 'ab {0}'], ['{0} palet', '{0} Paletten'], ['{0}–{1} arası', '{0}–{1}'],
+    // genel kalıplar en sonda (parçalar ayrı ayrı çevrilir)
+    ['{0} · {1} · {2}', '{0} · {1} · {2}'], ['{0} · {1}', '{0} · {1}'], ['{0} *', '{0} *'],
+  ] };
+  // Almanca tekil: "1 Touren" → "1 Tour"
+  const SG = { Touren: 'Tour', Stopps: 'Stopp', Fahrzeuge: 'Fahrzeug', Depots: 'Depot', Kunden: 'Kunde', Zeilen: 'Zeile', Aufträge: 'Auftrag', Kundenzeilen: 'Kundenzeile', Liefertermine: 'Liefertermin', Korrekturen: 'Korrektur', Adresskorrekturen: 'Adresskorrektur' };
+  const sing = r => r.replace(/(^|[^\d,.])1 (\p{L}+)/gu, (m, a, w) => (SG[w] ? a + '1 ' + SG[w] : m));
+
+  // Kaynak metindeki hatalara dayanıklı olmak için boşlukları sadeleştir
+  const sq = s => s.replace(/\s+/g, ' ').trim();
+  const EX = new Map(Object.entries(DE.exact).map(([k, v]) => [sq(k), v]));
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const PAT = DE.pat.map(([k, v]) => [new RegExp('^' + reEsc(sq(k)).replace(/\\\{(\d)\\\}/g, '(.+?)') + '$', 's'), v, k]);
+
+  // Müşteri/ERP verisi (ad, şehir, tur adı, plaka, şoför, not…) asla çevrilmez. Uygulama veri listesini setData ile verir.
+  let dataFn = null, dataSet = null, guard = true;
+  const isData = x => { if (!dataFn) return false; if (!dataSet) { dataSet = new Set(); try { for (const v of dataFn()) if (v != null && v !== '') dataSet.add(sq(String(v))); } catch (e) { console.error("i18n veri", e); } } return dataSet.has(x); };
+  const dataChanged = () => { dataSet = null; };
+
+  let lastKey = '';
+  const nSent = k => sq(k).split(/(?<=[.!?])\s+(?=\S)/).length;
+  function one(s, d = 0) {
+    if (guard && isData(s)) return null;
+    if (EX.has(s)) { if (!d) lastKey = s; return EX.get(s); }
+    if (d > 3) return null;
+    for (const [re, v, k] of PAT) {
+      const m = s.match(re); if (!m) continue;
+      let hit = v !== k;
+      const r = v.replace(/\{(\d)\}/g, (_, i) => { const x = m[+i + 1]; const y = one(x, d + 1); if (y != null) { hit = true; return y; } return x; });
+      if (r !== s || hit) { if (!d) lastKey = k; return sing(r); }
+    }
+    // virgüllü liste: parçaları ayrı ayrı çevir
+    if (s.includes(', ')) { let h = false; const r = s.split(', ').map(x => { const y = one(x, d + 1); if (y != null) { h = true; return y; } return x; }).join(', '); if (h) return r; }
+    // sondaki nokta olmadan dene
+    if (/[.:]$/.test(s) && s.length > 1) { const r = one(s.slice(0, -1), d + 1); if (r != null) return r + s.slice(-1); }
+    return null;
+  }
+  // Tek metni çevirir (cümle cümle de dener). Çeviri yoksa null.
+  function tx(text) {
+    const core = sq(String(text));
+    if (!core) return null;
+    const parts = core.split(/(?<=[.!?])\s+(?=\S)/);
+    if (parts.length < 2) return one(core);
+    if (EX.has(core)) return one(core);
+    // Birleşik mesaj: her konumdan başlayıp en uzun çevrilebilen cümle dizisini al
+    // (böylece bir kalıbın {0}'ı önceki cümleleri yutamaz)
+    const out = []; let hit = false;
+    for (let i = 0; i < parts.length;) {
+      let done = false;
+      for (let j = parts.length; j > i; j--) {
+        lastKey = '';
+        const r = one(parts.slice(i, j).join(' '));
+        // birden çok cümleyi ancak kalıbın kendisi o kadar cümleyse kabul et
+        if (r != null && (j - i === 1 || nSent(lastKey) === j - i)) { out.push(r); hit = true; i = j; done = true; break; }
+      }
+      if (!done) { out.push(parts[i]); i++; }
+    }
+    return hit ? out.join(' ') : null;
+  }
+
+  // t(): uygulamanın kendi kaynak metni (veri değil); veri korumasına takılmaz
+  const t = s => { if (lang !== 'de') return s; guard = false; try { return tx(s) ?? s; } finally { guard = true; } };
+  // Kaynakta biçimlendirme: f('Çıkış: {0} {1} depo', a, b). Değerler (müşteri verisi) çeviriden geçmez.
+  const PK = new Map(DE.pat.map(([k, v]) => [k, v]));
+  const f = (k, ...a) => (lang === 'de' ? (PK.get(k) ?? EX.get(sq(k)) ?? k) : k).replace(/\{(\d)\}/g, (_, i) => (a[+i] == null ? '' : a[+i]));
+  // Çok satırlı metin (panoya kopyalanan şoför föyü vb.)
+  const tLines = s => (lang === 'de' ? String(s).split('\n').map(l => { const m = l.match(/^(\s*)(.*?)(\s*)$/); const r = m[2] ? tx(m[2]) : null; return r == null ? l : m[1] + r + m[3]; }).join('\n') : s);
+
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE']);
+  const ATTRS = ['placeholder', 'title', 'aria-label'];
+  function trText(n) {
+    const p = n.parentNode; if (!p || SKIP.has(p.nodeName) || (p.closest && p.closest('[data-noi18n]'))) return;
+    const v = n.nodeValue; if (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(v)) return;
+    const r = tx(v); if (r == null) return;
+    const lead = v.match(/^\s*/)[0], tail = v.match(/\s*$/)[0];
+    const nv = lead + r + tail; if (nv !== v) n.nodeValue = nv;
+  }
+  function trEl(el) {
+    if (el.closest && el.closest('[data-noi18n]')) return;
+    for (const a of ATTRS) { const v = el.getAttribute && el.getAttribute(a); if (v) { const r = tx(v); if (r != null && r !== v) el.setAttribute(a, r); } }
+  }
+  function walk(root) {
+    if (root.nodeType === 3) return trText(root);
+    if (root.nodeType !== 1 && root.nodeType !== 9) return;
+    if (root.nodeType === 1) { if (SKIP.has(root.nodeName)) return; trEl(root); }
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let n; while ((n = w.nextNode())) { if (n.nodeType === 3) trText(n); else trEl(n); }
+  }
+
+  function start() {
+    document.documentElement.lang = lang;
+    if (lang !== 'de') return;
+    const tt = tx(document.title); if (tt) document.title = tt;
+    walk(document.body);
+    new MutationObserver(ms => {
+      dataChanged();
+      for (const m of ms) {
+        if (m.type === 'characterData') trText(m.target);
+        else if (m.type === 'attributes') trEl(m.target);
+        else m.addedNodes.forEach(walk);
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    // tarayıcı pencereleri
+    const c = window.confirm, a = window.alert;
+    window.confirm = m => c.call(window, tLines(m)); window.alert = m => a.call(window, tLines(m));
+  }
+
+  async function setLang(l) {
+    document.cookie = `dil=${l}; path=/; max-age=31536000; SameSite=Lax`;
+    if (BOOT.user) {
+      try { await fetch('/api/dil', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'app' }, body: JSON.stringify({ lang: l }) }); } catch (e) { /* çerez yeter */ }
+    }
+    location.reload();
+  }
+
+  // Dil seçici: data-dil-secici taşıyan her yere "TR | DE" düğmeleri
+  function picker() {
+    document.querySelectorAll('[data-dil-secici]').forEach(box => {
+      box.innerHTML = '';
+      for (const l of ['tr', 'de']) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = l.toUpperCase(); b.className = 'dil-btn';
+        b.setAttribute('aria-pressed', String(l === lang)); b.setAttribute('data-noi18n', '');
+        b.onclick = () => { if (l !== lang) setLang(l); };
+        box.appendChild(b);
+      }
+    });
+  }
+
+  window.I18N = { lang, t, tx, tLines, f, setLang, setData: fn => { dataFn = fn; dataSet = null; }, dataChanged };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { picker(); start(); });
+  else { picker(); start(); }
+})();
