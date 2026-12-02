@@ -16,7 +16,12 @@ const N = 105; // 2 sayfa (pageSize 100)
 const seen = { logins: 0, filters: [], auth: [] };
 const belege = Array.from({ length: N }, (_, i) => ({ id: 3000 + i, belegnummer: String(300000 + i), kundennummer: String(10000 + (i % 100)),
   name1: i % 100 === 7 ? 'Plaka Kiosk' : `Markt ${i % 100}`, strasse: `Hohe Str. ${i % 100 + 1}`, plz: i % 2 ? '53111' : '50667', ort: i % 2 ? 'Bonn' : 'Köln', land: 'Deutschland',
-  tour: i % 2 ? 'Tur 3' : 'KÖLN 1', gewicht: 10 + i, lieferdatum: '2026-12-03T00:00:00', positionen: [{ id: 1 }] }));
+  tour: i % 2 ? 'Tur 3' : 'KÖLN 1', gewicht: 0, lieferdatum: '2026-12-03T00:00:00' }));
+// Satış siparişlerinde (Aufträge) başlıkta ağırlık yok: pozisyon (artikel × menge) ile hesaplanır
+const POS = i => [{ id: 1, artikelId: 501, menge: 2 }, { id: 2, artikelId: 502, menge: i % 3 }, { id: 3, artikelId: 503, menge: 1, gewicht: 5 }];
+const ART = { 501: { id: 501, gewicht: 12.5 }, 502: { id: 502, bruttogewicht: 3 } }; // 503 ağırlıksız; pozisyonun kendi ağırlığı var
+const expKg = i => 2 * 12.5 + (i % 3) * 3 + 5;
+seen.art = 0; seen.details = [];
 const mock = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'); res.setHeader('content-type', 'application/json');
   let body = ''; req.on('data', c => body += c); req.on('end', () => {
@@ -25,12 +30,15 @@ const mock = http.createServer((req, res) => {
       if (b.benutzername !== USER || b.passwort !== PASS) { res.statusCode = 401; return res.end(JSON.stringify({ fehler: { code: 'UNAUTHORIZED', nachricht: 'Ungültige Zugangsdaten' } })); }
       return res.end(JSON.stringify({ token: 'tok' + seen.logins, ablaufZeit: new Date(Date.now() + 3600e3).toISOString(), tokenTyp: 'Bearer' }));
     }
-    if (req.method === 'GET' && u.pathname === '/HanwareBusinessApi/api/v1/lieferscheine') {
-      seen.auth.push(req.headers.authorization); seen.filters.push(u.searchParams.get('filter'));
+    if (req.method === 'GET' && u.pathname === '/HanwareBusinessApi/api/v1/auftraege') {
+      seen.auth.push(req.headers.authorization); seen.filters.push(u.searchParams.get('filter')); seen.details.push(u.searchParams.get('mitDetails'));
       if (!/^Bearer tok\d+$/.test(req.headers.authorization || '')) { res.statusCode = 401; return res.end('{}'); }
-      const page = +u.searchParams.get('page'), size = +u.searchParams.get('pageSize');
-      return res.end(JSON.stringify({ daten: belege.slice((page - 1) * size, page * size), paginierung: { seite: page, proSeite: size, gesamtAnzahl: N, gesamtSeiten: Math.ceil(N / size) } }));
+      const page = +u.searchParams.get('page'), size = +u.searchParams.get('pageSize'), det = u.searchParams.get('mitDetails') === 'true';
+      const daten = belege.slice((page - 1) * size, page * size).map(b => det ? { ...b, positionen: POS(b.id - 3000) } : b);
+      return res.end(JSON.stringify({ daten, paginierung: { seite: page, proSeite: size, gesamtAnzahl: N, gesamtSeiten: Math.ceil(N / size) } }));
     }
+    const am = req.method === 'GET' && u.pathname.match(/^\/HanwareBusinessApi\/api\/v1\/artikel\/(\d+)$/);
+    if (am) { seen.art++; if (!ART[am[1]]) { res.statusCode = 404; return res.end('{}'); } return res.end(JSON.stringify(ART[am[1]])); }
     res.statusCode = 404; res.end(JSON.stringify({ fehler: { nachricht: 'nicht gefunden' } }));
   });
 });
@@ -80,7 +88,14 @@ const start = (port, env) => new Promise((ok, no) => {
     await p.click('#hwFetch'); await p.waitForTimeout(1500);
     const n1 = await p.locator('#stopRows tr').count();
     assert.strictEqual(n1, 100, 'aynı müşterinin belgeleri birleşir: 100 durak, görünen ' + n1);
-    assert.deepStrictEqual(seen.filters.slice(-2), ['Lieferdatum>=2026-12-03 AND Lieferdatum<2026-12-04', 'Lieferdatum>=2026-12-03 AND Lieferdatum<2026-12-04'], 'iki sayfa, doğru filtre');
+    const F = 'Lieferdatum>=2026-12-03 AND Lieferdatum<2026-12-04';
+    assert.deepStrictEqual(seen.filters.slice(-4), [F, F, F, F], 'iki sayfa (+ pozisyonlarla iki sayfa), doğru filtre');
+    assert.deepStrictEqual(seen.details.slice(-4), [null, null, 'true', 'true']);
+    assert.ok(seen.art <= 3, 'artikel başına tek istek: ' + seen.art);
+    // ağırlık pozisyonlardan: Markt 0 = belge 0 ve 100 → expKg(0)+expKg(100)
+    const kg0 = await p.evaluate(() => { const tr = [...document.querySelectorAll('#stopRows tr')].find(t => /^Markt 0$/.test(t.querySelector('.nm').textContent.trim())); return tr && tr.querySelector('td.num').textContent.trim(); });
+    assert.strictEqual(expKg(0) + expKg(100), 63); assert.strictEqual(kg0, '63,0');
+    assert.match(await p.locator('#status').innerText(), /ürün satırlarından/);
     const stopsTxt = await p.locator('#stopRows').innerText();
     assert.ok(stopsTxt.includes('Plaka Kiosk') && stopsTxt.includes('Tur 3'));
     // ikinci kez: token yeniden kullanılır
@@ -91,7 +106,7 @@ const start = (port, env) => new Promise((ok, no) => {
     assert.strictEqual(await p.locator('#stopRows tr').count(), 0);
     await p.click('#srcHanware'); await p.click('#loadOrders').catch(() => {});
     // ayar düzenleme: şifre boş bırakılırsa eskisi kalır
-    await p.click('#hwEdit'); await p.selectOption('#hwKind', 'lieferscheine'); await p.click('#hwSave'); await p.waitForTimeout(500);
+    await p.click('#hwEdit'); assert.strictEqual(await p.inputValue('#hwKind'), 'auftraege'); await p.selectOption('#hwKind', 'auftraege'); await p.click('#hwSave'); await p.waitForTimeout(500);
     assert.ok(await p.isVisible('#hwOn'), 'boş şifreyle kaydedilebilmeli: ' + await p.locator('#hwErr').innerText());
     // iç ağ adresi engellenir (HANWARE_LOKAL_IZIN olmadan)
     const p2 = await br.newPage(); const B2 = `http://localhost:${APP2}`;

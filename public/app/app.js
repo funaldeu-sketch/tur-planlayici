@@ -282,7 +282,7 @@ $('custFile').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(!f)
     const m=$('orderMsg'); m.className='msg ok'; m.hidden=false; m.textContent=`${g.rows.length} müşteri satırı okundu; ${n} müşteri eklendi ya da güncellendi. Toplam ${fmt(Object.keys(custList).length)} müşteri.`; }); };
 
 /* ---------- Hanware bağlantısı ---------- */
-const HW_KIND={lieferscheine:'İrsaliyeler (Lieferscheine)',auftraege:'Siparişler (Aufträge)',rechnungen:'Faturalar (Rechnungen)'};
+const HW_KIND={auftraege:'Satış siparişleri (Aufträge)',lieferscheine:'İrsaliyeler (Lieferscheine)',rechnungen:'Faturalar (Rechnungen)'};
 let hwCfg=null;
 const isOwner=(BOOT.user||{}).role==='owner';
 function hwErr(t){ const e=$('hwErr'); e.textContent=t||''; e.hidden=!t; }
@@ -294,7 +294,7 @@ function hwShow(edit){
   const on=!!(hwCfg&&hwCfg.configured);
   $('hwOn').hidden=!on||edit; $('hwForm').hidden=!isOwner||(on&&!edit); $('hwEdit').hidden=!isOwner; $('hwOwnerNote').hidden=isOwner||on;
   if(on){ $('hwInfo').textContent=hwCfg.baseUrl+' ('+hwCfg.username+')'; $('hwKindTxt').textContent=t_(HW_KIND[hwCfg.belegart]||hwCfg.belegart); }
-  if(edit||!on){ $('hwUrl').value=on?hwCfg.baseUrl:''; $('hwUser').value=on?hwCfg.username:''; $('hwPass').value=''; $('hwPass').placeholder=on?t_('(değişmeyecekse boş bırakın)'):''; $('hwKind').value=on?hwCfg.belegart:'lieferscheine'; }
+  if(edit||!on){ $('hwUrl').value=on?hwCfg.baseUrl:''; $('hwUser').value=on?hwCfg.username:''; $('hwPass').value=''; $('hwPass').placeholder=on?t_('(değişmeyecekse boş bırakın)'):''; $('hwKind').value=on?hwCfg.belegart:'auftraege'; }
   $('hwCancel').hidden=!(on&&edit); $('hwRemove').hidden=!(on&&edit);
 }
 async function hwLoad(){ if(hwCfg) return hwShow(false); try{ hwCfg=await hwApi('GET','/api/hanware'); hwErr(''); }catch(e){ hwErr(e.message); hwCfg={configured:false}; } hwShow(false); }
@@ -313,6 +313,7 @@ $('hwFetch').onclick=async()=>{ const b=$('hwFetch'), d=$('date').value; if(!d){
     const head=[]; r.rows.forEach(o=>Object.keys(o).forEach(k=>{ if(!head.includes(k)) head.push(k); }));
     lastGrid=[head,...r.rows.map(o=>head.map(k=>o[k]==null?'':String(o[k])))];
     readOrders();
+    if(r.kgCalc) status(t_('Belgelerde toplam ağırlık yok; ağırlık ürün satırlarından (artikel ağırlığı × miktar) hesaplandı. Kontrol edin.'),null,'warn');
     if(r.truncated) hwErr(f_('Hanware\'de {0} belge var, ilk {1} tanesi alındı.', r.total, r.rows.length)); }
   catch(e){ hwErr(e.message); } finally{ b.disabled=false; } };
 $('hwMap').onclick=()=>{ if(!lastGrid){ hwErr(t_('Önce "Siparişleri Hanware\'den al"a basın.')); return; } if(!lastDetect) lastDetect=Core.gridToRows(lastGrid, LS.get(cmKey(),null)); openColMap(); };

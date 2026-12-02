@@ -191,7 +191,7 @@
     'Teslim tarihindeki belgeler Hanware\'den alınır. Bağlantı:': 'Die Belege des Lieferdatums werden aus Hanware geholt. Verbindung:',
     'Hanware Business API bilgilerinizi girin. Şifre şifreli saklanır ve bir daha ekranda gösterilmez. Kaydetmeden önce bağlantı denenir.': 'Geben Sie Ihre Zugangsdaten zur Hanware Business API ein. Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt. Vor dem Speichern wird die Verbindung getestet.',
     'Hanware API adresi *': 'Hanware-API-Adresse *', 'Web-API kullanıcı adı *': 'Web-API-Benutzername *', 'Web-API şifresi *': 'Web-API-Passwort *', 'Belge türü': 'Belegart',
-    'İrsaliyeler (Lieferscheine)': 'Lieferscheine', 'Siparişler (Aufträge)': 'Aufträge', 'Faturalar (Rechnungen)': 'Rechnungen',
+    'İrsaliyeler (Lieferscheine)': 'Lieferscheine', 'Siparişler (Aufträge)': 'Aufträge', 'Satış siparişleri (Aufträge)': 'Aufträge (Verkauf)', 'Belgelerde toplam ağırlık yok; ağırlık ürün satırlarından (artikel ağırlığı × miktar) hesaplandı. Kontrol edin.': 'Die Belege enthalten kein Gesamtgewicht; das Gewicht wurde aus den Positionen berechnet (Artikelgewicht × Menge). Bitte prüfen.', 'Faturalar (Rechnungen)': 'Rechnungen',
     'Kaydet ve bağlantıyı dene': 'Speichern und Verbindung testen', 'Vazgeç': 'Abbrechen', 'Bağlantıyı kaldır': 'Verbindung entfernen',
     'Hanware bağlantısını firma hesabının sahibi kurabilir.': 'Die Hanware-Verbindung kann der Inhaber des Firmenkontos einrichten.',
     '(değişmeyecekse boş bırakın)': '(leer lassen, wenn unverändert)', 'Hanware bağlantısı kuruldu.': 'Hanware-Verbindung eingerichtet.',
