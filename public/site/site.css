@@ -112,7 +112,7 @@ ul.mini li{font-size:13px;font-weight:600;border:1px solid var(--line);border-ra
 .shot-bar{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid #e3e8ed;background:#f5f7f9}
 .shot-bar i{width:10px;height:10px;border-radius:50%;background:#d5dce3}
 .shot img{display:block;width:100%;height:auto}
-.show.rev .shot{max-width:460px;justify-self:end}
+.show.rev .shot{max-width:600px;justify-self:end}
 section.tint{background:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 
 /* fiyatlar */

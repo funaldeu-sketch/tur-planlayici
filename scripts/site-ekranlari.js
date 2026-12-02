@@ -61,6 +61,7 @@ for (let k = 1; k <= 34; k++) { const ci = Math.floor(rnd() * codes.length), pk 
                   { depo: 'LAGER NORD', plate: 'XX-AB 102', cap: 12000, drivers: ['FAHRER 2'], on: true },
                   { depo: 'LAGER NORD', plate: 'XX-AB 104', cap: 7500, drivers: ['FAHRER 4'], on: true },
                   { depo: 'LAGER NORD', plate: 'XX-AB 103', cap: 7500, drivers: ['FAHRER 3'], on: true }],
+      tp_tours2: 'TUR\tDEPO\n' + ['NORD', 'OST', 'SÜD', 'WEST'].map(t => t + '\tLAGER NORD').join('\n'),
       tp_customers: kunden, tp_man_orders: { [day]: orders } } });
     await p.goto(B + '/uygulama'); await p.waitForTimeout(1000);
     await p.click('#manPlan'); await p.waitForTimeout(500);
@@ -86,6 +87,12 @@ for (let k = 1; k <= 34; k++) { const ci = Math.floor(rnd() * codes.length), pk 
     const repEnd = await p.evaluate(() => { const c = document.getElementById('repCost'); const r = c.getBoundingClientRect(); return r.bottom + scrollY; });
     await shot('bericht', rep.y, repEnd, rep.x, rep.width);
     // 3) ayarlar: sol sütunun ilk iki bölümü (depolar, kurallar, araçlar)
+    // araç tablosu dar sütunda kaydırmalı; bölümü tablonun tam genişliğine aç
+    await p.evaluate(() => { const sec = document.querySelectorAll('.col')[0].querySelectorAll(':scope > section')[1];
+      const sc = [...sec.querySelectorAll('*')].find(e => e.scrollWidth > e.clientWidth + 4 && getComputedStyle(e).overflowX !== 'visible');
+      if (sc) { const extra = sc.scrollWidth - sc.clientWidth + 2; sec.style.width = (sec.offsetWidth + extra) + 'px'; sec.style.maxWidth = 'none'; sec.style.position = 'relative'; sec.style.zIndex = 5; sec.style.background = '#fff'; } });
+    await p.addStyleTag({ content: '.col ~ .col{visibility:hidden}' });
+    await p.waitForTimeout(300);
     const secs = await p.evaluate(() => [...document.querySelectorAll('.col')[0].querySelectorAll(':scope > section')].slice(0, 2).map(e => { const r = e.getBoundingClientRect(); return { x: r.left, top: r.top + scrollY, bottom: r.bottom + scrollY, w: r.width }; }));
     await shot('fahrzeuge', secs[1].top, secs[1].bottom, secs[1].x, secs[1].w);
   } finally {
