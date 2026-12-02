@@ -26,7 +26,8 @@ ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık
 2. Sunucuda:
    ```bash
    git clone https://github.com/funaldeu-sketch/tur-planlayici.git /opt/tur && cd /opt/tur
-   cp deploy/.env.example deploy/.env && nano deploy/.env     # alan adı, e-posta, DB_SIFRE
+   sudo bash deploy/hazirla.sh            # .env'yi hazırlar: şifreleri üretir, alan adı yoksa geçici IP.sslip.io adresi
+                                          # (alan adı varsa: sudo bash deploy/hazirla.sh tur.ornek.de)
    sudo bash deploy/kurulum.sh
    ```
    İlk kurulum, rota verisinin hazırlanması yüzünden 1-2 saat sürebilir.
