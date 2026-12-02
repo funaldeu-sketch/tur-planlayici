@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # deploy/.env dosyasını ilk kurulum için hazırlar: gizli anahtarları üretir, alan adı yoksa sunucu IP'sinden
 # geçici bir sslip.io adresi koyar. Gizli değerler ekrana yazılmaz, yalnız .env'de (chmod 600) durur.
-#   sudo bash deploy/hazirla.sh [alan.adi.de]
+#   sudo bash deploy/hazirla.sh [alan.adi.de]      (EPOSTA=... ile soru sorulmaz)
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -f .env ] && { echo ".env zaten var; üzerine yazılmadı."; exit 1; }
@@ -12,7 +12,8 @@ if [ -z "$ALAN" ]; then
   [[ "$IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Sunucu IP'si bulunamadı; alan adını argüman olarak verin."; exit 1; }
   ALAN="${IP//./-}.sslip.io"
 fi
-read -rp "Sertifika bildirimleri için e-posta adresiniz: " EPOSTA
+EPOSTA=${EPOSTA:-}
+[ -n "$EPOSTA" ] || read -rp "Sertifika bildirimleri için e-posta adresiniz: " EPOSTA
 [[ "$EPOSTA" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || { echo "Geçersiz e-posta."; exit 1; }
 umask 077
 cp .env.example .env
