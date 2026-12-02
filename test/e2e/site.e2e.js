@@ -1,4 +1,4 @@
-/* Tanıtım sitesi: / (Almanca), /tr (Türkçe), ürün adı ortam değişkeninden, iletişim düğmesi yalnız e-posta varsa.
+/* Tanıtım sitesi: / (Almanca; /tr kaldırıldı), ürün adı ortam değişkeninden, iletişim düğmesi yalnız e-posta varsa.
    Veritabanı gerekir (DATABASE_URL). Çalıştırma: node test/e2e/site.e2e.js */
 const path = require('path');
 const assert = require('node:assert');
@@ -20,7 +20,7 @@ async function start(port, env) {
   try {
     const B1 = 'http://localhost:3951', B2 = 'http://localhost:3952';
     // 1. sayfalar açılır, yer tutucu kalmaz, marka adı kaçışlı
-    for (const u of ['/', '/tr']) {
+    for (const u of ['/']) {
       const r = await fetch(B1 + u); assert.strictEqual(r.status, 200);
       const h = await r.text();
       assert.ok(!/\{\{[A-Z_]+\}\}/.test(h), u + ': yer tutucu kaldı');
@@ -29,7 +29,10 @@ async function start(port, env) {
       assert.ok(!GIZLI.test(h), u + ': firma adı geçmemeli');
     }
     assert.match(await (await fetch(B1 + '/')).text(), /<html lang="de">/);
-    assert.match(await (await fetch(B1 + '/tr')).text(), /<html lang="tr">/);
+    // Türkçe sayfa kaldırıldı: /tr ana sayfaya yönlenir
+    const tr = await fetch(B1 + '/tr', { redirect: 'manual' });
+    assert.strictEqual(tr.status, 301); assert.strictEqual(tr.headers.get('location'), '/');
+    assert.strictEqual((await fetch(B1 + '/site/site.js')).status, 200);
     // 2. varsayılan ad ve iletişim düğmesi
     const h2 = await (await fetch(B2 + '/')).text();
     assert.ok(h2.includes('Tourenplaner'));
@@ -43,12 +46,12 @@ async function start(port, env) {
       body: JSON.stringify({ company: 'Site Test GmbH', email: 'site' + Date.now() + '@ornek.de', password: 'sifre123456' }) });
     assert.strictEqual(r.status, 200);
     const cookie = r.headers.get('set-cookie').split(';')[0];
-    for (const u of ['/', '/tr']) {
+    for (const u of ['/']) {
       const x = await fetch(B1 + u, { headers: { cookie }, redirect: 'manual' });
       assert.strictEqual(x.status, 302); assert.strictEqual(x.headers.get('location'), '/uygulama');
     }
     // 5. bağlantılar çalışır, telefon genişliğinde yatay kaydırma yok
-    for (const u of ['/', '/tr']) {
+    for (const u of ['/']) {
       const p = await browser.newPage({ viewport: { width: 360, height: 740 } });
       const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('response', x => x.status() >= 400 && errs.push(x.status() + ' ' + x.url()));
       await p.goto(B1 + u);
@@ -57,6 +60,34 @@ async function start(port, env) {
       const links = await p.$$eval('a[href^="/"]', as => [...new Set(as.map(a => a.getAttribute('href')))]);
       for (const l of links) assert.strictEqual((await fetch(B1 + l)).status, 200, u + ' → ' + l);
       await p.close();
+    }
+    // 5b. hareketli öğeler: kaydırınca her bölüm görünür olur, adım sekmeleri tıklanır ve klavyeyle gezilir, harita tamamlanır
+    {
+      const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      const errs = []; p.on('pageerror', e => errs.push(e.message));
+      await p.goto(B1 + '/');
+      for (let y = 0; y < 6000; y += 500) { await p.mouse.wheel(0, 500); await p.waitForTimeout(80); }
+      await p.waitForTimeout(900);
+      assert.strictEqual(await p.$$eval('.reveal:not(.in)', e => e.length), 0, 'görünmeyen bölüm kaldı');
+      await p.click('#tab3');
+      assert.ok(await p.isVisible('#pane3')); assert.ok(!(await p.isVisible('#pane1')));
+      await p.keyboard.press('ArrowDown');
+      assert.ok(await p.isVisible('#pane1'), 'ok tuşuyla sonraki adım (başa döner)');
+      assert.strictEqual(await p.getAttribute('#tab1', 'aria-selected'), 'true');
+      await p.waitForSelector('#karte.done', { timeout: 6000 });
+      assert.deepStrictEqual(errs, []);
+      await p.close();
+      // hareket azaltma tercihinde her şey hemen görünür
+      const q = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+      await q.goto(B1 + '/');
+      assert.strictEqual(await q.$$eval('.reveal:not(.in)', e => e.length), 0);
+      assert.ok(await q.$('#karte.done'));
+      await q.close();
+      // JavaScript kapalıyken içerik gizli kalmaz
+      const ctx = await browser.newContext({ javaScriptEnabled: false }); const n = await ctx.newPage();
+      await n.goto(B1 + '/');
+      assert.ok(await n.isVisible('text=Aufträge einlesen'));
+      await ctx.close();
     }
     // 6. giriş ve kayıt sayfasından ana sayfaya bağlantı
     for (const u of ['/giris', '/kayit']) assert.ok((await (await fetch(B1 + u)).text()).includes('<a href="/">'), u);

@@ -1,5 +1,5 @@
 /*
-  Tanıtım sitesi: / (Almanca) ve /tr (Türkçe). Ürün adı henüz kesin değil, ortam değişkeninden gelir:
+  Tanıtım sitesi: / (yalnız Almanca). Ürün adı henüz kesin değil, ortam değişkeninden gelir:
   MARKA_ADI (varsayılan "Tourenplaner"). İletişim düğmesi yalnız YASAL_EMAIL verilmişse görünür.
   Sayfalar sunucu açılırken bir kez oluşturulur.
 */
@@ -10,7 +10,7 @@ const express = require('express');
 const DIR = path.join(__dirname, '..', 'public', 'site');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOGO = '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="6" fill="var(--accent)"/><path d="M6 19 L11 9 L16 15 L20 7" fill="none" stroke="var(--accent-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="7" r="2.2" fill="var(--accent-ink)"/></svg>';
-const MAP_LABEL = { de: 'Beispiel: drei Touren ab einem Depot', tr: 'Örnek: bir depodan üç tur' };
+const MAP_LABEL = { de: 'Beispiel: drei Touren ab einem Depot' };
 
 function marka() { return (process.env.MARKA_ADI || '').trim() || 'Tourenplaner'; }
 
@@ -30,8 +30,8 @@ function page(lang) { return pages[lang] || (pages[lang] = render(lang)); }
 
 const router = express.Router();
 router.get('/', (req, res) => req.user ? res.redirect('/uygulama') : res.type('html').send(page('de')));
-router.get('/tr', (req, res) => req.user ? res.redirect('/uygulama') : res.type('html').send(page('tr')));
+router.get('/tr', (_req, res) => res.redirect(301, '/'));   // Türkçe tanıtım sayfası kaldırıldı
 router.get('/robots.txt', (_req, res) => res.type('text/plain').send('User-agent: *\nAllow: /\nDisallow: /uygulama\nDisallow: /api/\nDisallow: /hesap\n'));
-router.get('/site/site.css', (_req, res) => res.sendFile(path.join(DIR, 'site.css'), { maxAge: '1h' }));
+for (const f of ['site.css', 'site.js']) router.get('/site/' + f, (_req, res) => res.sendFile(path.join(DIR, f), { maxAge: '1h' }));
 
 module.exports = { router, render, marka };
