@@ -477,6 +477,18 @@ function resequence({routes,pts,T,D,svcH,openH}){
     R.stops=flat(r); }
 }
 function tourKey(t){ const s=String(t||''); return (RULES.tourStrip? s.replace(RULES.tourStrip,' ') : s).replace(/\s+/g,' ').trim() || s; }
-return {FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,gridToRows,groupStops,hav,solve};
+/* Firmaya özel kg raporu (profil > features.kgReport): {total, rows:[[anahtar,etiket]], rules:[{tour?,depot?,add:[anahtar]}]}.
+   Kurallar sırayla denenir, ilk eşleşen uygulanır; koşulsuz kural varsayılandır. Geçersizse null döner. */
+function kgReport(stops, K){
+  if(!K||typeof K!=='object'||!Array.isArray(K.rows)||!Array.isArray(K.rules)) return null;
+  const c={}; K.rows.forEach(([k])=>c[k]=0);
+  const rules=K.rules.map(r=>{ let re=null; try{ re=r.tour? new RegExp(r.tour) : null; }catch(e){ re=/(?!)/; } return {re, dep:r.depot!=null? norm(r.depot) : null, add:Array.isArray(r.add)? r.add : []}; });
+  (stops||[]).forEach(s=>{ const tn=norm((s.turs&&s.turs[0])||s.tur||''), kg=+s.kg||0, dep=norm(s.depo||'');
+    if(K.total && K.total in c) c[K.total]+=kg;
+    const m=rules.find(r=>(!r.re||r.re.test(tn)) && (r.dep==null||r.dep===dep));
+    if(m) m.add.forEach(k=>{ if(k in c) c[k]+=kg; }); });
+  return K.rows.map(([k,label])=>[String(label==null?k:label), c[k]||0]);
+}
+return {kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,gridToRows,groupStops,hav,solve};
 })();
 if(typeof module!=='undefined') module.exports=Core;

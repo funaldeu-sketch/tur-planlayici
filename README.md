@@ -21,6 +21,10 @@ Henüz yok (sonraki aşamalar): kendi harita/rota sunucumuz, abonelik ödemesi, 
 
 **Aşama 4 (sürüyor):** Sunucuda rota (OSRM), adres (Photon) ve harita (Protomaps) kendi servislerimizden gelir; tarayıcı bunlara uygulama üzerinden, giriş yapmış olarak ulaşır (`server/services.js`, ortam değişkenleri `OSRM_URL`, `GEOCODER_URL`, `PMTILES_FILE`). Kütüphaneler ve yazı tipleri de kendi sunucumuzdan yüklenir (dış CDN ve Google Fonts yok). Bu değişkenler verilmezse (yerel geliştirme) tarayıcı herkese açık servisleri (Nominatim, Photon, OSRM demo, Esri) kullanır; bunlar ticari kullanıma uygun değildir. Kurulum: [deploy/README.md](deploy/README.md).
 
+## Tanıtım sitesi
+
+Giriş yapmamış ziyaretçi `/` adresinde Almanca, `/tr` adresinde Türkçe tanıtım sayfasını görür (`public/site/`, `server/site.js`). Ürün adı `MARKA_ADI` ortam değişkeninden gelir (varsayılan "Tourenplaner"); `YASAL_EMAIL` verilirse "Schreiben Sie uns" düğmesi çıkar. Firmaya özel ayarlar (ör. özel kg raporu) yalnız firma profilinde tutulur, kodda firma adı geçmez.
+
 ## Yerelde çalıştırma
 
 Gerekenler: Node.js 20+, PostgreSQL 14+.
