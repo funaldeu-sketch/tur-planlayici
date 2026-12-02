@@ -22,9 +22,9 @@
     <g style="--c:var(--r3);--d:2.5s"><circle cx="180" cy="250" r="7" style="--i:8"/><circle cx="110" cy="286" r="7" style="--i:9"/><circle cx="250" cy="300" r="7" style="--i:10"/><circle cx="330" cy="262" r="7" style="--i:11"/></g>
   </g>
   <g class="trucks">
-    <g style="--c:var(--r1)"><circle r="6" fill="var(--r1)" stroke="var(--panel)" stroke-width="2.5"/><animateMotion dur="9s" begin="2.2s" repeatCount="indefinite" rotate="0"><mpath href="#r1"/></animateMotion></g>
-    <g style="--c:var(--r2)"><circle r="6" fill="var(--r2)" stroke="var(--panel)" stroke-width="2.5"/><animateMotion dur="10s" begin="2.8s" repeatCount="indefinite"><mpath href="#r2"/></animateMotion></g>
-    <g style="--c:var(--r3)"><circle r="6" fill="var(--r3)" stroke="var(--panel)" stroke-width="2.5"/><animateMotion dur="11s" begin="3.4s" repeatCount="indefinite"><mpath href="#r3"/></animateMotion></g>
+    <circle r="6" fill="var(--r1)" stroke="var(--panel)" stroke-width="2.5" style="--k:drive-r1;--dur:9s;--del:2.2s"/>
+    <circle r="6" fill="var(--r2)" stroke="var(--panel)" stroke-width="2.5" style="--k:drive-r2;--dur:10s;--del:2.8s"/>
+    <circle r="6" fill="var(--r3)" stroke="var(--panel)" stroke-width="2.5" style="--k:drive-r3;--dur:11s;--del:3.4s"/>
   </g>
   <g class="depot">
     <circle class="pulse" cx="232" cy="182" r="16" fill="var(--accent)"/>

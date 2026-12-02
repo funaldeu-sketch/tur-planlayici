@@ -9,7 +9,6 @@
 <link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/400.css">
 <link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/600.css">
 <link rel="stylesheet" href="/site/site.css">
-<script>document.documentElement.classList.add("js")</script>
 <script src="/site/site.js" defer></script>
 </head>
 <body>
@@ -27,17 +26,17 @@
 <main>
 <section class="hero"><div class="wrap">
   <div class="hero-text">
-    <p class="eyebrow reveal">Tourenplanung für Großhändler</p>
-    <h1 class="reveal">Aus Aufträgen werden <span class="hl">Touren</span>.<br>Jeden Morgen, in wenigen Klicks.</h1>
-    <p class="lead reveal">{{MARKA}} bildet aus den Aufträgen des Tages Touren für Ihre Fahrzeuge: nach Kapazität, Fahrzeit, Lieferzeiten und Depot. Sie prüfen, verschieben bei Bedarf einen Stopp und geben die Fahrerlisten aus.</p>
-    <div class="ctas reveal">
+    <p class="eyebrow rise" style="--ri:0">Tourenplanung für Großhändler</p>
+    <h1 class="rise" style="--ri:1">Aus Aufträgen werden <span class="hl">Touren</span>.<br>Jeden Morgen, in wenigen Klicks.</h1>
+    <p class="lead rise" style="--ri:2">{{MARKA}} bildet aus den Aufträgen des Tages Touren für Ihre Fahrzeuge: nach Kapazität, Fahrzeit, Lieferzeiten und Depot. Sie prüfen, verschieben bei Bedarf einen Stopp und geben die Fahrerlisten aus.</p>
+    <div class="ctas rise" style="--ri:3">
       <a class="btn primary big" href="/kayit">Kostenlos testen <span aria-hidden="true">→</span></a>
       <a class="btn ghost big" href="#ablauf">So funktioniert es</a>
     </div>
-    <p class="note reveal">In der Pilotphase kostenlos · Keine Installation · Läuft im Browser</p>
+    <p class="note rise" style="--ri:4">In der Pilotphase kostenlos · Keine Installation · Läuft im Browser</p>
   </div>
-  <figure class="map reveal" id="karte">
-    <div class="map-status" aria-hidden="true"><span class="dot"></span><span class="s1">Touren werden berechnet …</span><span class="s2">3 Touren geplant · 12 Stopps</span></div>
+  <figure class="map rise" style="--ri:2" id="karte">
+    <div class="map-status" aria-hidden="true"><span class="dot"></span><span class="txt"><span class="s1">Touren werden berechnet …</span><span class="s2">3 Touren geplant · 12 Stopps</span></span></div>
     {{MAP}}
     <figcaption class="legend">
       <span><i style="background:var(--r1)"></i>Tour 1 · 7,5 t <b class="bar"><b style="--w:86%;--c:var(--r1)"></b></b></span>
@@ -87,19 +86,19 @@
       <button role="tab" id="tab3" aria-controls="pane3" aria-selected="false" tabindex="-1"><span class="n">3</span><span><b>Fahrerlisten ausgeben</b><small>Mit Navigationslink und Excel-Export</small></span><i class="prog"></i></button>
     </div>
     <div class="step-panes">
-      <div class="pane" id="pane1" role="tabpanel" aria-labelledby="tab1">
+      <div class="pane" id="pane1" role="tabpanel" aria-labelledby="tab1" tabindex="0">
         <div class="mock"><div class="mock-bar"><i></i><i></i><i></i><span>Aufträge · Liefertag Dienstag</span></div>
           <table class="mock-table"><thead><tr><th>Kunde</th><th>PLZ</th><th>Ort</th><th class="r">kg</th></tr></thead><tbody>
-            <tr style="--i:0"><td>Markt am Ring</td><td>50667</td><td>Köln</td><td class="r">420</td></tr>
-            <tr style="--i:1"><td>Bistro Lindenhof</td><td>53111</td><td>Bonn</td><td class="r">85</td></tr>
-            <tr style="--i:2"><td>Frischecke Süd</td><td>50968</td><td>Köln</td><td class="r">310</td></tr>
-            <tr style="--i:3"><td>Café Rheinblick</td><td>53173</td><td>Bonn</td><td class="r">60</td></tr>
-            <tr style="--i:4" class="warn"><td>Feinkost Weber</td><td>5066</td><td>Köln</td><td class="r">140</td></tr>
+            <tr style="--i:0"><td>Beispielmarkt Nord</td><td>50667</td><td>Köln</td><td class="r">420</td></tr>
+            <tr style="--i:1"><td>Bistro Muster</td><td>53111</td><td>Bonn</td><td class="r">85</td></tr>
+            <tr style="--i:2"><td>Frischmarkt Beispiel</td><td>50968</td><td>Köln</td><td class="r">310</td></tr>
+            <tr style="--i:3"><td>Café Muster</td><td>53173</td><td>Bonn</td><td class="r">60</td></tr>
+            <tr style="--i:4" class="warn"><td>Feinkost Beispiel</td><td>5066</td><td>Köln</td><td class="r">140</td></tr>
           </tbody></table>
           <p class="mock-hint" style="--i:5">⚠ PLZ „5066“ hat zu wenige Stellen: vor der Planung korrigieren</p>
         </div>
       </div>
-      <div class="pane" id="pane2" role="tabpanel" aria-labelledby="tab2" hidden>
+      <div class="pane" id="pane2" role="tabpanel" aria-labelledby="tab2" tabindex="0">
         <div class="mock"><div class="mock-bar"><i></i><i></i><i></i><span>Touren · Depot Nord</span></div>
           <ul class="mock-tours">
             <li style="--i:0;--c:var(--r1);--w:86%"><b>Tour 1</b><span>7,5 t · 14 Stopps · 6:40 h</span><em><i></i></em><small>6,4 t</small></li>
@@ -109,20 +108,20 @@
           <p class="mock-hint ok" style="--i:3">✓ Alle Touren innerhalb von Kapazität und Schichtdauer</p>
         </div>
       </div>
-      <div class="pane" id="pane3" role="tabpanel" aria-labelledby="tab3" hidden>
+      <div class="pane" id="pane3" role="tabpanel" aria-labelledby="tab3" tabindex="0">
         <div class="mock"><div class="mock-bar"><i></i><i></i><i></i><span>Fahrerliste · Tour 1</span></div>
           <ol class="mock-list">
             <li style="--i:0"><span class="t">06:30</span><span>Abfahrt Depot</span></li>
-            <li style="--i:1"><span class="t">07:05</span><span>Markt am Ring · 420 kg</span></li>
-            <li style="--i:2"><span class="t">07:40</span><span>Frischecke Süd · 310 kg</span></li>
-            <li style="--i:3"><span class="t">08:20</span><span>Bistro Lindenhof · 85 kg <em>bis 9:00</em></span></li>
+            <li style="--i:1"><span class="t">07:05</span><span>Beispielmarkt Nord · 420 kg</span></li>
+            <li style="--i:2"><span class="t">07:40</span><span>Frischmarkt Beispiel · 310 kg</span></li>
+            <li style="--i:3"><span class="t">08:20</span><span>Bistro Muster · 85 kg <em>bis 9:00</em></span></li>
           </ol>
           <div class="mock-actions" style="--i:4"><span class="chip">Navigation öffnen</span><span class="chip">Excel</span><span class="chip">Kopieren</span></div>
         </div>
       </div>
     </div>
   </div>
-  <p class="mock-note reveal">Beispieldaten zur Veranschaulichung.</p>
+  <div class="step-foot reveal"><button type="button" class="play" data-play>Automatischen Wechsel anhalten</button><p class="mock-note">Erfundene Beispieldaten zur Veranschaulichung.</p></div>
 </div></section>
 
 <section id="datenschutz"><div class="wrap split">

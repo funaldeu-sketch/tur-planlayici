@@ -74,6 +74,16 @@ async function start(port, env) {
       await p.keyboard.press('ArrowDown');
       assert.ok(await p.isVisible('#pane1'), 'ok tuşuyla sonraki adım (başa döner)');
       assert.strictEqual(await p.getAttribute('#tab1', 'aria-selected'), 'true');
+      await p.keyboard.press('End'); assert.ok(await p.isVisible('#pane3'), 'End');
+      await p.keyboard.press('Home'); assert.ok(await p.isVisible('#pane1'), 'Home');
+      assert.strictEqual(await p.getAttribute('#pane1', 'tabindex'), '0');
+      // odak sekmedeyken ve durdurma düğmesiyle kendiliğinden ilerlemez
+      assert.ok(await p.$('[data-stepper].paused'), 'odaklanınca durmalı');
+      await p.click('[data-play]'); await p.mouse.move(5, 5); await p.locator('body').focus().catch(() => {});
+      await p.evaluate(() => document.activeElement && document.activeElement.blur());
+      await p.waitForTimeout(5800);
+      assert.ok(await p.isVisible('#pane1'), 'durdurulunca adım değişmemeli');
+      assert.match(await p.textContent('[data-play]'), /starten/);
       await p.waitForSelector('#karte.done', { timeout: 6000 });
       assert.deepStrictEqual(errs, []);
       await p.close();
@@ -83,11 +93,19 @@ async function start(port, env) {
       assert.strictEqual(await q.$$eval('.reveal:not(.in)', e => e.length), 0);
       assert.ok(await q.$('#karte.done'));
       await q.close();
-      // JavaScript kapalıyken içerik gizli kalmaz
+      // JavaScript kapalıyken içerik gizli kalmaz, üç örnek ekran da görünür
       const ctx = await browser.newContext({ javaScriptEnabled: false }); const n = await ctx.newPage();
       await n.goto(B1 + '/');
       assert.ok(await n.isVisible('text=Aufträge einlesen'));
+      for (const id of ['#pane1', '#pane2', '#pane3']) assert.ok(await n.isVisible(id), 'JS kapalı: ' + id);
       await ctx.close();
+      // site.js yüklenemezse de sayfa okunur kalır
+      const b = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await b.route('**/site/site.js', r => r.abort());
+      await b.goto(B1 + '/'); await b.waitForTimeout(1200);
+      const hidden = await b.$$eval('h1,h2,h3,p,li', els => els.filter(e => { let x = e; while (x && x !== document.body) { if (+getComputedStyle(x).opacity === 0) return true; x = x.parentElement; } return false; }).length);
+      assert.strictEqual(hidden, 0, 'site.js olmadan görünmeyen öğe');
+      await b.close();
     }
     // 6. giriş ve kayıt sayfasından ana sayfaya bağlantı
     for (const u of ['/giris', '/kayit']) assert.ok((await (await fetch(B1 + u)).text()).includes('<a href="/">'), u);
