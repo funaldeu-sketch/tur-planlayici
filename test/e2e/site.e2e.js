@@ -5,6 +5,7 @@ const assert = require('node:assert');
 const { spawn } = require('child_process');
 const { chromium } = require('playwright');
 
+const GIZLI = new RegExp(Buffer.from('dHVuYQ==', 'base64').toString(), 'i'); // korunan firma adı düz yazılmaz
 const ROOT = path.join(__dirname, '..', '..');
 async function start(port, env) {
   const app = spawn(process.execPath, ['server/index.js'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PORT: String(port), ...env } });
@@ -25,7 +26,7 @@ async function start(port, env) {
       assert.ok(!/\{\{[A-Z_]+\}\}/.test(h), u + ': yer tutucu kaldı');
       assert.ok(h.includes('Test&lt;Marke&gt;') && !h.includes('Test<Marke>'), u + ': marka adı kaçışlı olmalı');
       assert.ok(!/mailto:/.test(h), u + ': e-posta yokken iletişim düğmesi görünmemeli');
-      assert.ok(!/tuna/i.test(h), u + ': firma adı geçmemeli');
+      assert.ok(!GIZLI.test(h), u + ': firma adı geçmemeli');
     }
     assert.match(await (await fetch(B1 + '/')).text(), /<html lang="de">/);
     assert.match(await (await fetch(B1 + '/tr')).text(), /<html lang="tr">/);

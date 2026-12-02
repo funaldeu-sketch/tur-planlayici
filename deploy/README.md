@@ -35,6 +35,16 @@ ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık
 Güncelleme: `git pull && cd deploy && docker compose up -d --build`.
 Harita, rota ve posta kodu verisini yenileme (ayda bir yeterli): `sudo bash deploy/kurulum.sh veri`.
 
+## Firmaya özel profil
+
+Firmaya özel ayarlar (ör. özel kg raporu `features.kgReport`) depoda değil, firma profilinde durur. Profil dosyası değişince (`private/…json`) aynı komutla yeniden yüklenir; e-posta varsa mevcut firmanın profili güncellenir:
+
+```bash
+docker compose exec app node scripts/seed-company.js --profile /yol/firma.json --name "Firma GmbH" --email kisi@firma.de
+```
+
+Özel kg raporu artık kural nesnesidir (`{total, rows, rules}`); eski metin değeri geçersiz sayılır ve uygulamada uyarı çıkar. Eski profili bu sürümle yayına almadan önce güncelleyin.
+
 ## Yedek
 
 `deploy/yedek.sh` her gece 03:15'te veritabanını `VERI/yedek` klasörüne alır, dökümün tam olduğunu doğrular ve 14 gün saklar. `.env`'de `YEDEK_HEDEF` verilirse (ör. Hetzner Storage Box) oraya da kopyalar; uzaktaki dosyalar hiç silinmez ya da değiştirilmez. `YEDEK_AGE_ALICI` verilirse uzak kopya `age` ile şifrelenir (gizli anahtar sunucuda tutulmaz). Geri yükleme komutları betiğin başında yazılı.

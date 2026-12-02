@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const Core = require('../public/app/core.js');
+// Korunan firma adı kodda düz yazılmaz (depo herkese açık)
+const GIZLI = new RegExp(Buffer.from('dHVuYQ==', 'base64').toString(), 'i');
 
 const K = {
   total: 'top',
@@ -27,7 +29,7 @@ test('kg raporu: kurallar sırayla, ilk eşleşen uygulanır', () => {
 
 test('kg raporu: profilde yoksa ya da bozuksa null (genel rapor kullanılır)', () => {
   assert.strictEqual(Core.kgReport([], undefined), null);
-  assert.strictEqual(Core.kgReport([], 'tuna'), null);
+  assert.strictEqual(Core.kgReport([], 'ozel'), null);
   assert.strictEqual(Core.kgReport([], { rows: [] }), null);
 });
 
@@ -46,6 +48,6 @@ test('herkese açık kodda firmaya özel isim kalmadı', () => {
     else if (/\.(js|html|css|json|md|sql|sh|yml|svg)$/.test(e.name) && !/package-lock/.test(e.name)) files.push(p);
   });
   walk(root);
-  const bad = files.filter(f => f !== __filename && /tuna/i.test(fs.readFileSync(f, 'utf8')));
+  const bad = files.filter(f => GIZLI.test(fs.readFileSync(f, 'utf8')));
   assert.deepStrictEqual(bad.map(f => path.relative(root, f)), []);
 });

@@ -916,8 +916,10 @@ function costTable(){
   const total=['TOPLAM','','',fmt(T.kg),fmt(T.km),fmt(T.h,1),fmt(T.veh),fmt(T.dr),fmt(T.tot),fmt(T.kg?T.tot/T.kg:0,2)];
   return {head,body,total,raw:rs,T};
 }
+let kgWarned=false;
 function kgRows(){
-  const r=Core.kgReport(stops, FT.kgReport); if(!r) return kgRowsGeneric();   // firmaya özel rapor profilde; etiketleri firma verisidir
+  const r=Core.kgReport(stops, FT.kgReport);   // firmaya özel rapor profilde; etiketleri firma verisidir
+  if(!r){ if(FT.kgReport && !kgWarned){ kgWarned=true; status('Firma profilindeki özel kg raporu tanımı geçersiz; genel kg raporu gösteriliyor.',null,'warn'); } return kgRowsGeneric(); }
   const iso=$('date').value, d=iso? iso.split('-').reverse().join('.') : '';
   return r.map(([a,b])=>[d,a,Math.round(b)]);
 }
