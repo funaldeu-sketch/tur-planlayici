@@ -22,18 +22,29 @@ ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık
 
 ## Kurulum
 
-1. Sunucuyu Ubuntu 24.04 ile açın, alan adının A kaydını sunucunun IP adresine yönlendirin.
+1. Sunucuyu Ubuntu 24.04 ile açın, alan adının A kaydını sunucunun IP adresine yönlendirin. Alan adı henüz yoksa `ALAN_ADI` olarak IP'nin tireli hâlini kullanın (ör. IP 203.0.113.10 ise `203-0-113-10.sslip.io`); alan adı gelince `.env`'de değiştirip `docker compose up -d` yeter.
 2. Sunucuda:
    ```bash
    git clone https://github.com/funaldeu-sketch/tur-planlayici.git /opt/tur && cd /opt/tur
-   cp deploy/.env.example deploy/.env && nano deploy/.env     # alan adı, e-posta, DB_SIFRE, VERI_ANAHTARI
+   sudo bash deploy/hazirla.sh            # .env'yi hazırlar: şifreleri üretir, alan adı yoksa geçici IP.sslip.io adresi
+                                          # (alan adı varsa: sudo bash deploy/hazirla.sh tur.ornek.de)
    sudo bash deploy/kurulum.sh
    ```
    İlk kurulum, rota verisinin hazırlanması yüzünden 1-2 saat sürebilir.
-3. `https://ALAN_ADI/kayit` adresinden ilk firma hesabını açın.
+3. `https://ALAN_ADI/` tanıtım sitesini (Almanca, `/tr` Türkçe) açar; ilk firma hesabı `https://ALAN_ADI/kayit` adresinden açılır. Ürün adı `.env`'de `MARKA_ADI`.
 
 Güncelleme: `git pull && cd deploy && docker compose up -d --build`.
 Harita, rota ve posta kodu verisini yenileme (ayda bir yeterli): `sudo bash deploy/kurulum.sh veri`.
+
+## Firmaya özel profil
+
+Firmaya özel ayarlar (ör. özel kg raporu `features.kgReport`) depoda değil, firma profilinde durur. Profil dosyası değişince (`private/…json`) aynı komutla yeniden yüklenir; e-posta varsa mevcut firmanın profili güncellenir:
+
+```bash
+docker compose exec app node scripts/seed-company.js --profile /yol/firma.json --name "Firma GmbH" --email kisi@firma.de
+```
+
+Özel kg raporu artık kural nesnesidir (`{total, rows, rules}`); eski metin değeri geçersiz sayılır ve uygulamada uyarı çıkar. Eski profili bu sürümle yayına almadan önce güncelleyin.
 
 ## Yedek
 

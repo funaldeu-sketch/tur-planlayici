@@ -5,6 +5,7 @@ const { pool, migrate } = require('./db');
 const auth = require('./auth');
 const services = require('./services');
 const legal = require('./legal');
+const site = require('./site');
 const hanware = require('./hanware');
 
 const PUB = path.join(__dirname, '..', 'public');
@@ -37,7 +38,7 @@ app.get('/saglik', async (_req, res) => {
   try { await pool.query('SELECT 1'); res.json({ ok: true }); } catch (e) { res.status(500).json({ ok: false }); }
 });
 
-app.get('/', (req, res) => res.redirect(req.user ? '/uygulama' : '/giris'));
+app.use(site.router);
 app.get('/giris', (req, res) => req.user ? res.redirect('/uygulama') : res.sendFile(path.join(PUB, 'giris.html')));
 app.get('/kayit', (req, res) => req.user ? res.redirect('/uygulama') : res.sendFile(path.join(PUB, 'kayit.html')));
 app.get('/cikis', async (req, res, next) => {

@@ -17,7 +17,8 @@
 
   const DE = { exact: {
     // başlık ve genel
-    'Tur Planlayıcı': 'Tourenplaner', 'araç kapasitesine göre tur ve rota': 'Touren und Routen nach Fahrzeugkapazität',
+    'Firma profilindeki özel kg raporu tanımı geçersiz; genel kg raporu gösteriliyor.': 'Der firmenspezifische kg-Bericht im Firmenprofil ist ungültig; der allgemeine kg-Bericht wird angezeigt.',
+    'Ana sayfa': 'Startseite', 'Tur Planlayıcı': 'Tourenplaner', 'araç kapasitesine göre tur ve rota': 'Touren und Routen nach Fahrzeugkapazität',
     'Kurulum sihirbazı': 'Einrichtungsassistent', 'Hesap': 'Konto', 'Çıkış': 'Abmelden',
     'Son değişiklikler sunucuya kaydedilemedi. İnternet bağlantınızı kontrol edin; sayfa açık kaldıkça tekrar denenir.': 'Die letzten Änderungen konnten nicht gespeichert werden. Bitte Internetverbindung prüfen; solange die Seite offen ist, wird es erneut versucht.',
     'Teslim tarihi': 'Lieferdatum', 'Rotaları hesapla': 'Routen berechnen', 'Sıralamaları yap': 'Reihenfolgen optimieren',

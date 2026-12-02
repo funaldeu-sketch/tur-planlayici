@@ -1,0 +1,19 @@
+<svg viewBox="0 0 480 340" role="img" aria-label="{{MAPLABEL}}">
+  <g stroke="var(--road)" stroke-width="7" fill="none" stroke-linecap="round">
+    <path d="M10 250 C120 230 200 260 300 210 S430 150 470 160"/>
+    <path d="M90 20 C110 120 160 170 230 190 S300 300 280 330"/>
+    <path d="M20 90 C140 110 260 70 460 60"/>
+  </g>
+  <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="var(--r1)" d="M232 182 L170 128 L118 92 L70 60 L150 52 L232 182"/>
+    <path stroke="var(--r2)" d="M232 182 L318 120 L400 96 L440 140 L360 196 L232 182"/>
+    <path stroke="var(--r3)" d="M232 182 L180 250 L110 286 L250 300 L330 262 L232 182"/>
+  </g>
+  <g stroke="var(--panel)" stroke-width="2.5">
+    <g fill="var(--r1)"><circle cx="170" cy="128" r="7"/><circle cx="118" cy="92" r="7"/><circle cx="70" cy="60" r="7"/><circle cx="150" cy="52" r="7"/></g>
+    <g fill="var(--r2)"><circle cx="318" cy="120" r="7"/><circle cx="400" cy="96" r="7"/><circle cx="440" cy="140" r="7"/><circle cx="360" cy="196" r="7"/></g>
+    <g fill="var(--r3)"><circle cx="180" cy="250" r="7"/><circle cx="110" cy="286" r="7"/><circle cx="250" cy="300" r="7"/><circle cx="330" cy="262" r="7"/></g>
+  </g>
+  <rect x="216" y="166" width="32" height="32" rx="6" fill="var(--accent)" stroke="var(--panel)" stroke-width="3"/>
+  <path d="M224 190 v-9 l8 -6 l8 6 v9 z" fill="var(--accent-ink)"/>
+</svg>

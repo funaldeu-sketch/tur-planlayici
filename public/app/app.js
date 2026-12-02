@@ -66,7 +66,7 @@ $('wscToday').addEventListener('change',()=>{ if(!plan) return; if($('wscToday')
   const k={}; Object.keys(wscDays).sort().slice(-30).forEach(d=>k[d]=1); wscDays=k; LS.set('tp_wsc',wscDays); renderReport(); });
 /* ---------- tur listesi ---------- */
 const DEFAULT_TOURS=P.toursText||'TUR\tDEPO\tSABİT';
-/* Haftalık tur günleri (kullanıcı, 19.11.2026): tur gününde olmayan müşteri uyarılır, istenirse plandan çıkarılır. Yalnız Köln deposu. */
+/* Haftalık tur günleri: tur gününde olmayan müşteri uyarılır, istenirse plandan çıkarılır. */
 const DEFAULT_WEEK=P.weekText||'';
 const WEEK_DAYS={pazar:0,pazartesi:1,sali:2,carsamba:3,persembe:4,cuma:5,cumartesi:6};
 const DAY_TR=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
@@ -607,7 +607,7 @@ async function runPlan(){
       const d=active[gi], base=55+gi/active.length*40;
       const ok=stops.filter(s=>s.include && s.lat!=null && N(s.depo)===N(d.key));
       let veh=fleet.filter(v=>v.on && v.cap>0 && N(v.depo)===N(d.key)), avail=availSet();
-      // HTL alımı (Köln): şoför (ve çarşamba–cuma tır) teslimat turlarından ayrılır
+      // HTL alımı: şoför (ve çarşamba–cuma tır) teslimat turlarından ayrılır
       let htl=null;
       if(FT.htl && N(d.key)===N(FT.htl.depot||MAIN()) && $('htlOn').checked){
         const wd=$('date').value? new Date($('date').value+'T12:00:00').getDay() : -1;
@@ -964,22 +964,12 @@ function costTable(){
   const total=['TOPLAM','','',fmt(T.kg),fmt(T.km),fmt(T.h,1),fmt(T.veh),fmt(T.dr),fmt(T.tot),fmt(T.kg?T.tot/T.kg:0,2)];
   return {head,body,total,raw:rs,T};
 }
+let kgWarned=false;
 function kgRows(){
-  if(FT.kgReport!=='tuna') return kgRowsGeneric();
-  const c={top:0,koln:0,sud:0,fra:0,nl:0,own:0,selbst:0,nagT:0,nagD:0,dachser:0,sped:0};
-  stops.forEach(s=>{ const tn=N((s.turs&&s.turs[0])||s.tur||''), kg=s.kg||0, dep=N(s.depo||'');
-    c.top+=kg;
-    if(/abholung|selbst/.test(tn)){ c.koln+=kg; c.selbst+=kg; }
-    else if(/nagel/.test(tn)){ c.koln+=kg; if(/frisch|frish|taze/.test(tn)) c.nagT+=kg; else c.nagD+=kg; }
-    else if(/dachser/.test(tn)){ c.koln+=kg; c.dachser+=kg; }
-    else if(/^sp/.test(tn) || dep==='spedition'){ c.koln+=kg; c.sped+=kg; }
-    else if(dep==='memmingen') c.sud+=kg;
-    else if(dep==='frankfurt') c.fra+=kg;
-    else if(dep==='hollanda') c.nl+=kg;
-    else { c.koln+=kg; c.own+=kg; }
-  });
+  const r=Core.kgReport(stops, FT.kgReport);   // firmaya özel rapor profilde; etiketleri firma verisidir
+  if(!r){ if(FT.kgReport && !kgWarned){ kgWarned=true; status('Firma profilindeki özel kg raporu tanımı geçersiz; genel kg raporu gösteriliyor.',null,'warn'); } return kgRowsGeneric(); }
   const iso=$('date').value, d=iso? iso.split('-').reverse().join('.') : '';
-  return [['TOPLAM TONAJ',c.top],['KÖLN DEPO TONAJ',c.koln],['SÜD DEPO KG',c.sud],['LAGER FRANKFURT KG',c.fra],['NL TESIS',c.nl],['KENDI ARACLARIMIZLA',c.own],['SELBSABHOLUNG',c.selbst],['NAGEL (TAZE)',c.nagT],['NAGEL (DONUK)',c.nagD],['DACHSER',c.dachser],['DIGER SPEDITION',c.sped]].map(([a,b])=>[d,a,Math.round(b)]);
+  return r.map(([a,b])=>[d,a,Math.round(b)]);
 }
 function kgRowsGeneric(){
   const per=new Map(depots.map(d=>[d.key,0])); let top=0,selbst=0,sped=0,other=0;
@@ -1076,6 +1066,7 @@ if(window.I18N) I18N.setData(()=>{ const a=[]; const add=v=>{ if(Array.isArray(v
   stops.forEach(s=>{ add([s.name,s.cust,s.city,s.street,s.pk,s.country,s.tur,s.turs,s.notes,s.belge]); });
   Object.values(custList).forEach(c=>add([c.name,c.cust,c.city,c.street,c.tur]));
   fleet.forEach(v=>add([v.plate,v.drivers,v.depo])); depots.forEach(d=>add([d.key,d.addr,d.code])); try{ parseRemind(remindText).forEach(e=>add([e.name,e.label])); }catch(e){} add(Object.keys(tourMap));
+  if(FT.kgReport&&Array.isArray(FT.kgReport.rows)) FT.kgReport.rows.forEach(r=>add(r[1]));
   if(plan) plan.groups.forEach(g=>g.routes.forEach(r=>add([r.label,r.name,r.driver,tourName(r)])));
   return a; });
 /* ---------- açılış ---------- */
