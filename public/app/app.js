@@ -106,7 +106,7 @@ function remindCheck(rows){ const box=$('remindBox'); const iso=$('date').value;
   const open=miss.filter(e=>!done[e.key]);
   box.className='msg '+(open.length?'err':'ok');
   const h=document.createElement('div'); h.style.fontWeight='600';
-  h.textContent=open.length? `Siparişi beklenen ama dosyada olmayan ${open.length} müşteri (${DAY_TR[wd]}):` : `Sipariş hatırlatma: eksikler kontrol edildi (${miss.length}).`; box.appendChild(h);
+  h.textContent=open.length? f_('Siparişi beklenen ama dosyada olmayan {0} müşteri ({1}):', open.length, t_(DAY_TR[wd])) : f_('Sipariş hatırlatma: eksikler kontrol edildi ({0}).', miss.length); h.setAttribute('data-noi18n',''); box.appendChild(h);
   miss.forEach(e=>{ const lb=document.createElement('label'); lb.className='chk'; lb.style.display='block';
     const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=!!done[e.key];
     cb.onchange=()=>{ const d=remindDone[iso]=remindDone[iso]||{}; if(cb.checked) d[e.key]=1; else delete d[e.key];
@@ -181,7 +181,7 @@ $('addVeh').onclick=()=>{ if(!depots.length){ alert('Önce bir depo ekleyin.'); 
 $('fleetPasteBtn').onclick=()=>{ const nf=parseFleet($('fleetPaste').value); if(nf.length){ fleet=nf; saveFleet(); $('fleetPaste').value=''; } };
 
 /* ---------- elle sipariş girişi (Excel'siz): müşteri listesi + ada göre arama ---------- */
-let src=LS.get('tp_src','file')==='manual'?'manual':'file';
+let src=['manual','hanware'].includes(LS.get('tp_src','file'))?LS.get('tp_src','file'):'file';
 let custList=LS.get('tp_customers',{});           // {anahtar:{cust,name,street,pk,city,country,tur}}
 let manOrders=LS.get('tp_man_orders',{});          // {tarih:[{k,kg,note}]}
 // numarasız müşteride ad + posta kodu: aynı adlı farklı şubeler (Köln, Bonn) ayrı kalır
@@ -204,9 +204,13 @@ function manualRows(){ return manItems().map(it=>{ const c=custList[it.k]; if(!c
   return {cust:c.cust||'', name:c.name, street:c.street||'', pk:c.pk, city:c.city, country:c.country||'', tur:c.tur||'', kg:String(it.kg).replace('.',','), note:it.note||''}; }).filter(Boolean); }
 /* tarih ya da giriş yolu değişince önceki günün durakları ve planı ekranda kalmasın */
 function clearOrders(){ if(!stops.length && !plan) return; stops=[]; plan=null; lastRows=null; renderStops(); renderPlan(); $('orderMsg').hidden=true; $('checkBox').hidden=true; }
-function setSrc(m){ if(m!==src) clearOrders(); src=m; if(LS.get('tp_src','file')!==m) LS.set('tp_src',m); $('srcFile').setAttribute('aria-selected',m==='file'); $('srcManual').setAttribute('aria-selected',m==='manual');
-  $('fileArea').hidden=m!=='file'; $('manualArea').hidden=m!=='manual'; if(m==='manual') renderMan(); }
-$('srcFile').onclick=()=>setSrc('file'); $('srcManual').onclick=()=>setSrc('manual');
+const grids={file:null,hanware:null};   // dosya ve Hanware tabloları ayrı tutulur
+const cmKey=()=>src==='hanware'?'tp_colmap_hw':'tp_colmap';   // sütun eşleştirmesi de ayrı
+function setSrc(m){ if(m!==src){ clearOrders(); if(src!=='manual') grids[src]=lastGrid; lastGrid=m==='manual'?null:grids[m]; lastDetect=null; $('colMap').hidden=true; }
+  src=m; if(LS.get('tp_src','file')!==m) LS.set('tp_src',m);
+  $('srcFile').setAttribute('aria-selected',m==='file'); $('srcManual').setAttribute('aria-selected',m==='manual'); $('srcHanware').setAttribute('aria-selected',m==='hanware');
+  $('fileArea').hidden=m!=='file'; $('manualArea').hidden=m!=='manual'; $('hwArea').hidden=m!=='hanware'; if(m==='manual') renderMan(); if(m==='hanware') hwLoad(); }
+$('srcFile').onclick=()=>setSrc('file'); $('srcManual').onclick=()=>setSrc('manual'); $('srcHanware').onclick=()=>setSrc('hanware');
 function manErr(t){ const e=$('manErr'); e.textContent=t||''; e.hidden=!t; }
 function renderMan(){
   $('custCount').textContent=fmt(Object.keys(custList).length);
@@ -277,6 +281,43 @@ $('custFile').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(!f)
     const n=learnCustomers(g.rows); manErr(''); renderMan();
     const m=$('orderMsg'); m.className='msg ok'; m.hidden=false; m.textContent=`${g.rows.length} müşteri satırı okundu; ${n} müşteri eklendi ya da güncellendi. Toplam ${fmt(Object.keys(custList).length)} müşteri.`; }); };
 
+/* ---------- Hanware bağlantısı ---------- */
+const HW_KIND={auftraege:'Satış siparişleri (Aufträge)',lieferscheine:'İrsaliyeler (Lieferscheine)',rechnungen:'Faturalar (Rechnungen)'};
+let hwCfg=null;
+const isOwner=(BOOT.user||{}).role==='owner';
+function hwErr(t){ const e=$('hwErr'); e.textContent=t||''; e.hidden=!t; }
+async function hwApi(method,url,body){
+  const r=await fetch(url,{method,headers:{'Content-Type':'application/json','X-Requested-With':'app'},body:body?JSON.stringify(body):undefined});
+  let j={}; try{ j=await r.json(); }catch(e){}
+  if(!r.ok) throw new Error(j.error||'Bir hata oluştu.'); return j; }
+function hwShow(edit){
+  const on=!!(hwCfg&&hwCfg.configured);
+  $('hwOn').hidden=!on||edit; $('hwForm').hidden=!isOwner||(on&&!edit); $('hwEdit').hidden=!isOwner; $('hwOwnerNote').hidden=isOwner||on;
+  if(on){ $('hwInfo').textContent=hwCfg.baseUrl+' ('+hwCfg.username+')'; $('hwKindTxt').textContent=t_(HW_KIND[hwCfg.belegart]||hwCfg.belegart); }
+  if(edit||!on){ $('hwUrl').value=on?hwCfg.baseUrl:''; $('hwUser').value=on?hwCfg.username:''; $('hwPass').value=''; $('hwPass').placeholder=on?t_('(değişmeyecekse boş bırakın)'):''; $('hwKind').value=on?hwCfg.belegart:'auftraege'; }
+  $('hwCancel').hidden=!(on&&edit); $('hwRemove').hidden=!(on&&edit);
+}
+async function hwLoad(){ if(hwCfg) return hwShow(false); try{ hwCfg=await hwApi('GET','/api/hanware'); hwErr(''); }catch(e){ hwErr(e.message); hwCfg={configured:false}; } hwShow(false); }
+$('hwForm').onsubmit=async e=>{ e.preventDefault(); const b=$('hwSave'); b.disabled=true; hwErr('');
+  try{ const r=await hwApi('PUT','/api/hanware',{baseUrl:$('hwUrl').value,username:$('hwUser').value,password:$('hwPass').value,belegart:$('hwKind').value});
+    hwCfg={configured:true,baseUrl:r.baseUrl,username:r.username,belegart:r.belegart,hasSecret:true}; $('hwPass').value=''; hwShow(false);
+    status(t_('Hanware bağlantısı kuruldu.'),null,'ok'); }
+  catch(err){ hwErr(err.message); } finally{ b.disabled=false; } };
+$('hwEdit').onclick=()=>hwShow(true); $('hwCancel').onclick=()=>{ hwErr(''); hwShow(false); };
+$('hwRemove').onclick=async()=>{ if(!confirm('Hanware bağlantısı ve kayıtlı şifre silinsin mi?')) return;
+  try{ await hwApi('DELETE','/api/hanware'); hwCfg={configured:false}; lastGrid=null; clearOrders(); hwErr(''); hwShow(false); }catch(e){ hwErr(e.message); } };
+$('hwFetch').onclick=async()=>{ const b=$('hwFetch'), d=$('date').value; if(!d){ hwErr(t_('Önce teslim tarihini seçin.')); return; }
+  b.disabled=true; hwErr(''); clearOrders(); lastGrid=null; lastDetect=null;
+  try{ const r=await hwApi('GET','/api/hanware/belege?datum='+encodeURIComponent(d));
+    if(!r.rows.length){ hwErr(f_('{0} tarihli belge Hanware\'de yok.', d.split('-').reverse().join('.'))); return; }
+    const head=[]; r.rows.forEach(o=>Object.keys(o).forEach(k=>{ if(!head.includes(k)) head.push(k); }));
+    lastGrid=[head,...r.rows.map(o=>head.map(k=>o[k]==null?'':String(o[k])))];
+    readOrders();
+    if(r.kgCalc) status(t_('Belgelerde toplam ağırlık yok; ağırlık ürün satırlarından (artikel ağırlığı × miktar) hesaplandı. Kontrol edin.')+(r.kgMissing?' '+f_('{0} belgede bazı ürünlerin ağırlığı bilinmiyor; bu belgelerin kg değeri eksik olabilir (durak listesinde kontrol edin).', r.kgMissing):''),null,'warn');
+    if(r.truncated) hwErr(f_('Hanware\'de {0} belge var, ilk {1} tanesi alındı.', r.total, r.rows.length)); }
+  catch(e){ hwErr(e.message); } finally{ b.disabled=false; } };
+$('hwMap').onclick=()=>{ if(!lastGrid){ hwErr(t_('Önce "Siparişleri Hanware\'den al"a basın.')); return; } if(!lastDetect) lastDetect=Core.gridToRows(lastGrid, LS.get(cmKey(),null)); openColMap(); };
+
 /* ---------- siparişler ---------- */
 function readOrders(silent){
   const box=$('orderMsg');
@@ -284,8 +325,9 @@ function readOrders(silent){
     let via, rows, missF=[];
     if(src==='manual'){ rows=manualRows(); via='elle giriş'; if(!rows.length) throw new Error('Bu tarih için elle girilmiş sipariş yok. Müşteri arayıp kg girerek ekleyin.'); }
     else {
+    if(!lastGrid && src==='hanware') throw new Error('Önce "Siparişleri Hanware\'den al"a basın.');
     if(!lastGrid){ const t=$('orderText').value.trim(); if(!t) throw new Error('Önce CRM tablosunu yapıştırın veya dosya yükleyin.'); lastGrid=Core.splitText(t); }
-    const gr=Core.gridToRows(lastGrid, LS.get('tp_colmap',null)); ({via,rows}=gr); lastDetect=gr;
+    const gr=Core.gridToRows(lastGrid, LS.get(cmKey(),null)); ({via,rows}=gr); lastDetect=gr;
     missF=Core.FIELDS.filter(f=>f[2] && (!gr.map || gr.map[f[0]]==null)).map(f=>f[1]);
     if(!rows.length || missF.length){ openColMap(); if(!rows.length) throw new Error('Sütunlar tanınamadı. Aşağıdaki eşleştirme ekranında hangi sütunun ne olduğunu seçip "Kaydet ve oku"ya basın.'); }
     }
@@ -296,7 +338,7 @@ function readOrders(silent){
     const dates=[...new Set(rows.map(r=>toIso(r.date)).filter(Boolean))].sort();
     let dateNote='';
     if(dates.length===1){ $('date').value=dates[0]; }
-    else if(dates.length>1){ const sel=dates.includes($('date').value)? $('date').value : dates[0]; $('date').value=sel; rows=rows.filter(r=>toIso(r.date)===sel); dateNote=` Dosyada ${dates.length} teslim tarihi var; ${sel.split('-').reverse().join('.')} alındı (üstteki tarihten değiştirebilirsiniz).`; }
+    else if(dates.length>1){ const sel=dates.includes($('date').value)? $('date').value : dates[0]; $('date').value=sel; rows=rows.filter(r=>toIso(r.date)===sel); dateNote=' '+f_('Dosyada {0} teslim tarihi var; {1} alındı (üstteki tarihten değiştirebilirsiniz).', dates.length, sel.split('-').reverse().join('.')); }
     if(!rows.length) throw new Error('Satırlar okunamadı. Tabloyu başlık satırıyla birlikte (MüsteriNo, Irsaliye Ismi1, Teslim PK …) kopyalamayı deneyin.');
     const wd=$('date').value? new Date($('date').value+'T12:00:00').getDay() : -1;
     lastRows=rows; remindCheck(rows);
@@ -309,12 +351,18 @@ function readOrders(silent){
     const cur=stops;
     const show=()=>{ if(cur!==stops) return; const nBad=stops.filter(s=>s.include && s.issues && s.issues.length).length;
     if(!silent || unk.length || nBad){ box.className='msg ok'; box.hidden=false;
-      box.textContent=`${rows.length} satır okundu (${via})${dateNote} → ${stops.length} müşteri. Planlanacak: ${inc.length} durak, ${fmt(inc.reduce((a,s)=>a+s.kg,0))} kg${per?' ('+per+')':''}.`+(stops.some(s=>s.offDay)?` Tur gününde olmayan ${stops.filter(s=>s.offDay).length} müşteri var (durak listesinde işaretli).`:'')+(unk.length?` Listede olmayan turlar (${unk.join(', ')}) adrese göre en yakın depoya verilecek.`:'')+(missF.length?` Bulunamayan sütunlar: ${missF.join(', ')} (eşleştirme ekranına bakın).`:'')+(nBad?` ${nBad} durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).`:''); } };
+      const kgT=fmt(inc.reduce((a,s)=>a+s.kg,0));
+      const msg=f_('{0} satır okundu ({1})', rows.length, t_(via))+dateNote+' → '+f_('{0} müşteri.', stops.length)+' '+(per? f_('Planlanacak: {0} durak, {1} kg ({2}).', inc.length, kgT, per) : f_('Planlanacak: {0} durak, {1} kg.', inc.length, kgT))
+        +(stops.some(s=>s.offDay)?' '+f_('Tur gününde olmayan {0} müşteri var (durak listesinde işaretli).', stops.filter(s=>s.offDay).length):'')
+        +(unk.length?' '+f_('Listede olmayan turlar ({0}) adrese göre en yakın depoya verilecek.', unk.join(', ')):'')
+        +(missF.length?' '+f_('Bulunamayan sütunlar: {0} (eşleştirme ekranına bakın).', missF.map(t_).join(', ')):'')
+        +(nBad?' '+f_('{0} durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).', nBad):'');
+      box.textContent=''; const sp=document.createElement('span'); sp.setAttribute('data-noi18n',''); sp.textContent=msg; box.appendChild(sp); } };
     show(); runChecks().then(show);
   }catch(e){ box.className='msg err'; box.hidden=false; box.textContent=e.message; }
 }
 $('loadOrders').onclick=()=>{ lastGrid=null; readOrders(); };
-$('date').addEventListener('change',()=>{ if(src==='manual'){ clearOrders(); renderMan(); } else if(lastGrid) readOrders(); });
+$('date').addEventListener('change',()=>{ if(src==='manual'){ clearOrders(); renderMan(); } else if(src==='hanware'){ clearOrders(); lastGrid=null; lastDetect=null; } else if(lastGrid) readOrders(); });
 $('orderText').addEventListener('input',()=>{ lastGrid=null; });
 function readGridFile(f,cb){ const rd=new FileReader();
   if(/\.xlsx?$/i.test(f.name)){ rd.onload=()=>{ try{ const wb=XLSX.read(rd.result,{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; cb(null, XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}).map(r=>r.map(c=>typeof c==='number'?c:String(c).trim())), null); }catch(err){ cb(err); } }; rd.readAsArrayBuffer(f); }
@@ -337,18 +385,18 @@ function openColMap(){
   const draw=()=>{
     const head=hr>=0? G[hr]||[] : [], body=G.slice(hr+1).filter(r=>r.some(c=>String(c).trim()!==''));
     const sample=i=>{ const v=body.slice(0,40).map(r=>r[i]).find(v=>String(v??'').trim()!==''); return v==null?'':String(v).slice(0,24); };
-    const opt=i=>`${colName(i)}${head[i]!=null&&String(head[i]).trim()?': '+esc(String(head[i]).slice(0,28)):''}${sample(i)!==''?' (örn. '+esc(sample(i))+')':''}`;
+    const opt=i=>{ const a=colName(i)+(head[i]!=null&&String(head[i]).trim()?': '+String(head[i]).slice(0,28):''); return esc(sample(i)!==''? f_('{0} (örn. {1})', a, sample(i)) : a); };
     box.innerHTML=`<div class="colmap"><div class="row" style="justify-content:space-between;align-items:center"><b>Sütun eşleştirme</b><button type="button" class="ghost" data-x aria-label="Kapat">✕</button></div>
       <p class="hint" style="margin:0">ERP çıktınızdaki her bilginin hangi sütunda olduğunu seçin. Bir kez kaydedilir; sonraki dosyalarda başlık adlarına göre kendiliğinden bulunur. * zorunlu.</p>
       <label class="field"><span class="label">Başlık satırı</span><select data-h>${[-1,0,1,2,3,4].filter(h=>h<G.length).map(h=>`<option value="${h}" ${h===hr?'selected':''}>${h<0?'Başlık satırı yok':(h+1)+'. satır'}</option>`).join('')}</select></label>
-      <div class="colmap-grid">${Core.FIELDS.map(([k,l,req])=>`<label class="field"><span class="label">${l}${req?' *':''}</span><select data-k="${k}"><option value="">— yok —</option>${Array.from({length:width},(_,i)=>`<option value="${i}" ${cur[k]===i?'selected':''}>${opt(i)}</option>`).join('')}</select></label>`).join('')}</div>
+      <div class="colmap-grid">${Core.FIELDS.map(([k,l,req])=>`<label class="field"><span class="label">${l}${req?' *':''}</span><select data-k="${k}"><option value="">— yok —</option>${Array.from({length:width},(_,i)=>`<option data-noi18n value="${i}" ${cur[k]===i?'selected':''}>${opt(i)}</option>`).join('')}</select></label>`).join('')}</div>
       <div class="msg err" data-e hidden></div>
-      <div class="row"><button type="button" class="primary" data-s style="font-size:16px">Kaydet ve oku</button>${LS.get('tp_colmap',null)?'<button type="button" data-r>Kayıtlı eşleştirmeyi sil</button>':''}</div></div>`;
+      <div class="row"><button type="button" class="primary" data-s style="font-size:16px">Kaydet ve oku</button>${LS.get(cmKey(),null)?'<button type="button" data-r>Kayıtlı eşleştirmeyi sil</button>':''}</div></div>`;
     box.hidden=false;
     box.querySelector('[data-x]').onclick=()=>{ box.hidden=true; };
     box.querySelector('[data-h]').onchange=e=>{ hr=+e.target.value; draw(); };
     box.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{ if(el.value==='') delete cur[el.dataset.k]; else cur[el.dataset.k]=+el.value; });
-    const rb=box.querySelector('[data-r]'); if(rb) rb.onclick=()=>{ LS.del('tp_colmap'); box.hidden=true; readOrders(); };
+    const rb=box.querySelector('[data-r]'); if(rb) rb.onclick=()=>{ LS.del(cmKey()); box.hidden=true; readOrders(); };
     box.querySelector('[data-s]').onclick=()=>{
       const miss=Core.FIELDS.filter(f=>f[2] && cur[f[0]]==null).map(f=>f[1]); const er=box.querySelector('[data-e]');
       if(miss.length){ er.textContent='Seçilmesi gereken: '+miss.join(', '); er.hidden=false; return; }
@@ -357,11 +405,11 @@ function openColMap(){
       if(dup.length){ er.textContent='Aynı sütun birden fazla alana seçilmiş: '+dup.map(([i,v])=>colName(+i)+' → '+v.join(', ')).join('; '); er.hidden=false; return; }
       const heads={}; if(hr>=0){ for(const k in cur){ const h=N(head[cur[k]]); if(!h){ for(const kk in heads) delete heads[kk]; break; } heads[k]=h; } }
       if(new Set(Object.values(heads)).size!==Object.keys(heads).length) for(const kk in heads) delete heads[kk];
-      LS.set('tp_colmap',{headerRow:hr,cols:{...cur},heads}); box.hidden=true; readOrders(); };
+      LS.set(cmKey(),{headerRow:hr,cols:{...cur},heads}); box.hidden=true; readOrders(); };
   };
   draw();
 }
-$('mapBtn').onclick=()=>{ if(!lastGrid){ const t=$('orderText').value.trim(); if(t) lastGrid=Core.splitText(t); } if(lastGrid && !lastDetect) lastDetect=Core.gridToRows(lastGrid, LS.get('tp_colmap',null)); openColMap(); };
+$('mapBtn').onclick=()=>{ if(!lastGrid){ const t=$('orderText').value.trim(); if(t) lastGrid=Core.splitText(t); } if(lastGrid && !lastDetect) lastDetect=Core.gridToRows(lastGrid, LS.get(cmKey(),null)); openColMap(); };
 
 /* ---------- adres veri kontrolü ve düzeltmeleri (müşteri + eski posta kodu başına hatırlanır) ---------- */
 let addrFix=LS.get('tp_addrfix',{});
@@ -637,7 +685,7 @@ async function runPlan(){
     if(missing) warn.push(f_('{0} durağın konumu bulunamadı ve plana alınmadı. Durak listesinde koordinat girin.',missing));
     if(movedAway.length) warn.push(f_('Listede olmayan turdan {0} müşteri, en yakın depo planlamaya kapalı olduğu için alınmadı: {1}.',movedAway.length,movedAway.join(', ')));
     const nT=groups.reduce((s,g)=>s+g.routes.length,0);
-    status(warn.length? warn.join(' ') : `Plan hazır: ${groups.map(g=>`${g.depot.key} ${g.routes.length} tur`).join(', ')}.`, null, warn.length?'warn':'ok');
+    status(warn.length? warn.join(' ') : f_('Plan hazır: {0}', groups.map(g=>f_('{0} {1} tur', g.depot.key, g.routes.length)).join(', '))+'.', null, warn.length?'warn':'ok');
     if(!nT && !warn.length) status('Planlanacak tur çıkmadı.',null,'warn');
   }catch(e){ status(String(e.message).includes('Failed to fetch')? 'İnternet bağlantısı yok ya da servis engellendi. Bağlantıyı kontrol edip tekrar deneyin.' : e.message, null, 'err'); }
   finally{ busy=false; $('planBtn').disabled=false; }
@@ -1027,7 +1075,7 @@ function applyFeatures(){
 if(window.I18N) I18N.setData(()=>{ const a=[]; const add=v=>{ if(Array.isArray(v)) v.forEach(add); else if(v!=null&&v!=='') a.push(String(v)); };
   stops.forEach(s=>{ add([s.name,s.cust,s.city,s.street,s.pk,s.country,s.tur,s.turs,s.notes,s.belge]); });
   Object.values(custList).forEach(c=>add([c.name,c.cust,c.city,c.street,c.tur]));
-  fleet.forEach(v=>add([v.plate,v.drivers,v.depo])); depots.forEach(d=>add([d.key,d.addr,d.code])); add(Object.keys(tourMap));
+  fleet.forEach(v=>add([v.plate,v.drivers,v.depo])); depots.forEach(d=>add([d.key,d.addr,d.code])); try{ parseRemind(remindText).forEach(e=>add([e.name,e.label])); }catch(e){} add(Object.keys(tourMap));
   if(plan) plan.groups.forEach(g=>g.routes.forEach(r=>add([r.label,r.name,r.driver,tourName(r)])));
   return a; });
 /* ---------- açılış ---------- */

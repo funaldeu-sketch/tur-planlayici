@@ -17,7 +17,7 @@ const ALIAS = {
   city:['teslimsehri','sehir','ort','stadt','city','lieferort'],
   street:['teslimcaddesi','cadde','teslimadresi','teslimadres','adres','adresse','strasse','street','teslimsokak','lieferadresse','strasseundhausnr'],
   tur:['tur','tour','route','tourname'],
-  kg:['toplamagirlik','agirlik','gewicht','weight','kg','brutto'],
+  kg:['toplamagirlik','agirlik','gewicht','gesamtgewicht','gewichtberechnet','bruttogewicht','gewichtbrutto','nettogewicht','weight','kg','brutto'],
   belge:['belgenumarasi','belgeno','belegnr','belegnummer','lieferschein','belge'],
   date:['teslimtarihi','belgetarihi','lieferdatum','tarih','datum'],
   note:['not','notiz','bemerkung','note','aciklama']

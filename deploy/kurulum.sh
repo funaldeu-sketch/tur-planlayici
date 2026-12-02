@@ -9,6 +9,7 @@ cd "$(dirname "$0")"
 [ -f .env ] || { echo ".env yok: cp .env.example .env ve doldurun"; exit 1; }
 set -a; . ./.env; set +a
 : "${ALAN_ADI:?}" "${EPOSTA:?}" "${DB_SIFRE:?DB_SIFRE boş}"
+[[ "${VERI_ANAHTARI:-}" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "VERI_ANAHTARI 64 hex karakter olmalı: openssl rand -hex 32"; exit 1; }
 VERI=${VERI:-/srv/tur}
 ADIM=${1:-hepsi}
 log(){ printf '\n== %s\n' "$*"; }
