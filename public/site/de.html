@@ -5,20 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{MARKA}} · Tourenplanung für Großhändler</title>
 <meta name="description" content="Tägliche Touren- und Routenplanung für Großhändler mit eigener Flotte: Aufträge einlesen, Touren nach Fahrzeugkapazität bilden, Fahrerlisten ausgeben. Server in Deutschland.">
-<link rel="alternate" hreflang="de" href="/">
-<link rel="alternate" hreflang="tr" href="/tr">
 <link rel="stylesheet" href="/vendor/fonts/barlow-condensed/600.css">
 <link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/400.css">
 <link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/600.css">
 <link rel="stylesheet" href="/site/site.css">
+<script src="/site/site.js" defer></script>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="/">{{LOGO}}{{MARKA}}</a>
   <nav class="links" aria-label="Hauptnavigation">
     <a class="hide-s" href="#funktionen">Funktionen</a>
+    <a class="hide-s" href="#ablauf">Ablauf</a>
     <a class="hide-s" href="#datenschutz">Datenschutz</a>
-    <span class="lang"><a href="/" aria-current="page">DE</a><a href="/tr" hreflang="tr">TR</a></span>
     <a href="/giris">Anmelden</a>
     <a class="btn primary" href="/kayit">Kostenlos testen</a>
   </nav>
@@ -26,82 +25,129 @@
 
 <main>
 <section class="hero"><div class="wrap">
-  <div>
-    <h1>Tägliche Tourenplanung, ohne Excel-Puzzle.</h1>
-    <p class="lead">{{MARKA}} bildet aus den Aufträgen des Tages Touren für Ihre Fahrzeuge: nach Kapazität, Fahrzeit, Lieferzeiten und Depot. Sie prüfen, verschieben bei Bedarf einen Stopp und geben die Fahrerlisten aus.</p>
-    <div class="ctas">
-      <a class="btn primary" href="/kayit">Kostenlos testen</a>
-      <a class="btn ghost" href="#ablauf">So funktioniert es</a>
+  <div class="hero-text">
+    <p class="eyebrow rise" style="--ri:0">Tourenplanung für Großhändler</p>
+    <h1 class="rise" style="--ri:1">Aus Aufträgen werden <span class="hl">Touren</span>.<br>Jeden Morgen, in wenigen Klicks.</h1>
+    <p class="lead rise" style="--ri:2">{{MARKA}} bildet aus den Aufträgen des Tages Touren für Ihre Fahrzeuge: nach Kapazität, Fahrzeit, Lieferzeiten und Depot. Sie prüfen, verschieben bei Bedarf einen Stopp und geben die Fahrerlisten aus.</p>
+    <div class="ctas rise" style="--ri:3">
+      <a class="btn primary big" href="/kayit">Kostenlos testen <span aria-hidden="true">→</span></a>
+      <a class="btn ghost big" href="#ablauf">So funktioniert es</a>
     </div>
-    <p class="note">In der Pilotphase kostenlos. Keine Installation, läuft im Browser.</p>
+    <p class="note rise" style="--ri:4">In der Pilotphase kostenlos · Keine Installation · Läuft im Browser</p>
   </div>
-  <figure class="map" style="margin:0">
+  <figure class="map rise" style="--ri:2" id="karte">
+    <div class="map-status" aria-hidden="true"><span class="dot"></span><span class="txt"><span class="s1">Touren werden berechnet …</span><span class="s2">3 Touren geplant · 12 Stopps</span></span></div>
     {{MAP}}
-    <figcaption class="legend"><span><i style="background:var(--r1)"></i>Tour 1 · 7,5 t</span><span><i style="background:var(--r2)"></i>Tour 2 · 12 t</span><span><i style="background:var(--r3)"></i>Tour 3 · 7,5 t</span></figcaption>
+    <figcaption class="legend">
+      <span><i style="background:var(--r1)"></i>Tour 1 · 7,5 t <b class="bar"><b style="--w:86%;--c:var(--r1)"></b></b></span>
+      <span><i style="background:var(--r2)"></i>Tour 2 · 12 t <b class="bar"><b style="--w:93%;--c:var(--r2)"></b></b></span>
+      <span><i style="background:var(--r3)"></i>Tour 3 · 7,5 t <b class="bar"><b style="--w:78%;--c:var(--r3)"></b></b></span>
+    </figcaption>
   </figure>
 </div></section>
 
-<section class="alt"><div class="wrap">
-  <div class="sec-head">
-    <h2>Für wen?</h2>
-    <p class="muted">Für Großhändler und Lieferanten, die täglich mit eigener Flotte ausliefern und die Touren heute von Hand, in Excel oder im Kopf des Disponenten planen.</p>
+<div class="ticker" aria-label="Für wen">
+  <div class="track">
+    <span>Lebensmittelgroßhandel</span><span>Getränkehandel</span><span>Gastro-Belieferung</span><span>Ab etwa 5 Fahrzeugen</span><span>Ein oder mehrere Depots</span><span>Excel · CSV · Hanware</span>
+    <span aria-hidden="true">Lebensmittelgroßhandel</span><span aria-hidden="true">Getränkehandel</span><span aria-hidden="true">Gastro-Belieferung</span><span aria-hidden="true">Ab etwa 5 Fahrzeugen</span><span aria-hidden="true">Ein oder mehrere Depots</span><span aria-hidden="true">Excel · CSV · Hanware</span>
   </div>
-  <div class="audience"><span>Lebensmittelgroßhandel</span><span>Getränkehandel</span><span>Gastro-Belieferung</span><span>Ab etwa 5 Fahrzeugen</span><span>Ein oder mehrere Depots</span></div>
-</div></section>
+</div>
 
 <section id="funktionen"><div class="wrap">
-  <div class="sec-head">
-    <h2>Was {{MARKA}} übernimmt</h2>
-    <p class="muted">Die Routine der täglichen Disposition, damit Sie sich um die Ausnahmen kümmern können.</p>
+  <div class="sec-head reveal">
+    <p class="eyebrow">Funktionen</p>
+    <h2>Die Routine der Disposition übernimmt {{MARKA}}. Die Ausnahmen bleiben bei Ihnen.</h2>
   </div>
   <div class="grid">
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 9v11"/></svg></div>
+    <div class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 9v11"/></svg></div>
       <h3>Aufträge einlesen</h3><p>Excel oder CSV hochladen, aus dem ERP kopieren und einfügen oder direkt aus Hanware abrufen. Spalten werden einmal zugeordnet und gemerkt.</p></div>
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg></div>
+    <div class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg></div>
       <h3>Touren nach Kapazität</h3><p>Fahrzeuge mit Nutzlast, Fahrer, maximale Tourdauer und Standzeit pro Stopp: die Touren passen auf den Lkw und in die Schicht.</p></div>
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+    <div class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
       <h3>Lieferzeiten beachten</h3><p>Öffnungszeiten und „spätestens um“ je Kunde fließen in die Reihenfolge ein. Kunden außerhalb ihres Liefertags werden gemeldet.</p></div>
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
+    <div class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
       <h3>Adressen prüfen</h3><p>Unbekannte Länder, falsche Postleitzahlen und PLZ-Ort-Widersprüche werden vor der Planung angezeigt. Korrekturen merkt sich das System.</p></div>
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M7 4v16M17 4v16M7 9h10M7 15h10"/></svg></div>
+    <div class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M7 4v16M17 4v16M7 9h10M7 15h10"/></svg></div>
       <h3>Mehrere Depots</h3><p>Jedes Depot wird mit eigenen Fahrzeugen geplant. Kunden werden über Tourzuordnung oder Postleitzahl dem richtigen Depot zugewiesen.</p></div>
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg></div>
+    <div class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg></div>
       <h3>Fahrerlisten und Berichte</h3><p>Fahrerlisten mit Navigationslink, Excel-Export, Tonnage je Depot und Kosten pro Tour und Kilogramm. Stopps per Drag-and-drop zwischen Touren verschieben.</p></div>
   </div>
 </div></section>
 
-<section id="ablauf" class="alt"><div class="wrap">
-  <div class="sec-head"><h2>So funktioniert es</h2></div>
-  <ol class="steps">
-    <li><h3>Einmal einrichten</h3><p>Ein Assistent fragt Depots, Fahrzeuge, Fahrer und Ihre Arbeitsregeln ab.</p></li>
-    <li><h3>Aufträge laden</h3><p>Jeden Morgen die Aufträge des Liefertags einlesen. Bekannte Kunden werden wiedererkannt, fehlende Stammkunden gemeldet.</p></li>
-    <li><h3>Touren übernehmen</h3><p>Vorschlag prüfen, bei Bedarf anpassen und die Listen an die Fahrer geben. Ihre Änderungen bleiben erhalten.</p></li>
-  </ol>
+<section id="ablauf" class="dark"><div class="wrap">
+  <div class="sec-head reveal">
+    <p class="eyebrow">Ablauf</p>
+    <h2>Drei Schritte von der Auftragsliste zur Fahrerliste</h2>
+  </div>
+  <div class="stepper reveal" data-stepper>
+    <div class="step-tabs" role="tablist" aria-label="Ablauf">
+      <button role="tab" id="tab1" aria-controls="pane1" aria-selected="true"><span class="n">1</span><span><b>Aufträge laden</b><small>Excel, CSV, Kopieren aus dem ERP oder Hanware</small></span><i class="prog"></i></button>
+      <button role="tab" id="tab2" aria-controls="pane2" aria-selected="false" tabindex="-1"><span class="n">2</span><span><b>Touren berechnen</b><small>Nach Kapazität, Fahrzeit und Lieferzeiten</small></span><i class="prog"></i></button>
+      <button role="tab" id="tab3" aria-controls="pane3" aria-selected="false" tabindex="-1"><span class="n">3</span><span><b>Fahrerlisten ausgeben</b><small>Mit Navigationslink und Excel-Export</small></span><i class="prog"></i></button>
+    </div>
+    <div class="step-panes">
+      <div class="pane" id="pane1" role="tabpanel" aria-labelledby="tab1" tabindex="0">
+        <div class="mock"><div class="mock-bar"><i></i><i></i><i></i><span>Aufträge · Liefertag Dienstag</span></div>
+          <table class="mock-table"><thead><tr><th>Kunde</th><th>PLZ</th><th>Ort</th><th class="r">kg</th></tr></thead><tbody>
+            <tr style="--i:0"><td>Beispielmarkt Nord</td><td>50667</td><td>Köln</td><td class="r">420</td></tr>
+            <tr style="--i:1"><td>Bistro Muster</td><td>53111</td><td>Bonn</td><td class="r">85</td></tr>
+            <tr style="--i:2"><td>Frischmarkt Beispiel</td><td>50968</td><td>Köln</td><td class="r">310</td></tr>
+            <tr style="--i:3"><td>Café Muster</td><td>53173</td><td>Bonn</td><td class="r">60</td></tr>
+            <tr style="--i:4" class="warn"><td>Feinkost Beispiel</td><td>5066</td><td>Köln</td><td class="r">140</td></tr>
+          </tbody></table>
+          <p class="mock-hint" style="--i:5">⚠ PLZ „5066“ hat zu wenige Stellen: vor der Planung korrigieren</p>
+        </div>
+      </div>
+      <div class="pane" id="pane2" role="tabpanel" aria-labelledby="tab2" tabindex="0">
+        <div class="mock"><div class="mock-bar"><i></i><i></i><i></i><span>Touren · Depot Nord</span></div>
+          <ul class="mock-tours">
+            <li style="--i:0;--c:var(--r1);--w:86%"><b>Tour 1</b><span>7,5 t · 14 Stopps · 6:40 h</span><em><i></i></em><small>6,4 t</small></li>
+            <li style="--i:1;--c:var(--r2);--w:93%"><b>Tour 2</b><span>12 t · 11 Stopps · 7:10 h</span><em><i></i></em><small>11,2 t</small></li>
+            <li style="--i:2;--c:var(--r3);--w:78%"><b>Tour 3</b><span>7,5 t · 16 Stopps · 6:55 h</span><em><i></i></em><small>5,9 t</small></li>
+          </ul>
+          <p class="mock-hint ok" style="--i:3">✓ Alle Touren innerhalb von Kapazität und Schichtdauer</p>
+        </div>
+      </div>
+      <div class="pane" id="pane3" role="tabpanel" aria-labelledby="tab3" tabindex="0">
+        <div class="mock"><div class="mock-bar"><i></i><i></i><i></i><span>Fahrerliste · Tour 1</span></div>
+          <ol class="mock-list">
+            <li style="--i:0"><span class="t">06:30</span><span>Abfahrt Depot</span></li>
+            <li style="--i:1"><span class="t">07:05</span><span>Beispielmarkt Nord · 420 kg</span></li>
+            <li style="--i:2"><span class="t">07:40</span><span>Frischmarkt Beispiel · 310 kg</span></li>
+            <li style="--i:3"><span class="t">08:20</span><span>Bistro Muster · 85 kg <em>bis 9:00</em></span></li>
+          </ol>
+          <div class="mock-actions" style="--i:4"><span class="chip">Navigation öffnen</span><span class="chip">Excel</span><span class="chip">Kopieren</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="step-foot reveal"><button type="button" class="play" data-play>Automatischen Wechsel anhalten</button><p class="mock-note">Erfundene Beispieldaten zur Veranschaulichung.</p></div>
 </div></section>
 
 <section id="datenschutz"><div class="wrap split">
-  <div>
+  <div class="reveal">
+    <p class="eyebrow">Datenschutz</p>
     <h2>Ihre Kundendaten bleiben in Deutschland</h2>
-    <p class="muted">Lieferadressen und Auftragsmengen sind Geschäftsgeheimnisse. Deshalb läuft {{MARKA}} vollständig auf eigenen Servern in Deutschland, Planung, Karte und Adresssuche kommen ohne US-Kartendienste aus.</p>
+    <p class="muted">Lieferadressen und Auftragsmengen sind Geschäftsgeheimnisse. Deshalb läuft {{MARKA}} vollständig auf eigenen Servern in Deutschland. Planung, Karte und Adresssuche kommen ohne US-Kartendienste aus.</p>
   </div>
   <ul class="checks">
-    <li>Hosting in deutschen Rechenzentren</li>
-    <li>Eigene Karten-, Adress- und Routing-Server: für die Planung gehen keine Adressen an Google</li>
-    <li>Navigationslinks für Fahrer (Google Maps) sind optional und übergeben nur die Adressen der jeweiligen Tour</li>
-    <li>Jede Firma sieht nur ihre eigenen Daten</li>
-    <li>ERP-Zugangsdaten werden verschlüsselt gespeichert</li>
-    <li>Auftragsverarbeitungsvertrag (AVV) nach DSGVO</li>
-    <li>Konto und alle Daten jederzeit selbst löschbar</li>
+    <li class="reveal">Hosting in deutschen Rechenzentren</li>
+    <li class="reveal">Eigene Karten-, Adress- und Routing-Server: für die Planung gehen keine Adressen an Google</li>
+    <li class="reveal">Navigationslinks für Fahrer (Google Maps) sind optional und übergeben nur die Adressen der jeweiligen Tour</li>
+    <li class="reveal">Jede Firma sieht nur ihre eigenen Daten</li>
+    <li class="reveal">ERP-Zugangsdaten werden verschlüsselt gespeichert</li>
+    <li class="reveal">Auftragsverarbeitungsvertrag (AVV) nach DSGVO</li>
+    <li class="reveal">Konto und alle Daten jederzeit selbst löschbar</li>
   </ul>
 </div></section>
 
 <section class="cta"><div class="wrap">
-  <div class="card">
+  <div class="cta-box reveal">
     <h2>Pilotphase: kostenlos mitplanen</h2>
-    <p class="muted">Wir suchen Großhändler, die {{MARKA}} im Alltag einsetzen und uns sagen, was fehlt. Pilotkunden nutzen das System in den ersten Monaten kostenlos.</p>
+    <p>Wir suchen Großhändler, die {{MARKA}} im Alltag einsetzen und uns sagen, was fehlt. Pilotkunden nutzen das System in den ersten Monaten kostenlos.</p>
     <div class="ctas">
-      <a class="btn primary" href="/kayit">Konto anlegen</a>
-      <!--kontakt--><a class="btn ghost" href="mailto:{{EMAIL}}?subject=Pilotphase%20{{MARKA_URL}}">Schreiben Sie uns</a><!--/kontakt-->
+      <a class="btn primary big" href="/kayit">Konto anlegen <span aria-hidden="true">→</span></a>
+      <!--kontakt--><a class="btn ghost big" href="mailto:{{EMAIL}}?subject=Pilotphase%20{{MARKA_URL}}">Schreiben Sie uns</a><!--/kontakt-->
     </div>
   </div>
 </div></section>
@@ -109,7 +155,7 @@
 
 <footer><div class="wrap">
   <span>© {{JAHR}} {{MARKA}}</span>
-  <nav aria-label="Rechtliches"><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a><a href="/tr" hreflang="tr">Türkçe</a></nav>
+  <nav aria-label="Rechtliches"><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a></nav>
 </div></footer>
 </body>
 </html>
