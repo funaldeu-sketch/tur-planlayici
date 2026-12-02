@@ -146,6 +146,7 @@
         <div class="seg" role="tablist" aria-label="Sipariş girişi">
           <button type="button" role="tab" id="srcFile" aria-selected="true">Dosya / yapıştır</button>
           <button type="button" role="tab" id="srcManual" aria-selected="false">Elle giriş</button>
+          <button type="button" role="tab" id="srcHanware" aria-selected="false">Hanware</button>
         </div>
         <div id="fileArea">
         <p class="hint" style="margin:0">CRM tablosunu (Belge ekranı) seçip kopyalayın ve buraya yapıştırın, ya da Excel/CSV dosyasını yükleyin. Aynı müşterinin birden fazla belgesi tek durakta birleşir.</p>
@@ -156,8 +157,34 @@
           <button type="button" id="loadOrders">Verileri oku</button>
           <button type="button" id="mapBtn" title="ERP çıktınızdaki sütunları bir kez eşleştirin">Sütunları eşleştir</button>
         </div>
-        <div id="colMap" hidden></div>
         </div>
+        <div id="hwArea" hidden>
+          <div id="hwOn" hidden>
+            <p class="hint" style="margin:0">Teslim tarihindeki belgeler Hanware'den alınır. Bağlantı: <b id="hwInfo" data-noi18n></b> · <span id="hwKindTxt"></span></p>
+            <div class="row">
+              <button type="button" class="primary" id="hwFetch">Siparişleri Hanware'den al</button>
+              <button type="button" id="hwMap">Sütunları eşleştir</button>
+              <button type="button" class="ghost" id="hwEdit">Bağlantı ayarları</button>
+            </div>
+          </div>
+          <form id="hwForm" hidden autocomplete="off">
+            <p class="hint" style="margin:0">Hanware Business API bilgilerinizi girin. Şifre şifreli saklanır ve bir daha ekranda gösterilmez. Kaydetmeden önce bağlantı denenir.</p>
+            <div class="man-new">
+              <label class="field"><span class="label">Hanware API adresi *</span><input id="hwUrl" placeholder="https://sunucu/HanwareBusinessApi" inputmode="url" spellcheck="false"></label>
+              <label class="field"><span class="label">Web-API kullanıcı adı *</span><input id="hwUser" spellcheck="false" autocomplete="off"></label>
+              <label class="field"><span class="label">Web-API şifresi *</span><input id="hwPass" type="password" autocomplete="new-password"></label>
+              <label class="field"><span class="label">Belge türü</span><select id="hwKind"><option value="lieferscheine">İrsaliyeler (Lieferscheine)</option><option value="auftraege">Siparişler (Aufträge)</option><option value="rechnungen">Faturalar (Rechnungen)</option></select></label>
+            </div>
+            <div class="row">
+              <button type="submit" class="primary" id="hwSave">Kaydet ve bağlantıyı dene</button>
+              <button type="button" class="ghost" id="hwCancel" hidden>Vazgeç</button>
+              <button type="button" class="ghost" id="hwRemove" hidden>Bağlantıyı kaldır</button>
+            </div>
+          </form>
+          <p id="hwOwnerNote" class="hint" hidden>Hanware bağlantısını firma hesabının sahibi kurabilir.</p>
+          <p id="hwErr" class="msg err" hidden></p>
+        </div>
+        <div id="colMap" hidden></div>
         <div id="manualArea" hidden>
           <p class="hint" style="margin:0">Müşteri adının, numarasının ya da şehrinin ilk harflerini yazın, listeden seçin, kg girip Enter'a basın. Liste seçili tarih için kaydedilir. Müşteri listesi okunan her sipariş dosyasından kendiliğinden öğrenilir (<span id="custCount">0</span> müşteri).</p>
           <div class="man-add">

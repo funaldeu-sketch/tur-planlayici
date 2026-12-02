@@ -112,6 +112,9 @@ async function untranslated(p) {
     await p.click('#loadOrders'); await p.waitForTimeout(1500); note('veri-kontrol', await untranslated(p));
     await p.click('#mapBtn'); await p.waitForTimeout(400); note('eslestirme', await untranslated(p));
     await p.fill('#orderText', 'a\tb\n1\t2'); await p.click('#loadOrders'); await p.waitForTimeout(600); note('okunamadi', await untranslated(p));
+    await p.click('#srcHanware'); await p.waitForTimeout(500); note('hanware', await untranslated(p));
+    await p.click('#hwSave'); await p.waitForTimeout(400); note('hanware-hata', await untranslated(p));
+    await p.click('#srcFile'); await p.waitForTimeout(200);
     // dil seçici: TR'ye geç, kalıcı olmalı
     await p.click('.dil-btn:has-text("TR")'); await p.waitForLoadState('load'); await p.waitForTimeout(600);
     assert.strictEqual(await p.evaluate(() => window.I18N.lang), 'tr');
