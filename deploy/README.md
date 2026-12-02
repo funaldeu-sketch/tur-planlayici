@@ -31,7 +31,7 @@ ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık
    sudo bash deploy/kurulum.sh
    ```
    İlk kurulum, rota verisinin hazırlanması yüzünden 1-2 saat sürebilir.
-3. `https://ALAN_ADI/` tanıtım sitesini (Almanca, `/tr` Türkçe) açar; ilk firma hesabı `https://ALAN_ADI/kayit` adresinden açılır. Ürün adı `.env`'de `MARKA_ADI`.
+3. `https://ALAN_ADI/` tanıtım sitesini (Almanca) açar; ilk firma hesabı `https://ALAN_ADI/kayit` adresinden açılır. Ürün adı `.env`'de `MARKA_ADI`.
 
 Güncelleme: `git pull && cd deploy && docker compose up -d --build`.
 Harita, rota ve posta kodu verisini yenileme (ayda bir yeterli): `sudo bash deploy/kurulum.sh veri`.
