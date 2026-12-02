@@ -1,6 +1,6 @@
 /*
   Tanıtım sitesi: / (yalnız Almanca). Ürün adı henüz kesin değil, ortam değişkeninden gelir:
-  MARKA_ADI (varsayılan "Tourenplaner"). İletişim düğmesi yalnız YASAL_EMAIL verilmişse görünür.
+  MARKA_ADI (varsayılan "Tourenfix"). İletişim düğmesi yalnız YASAL_EMAIL verilmişse görünür.
   Sayfalar sunucu açılırken bir kez oluşturulur.
 */
 const fs = require('fs');
@@ -12,7 +12,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const LOGO = '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="6" fill="var(--accent)"/><path d="M6 19 L11 9 L16 15 L20 7" fill="none" stroke="var(--accent-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="7" r="2.2" fill="var(--accent-ink)"/></svg>';
 const MAP_LABEL = { de: 'Beispiel: drei Touren ab einem Depot' };
 
-function marka() { return (process.env.MARKA_ADI || '').trim() || 'Tourenplaner'; }
+function marka() { return (process.env.MARKA_ADI || '').trim() || 'Tourenfix'; }
 
 function render(lang) {
   const name = marka();
@@ -32,6 +32,7 @@ const router = express.Router();
 router.get('/', (req, res) => req.user ? res.redirect('/uygulama') : res.type('html').send(page('de')));
 router.get('/tr', (_req, res) => res.redirect(301, '/'));   // Türkçe tanıtım sayfası kaldırıldı
 router.get('/robots.txt', (_req, res) => res.type('text/plain').send('User-agent: *\nAllow: /\nDisallow: /uygulama\nDisallow: /api/\nDisallow: /hesap\n'));
+router.use('/site/img', express.static(path.join(DIR, 'img'), { index: false, maxAge: '7d' }));
 for (const f of ['site.css', 'site.js']) router.get('/site/' + f, (_req, res) => res.sendFile(path.join(DIR, f), { maxAge: '1h' }));
 
 module.exports = { router, render, marka };
