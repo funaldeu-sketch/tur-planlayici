@@ -6,6 +6,7 @@ const auth = require('./auth');
 const services = require('./services');
 const legal = require('./legal');
 const site = require('./site');
+const hanware = require('./hanware');
 
 const PUB = path.join(__dirname, '..', 'public');
 const DEFAULT_PROFILE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'profiles', 'default.json'), 'utf8'));
@@ -180,6 +181,7 @@ for (const [url, dir] of Object.entries(vendor)) app.use('/vendor/' + url, expre
 
 app.use(services.router);
 app.use(legal.router);
+app.use(hanware.router);
 
 app.use((req, res) => res.status(404).type('text').send('Sayfa bulunamadı'));
 app.use((err, req, res, _next) => {
