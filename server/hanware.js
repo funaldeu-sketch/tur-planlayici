@@ -45,21 +45,45 @@ function decrypt(s) {
 }
 
 /* ---------- adres denetimi ---------- */
+// Geçersiz ya da izin verilmeyen adreste hata fırlatır (mesaj kullanıcıya gösterilir)
 function normBase(u) {
-  let s = String(u || '').trim().replace(/\/+$/, '').replace(/\/api\/v1$/i, '').replace(/\/+$/, '');
-  let url; try { url = new URL(s); } catch (e) { return null; }
-  if (url.protocol !== 'https:' && !(HTTP_IZIN && url.protocol === 'http:')) return null;
-  if (url.username || url.password || url.search || url.hash) return null;
+  const bad = () => fail('Geçerli bir Hanware adresi yazın (https://… ile başlamalı).', 400);
+  const s = String(u || '').trim().replace(/\/+$/, '').replace(/\/api\/v1$/i, '').replace(/\/+$/, '');
+  let url; try { url = new URL(s); } catch (e) { throw bad(); }
+  if (url.protocol !== 'https:' && !(HTTP_IZIN && url.protocol === 'http:')) throw bad();
+  if (url.username || url.password || url.search || url.hash) throw bad();
+  if (literalBlocked(url.hostname)) throw fail('Bu adrese bağlanılamaz (iç ağ adresi). Hanware\'in internetten erişilen adresini girin.', 400);
   return url.origin + url.pathname.replace(/\/+$/, '');
 }
+function v4private(n) { // n: 32 bit sayı
+  const a = n >>> 24, b = (n >>> 16) & 255;
+  return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127) || (a === 192 && b === 0 && ((n >>> 8) & 255) === 0) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
+}
+function v6words(ip) { // '::ffff:127.0.0.1' dahil → 8 adet 16 bit
+  let s = ip.toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  const m = s.match(/^(.*:)(\d+\.\d+\.\d+\.\d+)$/);
+  if (m) { const p = m[2].split('.').map(Number); s = m[1] + ((p[0] << 8) | p[1]).toString(16) + ':' + ((p[2] << 8) | p[3]).toString(16); }
+  const [h, t] = s.split('::'); const hw = h ? h.split(':') : [], tw = t != null ? (t ? t.split(':') : []) : [];
+  const fill = t != null ? Array(8 - hw.length - tw.length).fill('0') : [];
+  return [...hw, ...fill, ...tw].map(x => parseInt(x || '0', 16));
+}
 function privateIp(ip) {
-  if (net.isIPv6(ip)) {
-    const l = ip.toLowerCase();
-    if (l.startsWith('::ffff:')) return privateIp(l.slice(7));
-    return l === '::1' || l === '::' || l.startsWith('fc') || l.startsWith('fd') || l.startsWith('fe80');
-  }
-  const [a, b] = ip.split('.').map(Number);
-  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  if (net.isIPv4(ip)) { const p = ip.split('.').map(Number); return v4private(((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]) >>> 0); }
+  if (!net.isIPv6(ip)) return true; // tanınmayan biçim: güvenli tarafta kal
+  const w = v6words(ip); if (w.length !== 8 || w.some(x => !(x >= 0 && x <= 0xffff))) return true;
+  const v4 = (hi, lo) => v4private(((hi << 16) | lo) >>> 0);
+  if (w.slice(0, 6).every(x => x === 0)) return true;                                  // ::, ::1, ::a.b.c.d (eski uyumlu)
+  if (w.slice(0, 5).every(x => x === 0) && w[5] === 0xffff) return v4(w[6], w[7]);      // ::ffff:a.b.c.d
+  if (w[0] === 0x64 && w[1] === 0xff9b) return true;                                    // NAT64
+  if (w[0] === 0x2002) return v4(w[1], w[2]);                                           // 6to4
+  if (w[0] === 0x2001 && w[1] === 0) return true;                                       // Teredo
+  return (w[0] & 0xfe00) === 0xfc00 || (w[0] & 0xffc0) === 0xfe80 || (w[0] & 0xffc0) === 0xfec0 || (w[0] & 0xff00) === 0xff00 || (w[0] === 0x2001 && w[1] === 0xdb8);
+}
+// URL'de doğrudan yazılmış IP (Node bunlarda lookup çağırmaz): new URL 0x7f000001, 2130706433, 127.1 gibi biçimleri 127.0.0.1'e çevirir
+function literalBlocked(hostname) {
+  const h = String(hostname).replace(/^\[|\]$/g, '');
+  return !LOKAL_IZIN && !!net.isIP(h) && privateIp(h);
 }
 // Her bağlantıda çözülen IP'yi denetler (DNS rebinding'e karşı)
 function safeLookup(host, opts, cb) {
@@ -76,6 +100,7 @@ function safeLookup(host, opts, cb) {
 function request(method, url, { token, body } = {}) {
   return new Promise((resolve, reject) => {
     const u = new URL(url), lib = u.protocol === 'https:' ? https : http;
+    if (literalBlocked(u.hostname)) return reject(Object.assign(new Error('iç ağ adresi'), { code: 'IC_AG' }));
     const data = body ? Buffer.from(JSON.stringify(body)) : null;
     const req = lib.request(u, { method, lookup: safeLookup, timeout: ZAMAN, headers: {
       Accept: 'application/json', 'User-Agent': 'Tourenplaner',
@@ -86,10 +111,12 @@ function request(method, url, { token, body } = {}) {
       res.on('end', () => {
         const txt = Buffer.concat(parts).toString('utf8'); let json = null;
         try { json = txt ? JSON.parse(txt) : null; } catch (e) { /* JSON değil */ }
-        resolve({ status: res.statusCode, json, text: txt.slice(0, 300) });
+        resolve({ status: res.statusCode, json, text: txt.slice(0, 300), size });
       });
     });
     req.on('timeout', () => req.destroy(Object.assign(new Error('zaman aşımı'), { code: 'ZAMAN' })));
+    // son savunma: bağlanılan gerçek adres iç ağdaysa veri gönderilmeden kes
+    req.on('socket', sock => sock.once('connect', () => { if (!LOKAL_IZIN && sock.remoteAddress && privateIp(sock.remoteAddress)) req.destroy(Object.assign(new Error('iç ağ adresi'), { code: 'IC_AG' })); }));
     req.on('error', reject);
     if (data) req.write(data);
     req.end();
@@ -154,8 +181,12 @@ function nextDay(d) { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUT
 // Ağırlık alanı: belge başlığında, pozisyonda ya da artikelde olabilecek adlar (kg)
 const W_KEYS = ['gesamtgewicht', 'bruttogewicht', 'gewichtbrutto', 'gewicht', 'nettogewicht', 'gewichtnetto'];
 const lowKeys = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k.toLowerCase(), v]));
-function weightOf(o) { const l = lowKeys(o); for (const k of W_KEYS) { const n = Number(l[k]); if (l[k] != null && l[k] !== '' && isFinite(n) && n > 0) return n; } return null; }
-const qty = p => { const l = lowKeys(p); for (const k of ['menge', 'anzahl', 'anzeinheit']) { const n = Number(l[k]); if (isFinite(n) && l[k] != null) return n; } return 0; };
+function weightOf(o) { const l = lowKeys(o); for (const k of W_KEYS) { const n = num(l[k]); if (l[k] != null && l[k] !== '' && isFinite(n) && n > 0) return n; } return null; }
+// Sayı: 1.5, "1,5", "1.234,5" (Alman biçimi)
+function num(v) { if (typeof v === 'number') return v; let s = String(v ?? '').trim().replace(/\s/g, ''); if (!s) return NaN;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  return Number(s); }
+const qty = p => { const l = lowKeys(p); for (const k of ['menge', 'anzahl', 'anzeinheit']) { const n = num(l[k]); if (l[k] != null && l[k] !== '' && isFinite(n)) return n; } return null; };
 
 const artCache = new Map(); // company_id → Map(artikelId → {w, t})
 async function artikelWeights(companyId, cfg, ids, tokenRef) {
@@ -174,7 +205,7 @@ async function artikelWeights(companyId, cfg, ids, tokenRef) {
   return m;
 }
 
-async function fetchAll(companyId, cfg, datum, tokenRef, details) {
+async function fetchAll(companyId, cfg, datum, tokenRef, details, budget = { bytes: 0 }) {
   const raw = []; let total = null, truncated = false;
   for (let page = 1; page <= MAX_SAYFA; page++) {
     const q = new URLSearchParams({ filter: `Lieferdatum>=${datum} AND Lieferdatum<${nextDay(datum)}`, page: String(page), pageSize: String(SAYFA) });
@@ -183,7 +214,9 @@ async function fetchAll(companyId, cfg, datum, tokenRef, details) {
     let r;
     try { r = await request('GET', url, { token: tokenRef.token }); } catch (e) { throw netError(e); }
     if (r.status === 401) { tokens.delete(companyId); tokenRef.token = await tokenFor(companyId, cfg); try { r = await request('GET', url, { token: tokenRef.token }); } catch (e) { throw netError(e); } }
-    if (r.status !== 200 || !r.json) throw apiError(r);
+    if (r.status === 200 && !r.json) throw fail('Hanware beklenmeyen bir yanıt verdi (JSON değil).');
+    if (r.status !== 200) throw apiError(r);
+    budget.bytes += r.size || 0; if (budget.bytes > 60 * 1024 * 1024) throw fail('Hanware yanıtları çok büyük.');
     const list = Array.isArray(r.json) ? r.json : Array.isArray(r.json.daten) ? r.json.daten : null;
     if (!list) throw fail('Hanware yanıtı beklenen biçimde değil.');
     raw.push(...list);
@@ -199,24 +232,27 @@ async function belege(companyId, datum) {
   const cfg = await getConfig(companyId, true);
   if (!cfg) throw fail('Hanware bağlantısı kurulmamış.', 400);
   const tokenRef = { token: await tokenFor(companyId, cfg) };
-  let { raw, total, truncated } = await fetchAll(companyId, cfg, datum, tokenRef, false);
-  let kgCalc = false;
+  const budget = { bytes: 0 };
+  let { raw, total, truncated } = await fetchAll(companyId, cfg, datum, tokenRef, false, budget);
+  let kgCalc = false, kgMissing = 0;
   // Belgede ağırlık yoksa: pozisyonlardan (pozisyon ağırlığı ya da artikel ağırlığı × miktar) hesapla
   if (raw.length && !raw.some(b => weightOf(b) != null)) {
-    ({ raw } = await fetchAll(companyId, cfg, datum, tokenRef, true));
+    ({ raw } = await fetchAll(companyId, cfg, datum, tokenRef, true, budget));
     const ids = new Set();
     raw.forEach(b => (b.positionen || []).forEach(p => { const l = lowKeys(p); if (weightOf(p) == null && l.artikelid != null) ids.add(String(l.artikelid)); }));
     const aw = ids.size ? await artikelWeights(companyId, cfg, ids, tokenRef) : new Map();
     raw.forEach(b => {
-      let sum = 0, known = false;
-      (b.positionen || []).forEach(p => { const l = lowKeys(p), pw = weightOf(p), a = aw.get(String(l.artikelid));
-        if (pw != null) { sum += pw; known = true; } else if (a && a.w != null) { sum += a.w * qty(p); known = true; } });
+      let sum = 0, known = false, missing = false;
+      (b.positionen || []).forEach(p => { const l = lowKeys(p), pw = weightOf(p), a = aw.get(String(l.artikelid)), q = qty(p);
+        if (pw != null) { sum += pw; known = true; } else if (a && a.w != null && q != null) { sum += a.w * q; known = true; } else if (q !== 0) missing = true; });
+      if (missing) kgMissing++;
+      b.gewicht_unvollstaendig = missing ? 'ja' : '';
       for (const k of Object.keys(b)) if (W_KEYS.includes(k.toLowerCase())) delete b[k]; // boş/0 ağırlık sütunları eşleştirmeyi yanıltmasın
       b.gewicht_berechnet = known ? Math.round(sum * 100) / 100 : '';
     });
     kgCalc = raw.some(b => b.gewicht_berechnet !== '');
   }
-  return { rows: raw.map(b => flat(b)), total, truncated, kgCalc };
+  return { rows: raw.map(b => flat(b)), total, truncated, kgCalc, kgMissing };
 }
 
 /* ---------- uç noktalar ---------- */
@@ -239,13 +275,14 @@ router.get('/api/hanware', auth.requireUser(true), wrap(async (req, res) => {
 router.put('/api/hanware', sameApp, auth.requireUser(true), owner, limit, wrap(async (req, res) => {
   const b = req.body || {};
   const base = normBase(b.baseUrl);
-  if (!base) throw fail('Geçerli bir Hanware adresi yazın (https://… ile başlamalı).', 400);
   const username = String(b.username || '').trim();
   if (!username || username.length > 200) throw fail('Hanware Web-API kullanıcı adını yazın.', 400);
   const belegart = BELEGARTEN[b.belegart] ? b.belegart : 'auftraege';
   const old = await getConfig(req.user.company_id, false);
   const pw = String(b.password || '');
   if (!pw && !(old && old.hasSecret)) throw fail('Hanware Web-API şifresini yazın.', 400);
+  // kayıtlı şifre yalnız aynı adres ve kullanıcıya gönderilir (başka sunucuya sızdırılamaz)
+  if (!pw && (old.base !== base || old.username !== username)) throw fail('Adres ya da kullanıcı adı değiştiği için Web-API şifresini yeniden girin.', 400);
   if (pw.length > 500) throw fail('Şifre çok uzun.', 400);
   // önce bağlantıyı dene; yanlış bilgi kaydedilmez
   const password = pw || (await getConfig(req.user.company_id, true)).password;
@@ -269,4 +306,4 @@ router.get('/api/hanware/belege', sameApp, auth.requireUser(true), limit, wrap(a
   res.json(await belege(req.user.company_id, d));
 }));
 
-module.exports = { router, normBase, privateIp, flat, encrypt, decrypt, BELEGARTEN };
+module.exports = { router, normBase, privateIp, flat, encrypt, decrypt, num, qty, BELEGARTEN };

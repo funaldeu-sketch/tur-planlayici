@@ -18,7 +18,7 @@ const belege = Array.from({ length: N }, (_, i) => ({ id: 3000 + i, belegnummer:
   name1: i % 100 === 7 ? 'Plaka Kiosk' : `Markt ${i % 100}`, strasse: `Hohe Str. ${i % 100 + 1}`, plz: i % 2 ? '53111' : '50667', ort: i % 2 ? 'Bonn' : 'Köln', land: 'Deutschland',
   tour: i % 2 ? 'Tur 3' : 'KÖLN 1', gewicht: 0, lieferdatum: '2026-12-03T00:00:00' }));
 // Satış siparişlerinde (Aufträge) başlıkta ağırlık yok: pozisyon (artikel × menge) ile hesaplanır
-const POS = i => [{ id: 1, artikelId: 501, menge: 2 }, { id: 2, artikelId: 502, menge: i % 3 }, { id: 3, artikelId: 503, menge: 1, gewicht: 5 }];
+const POS = i => [{ id: 1, artikelId: 501, menge: '2,0' }, { id: 2, artikelId: 502, menge: i % 3 }, { id: 3, artikelId: 503, menge: 1, gewicht: 5 }, ...(i === 104 ? [{ id: 4, artikelId: 599, menge: 1 }] : [])];
 const ART = { 501: { id: 501, gewicht: 12.5 }, 502: { id: 502, bruttogewicht: 3 } }; // 503 ağırlıksız; pozisyonun kendi ağırlığı var
 const expKg = i => 2 * 12.5 + (i % 3) * 3 + 5;
 seen.art = 0; seen.details = [];
@@ -95,7 +95,7 @@ const start = (port, env) => new Promise((ok, no) => {
     // ağırlık pozisyonlardan: Markt 0 = belge 0 ve 100 → expKg(0)+expKg(100)
     const kg0 = await p.evaluate(() => { const tr = [...document.querySelectorAll('#stopRows tr')].find(t => /^Markt 0$/.test(t.querySelector('.nm').textContent.trim())); return tr && tr.querySelector('td.num').textContent.trim(); });
     assert.strictEqual(expKg(0) + expKg(100), 63); assert.strictEqual(kg0, '63,0');
-    assert.match(await p.locator('#status').innerText(), /ürün satırlarından/);
+    assert.match(await p.locator('#status').innerText(), /ürün satırlarından.*1 belgede bazı ürünlerin ağırlığı bilinmiyor/s);
     const stopsTxt = await p.locator('#stopRows').innerText();
     assert.ok(stopsTxt.includes('Plaka Kiosk') && stopsTxt.includes('Tur 3'));
     // ikinci kez: token yeniden kullanılır
@@ -108,13 +108,22 @@ const start = (port, env) => new Promise((ok, no) => {
     // ayar düzenleme: şifre boş bırakılırsa eskisi kalır
     await p.click('#hwEdit'); assert.strictEqual(await p.inputValue('#hwKind'), 'auftraege'); await p.selectOption('#hwKind', 'auftraege'); await p.click('#hwSave'); await p.waitForTimeout(500);
     assert.ok(await p.isVisible('#hwOn'), 'boş şifreyle kaydedilebilmeli: ' + await p.locator('#hwErr').innerText());
+    // kayıtlı şifre başka adrese gönderilemez: adres değişirken şifre zorunlu
+    const leak = await p.request.put(B + '/api/hanware', { headers: H, data: { baseUrl: `http://127.0.0.2:${HW}/HanwareBusinessApi`, username: USER, password: '' } });
+    assert.strictEqual(leak.status(), 400); assert.match((await leak.json()).error, /şifresini yeniden girin/);
     // iç ağ adresi engellenir (HANWARE_LOKAL_IZIN olmadan)
     const p2 = await br.newPage(); const B2 = `http://localhost:${APP2}`;
     await p2.request.post(B2 + '/api/kayit', { data: { company: 'Ikinci Firma GmbH', email: 'hw2' + Date.now() + '@ornek.de', password: 'sifre123456' }, headers: H });
     const r2 = await p2.request.put(B2 + '/api/hanware', { headers: H, data: { baseUrl: `http://localhost:${HW}/HanwareBusinessApi`, username: USER, password: PASS } });
     assert.strictEqual(r2.status(), 400); assert.match((await r2.json()).error, /iç ağ/);
+    const loginsAfter = seen.logins;
+    for (const u of ['127.0.0.1', '0x7f000001', '2130706433', '127.1', '0.0.0.0', '[::1]', '[::ffff:7f00:1]']) {
+      const rr = await p2.request.put(B2 + '/api/hanware', { headers: H, data: { baseUrl: `http://${u}:${HW}/HanwareBusinessApi`, username: USER, password: PASS } });
+      assert.strictEqual(rr.status(), 400, u); assert.match((await rr.json()).error, /iç ağ/, u);
+    }
     const r3 = await p2.request.put(B2 + '/api/hanware', { headers: H, data: { baseUrl: 'ftp://x', username: USER, password: PASS } });
     assert.strictEqual(r3.status(), 400);
+    assert.strictEqual(seen.logins, loginsAfter, 'iç ağ denemeleri sahte sunucuya hiç ulaşmamalı');
     // X-Requested-With olmadan reddedilir
     assert.strictEqual((await p2.request.put(B2 + '/api/hanware', { data: { baseUrl: 'https://x.de', username: 'a', password: 'b' } })).status(), 403);
     // bağlantıyı kaldır

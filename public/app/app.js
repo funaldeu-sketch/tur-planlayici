@@ -106,7 +106,7 @@ function remindCheck(rows){ const box=$('remindBox'); const iso=$('date').value;
   const open=miss.filter(e=>!done[e.key]);
   box.className='msg '+(open.length?'err':'ok');
   const h=document.createElement('div'); h.style.fontWeight='600';
-  h.textContent=open.length? `Siparişi beklenen ama dosyada olmayan ${open.length} müşteri (${DAY_TR[wd]}):` : `Sipariş hatırlatma: eksikler kontrol edildi (${miss.length}).`; box.appendChild(h);
+  h.textContent=open.length? f_('Siparişi beklenen ama dosyada olmayan {0} müşteri ({1}):', open.length, t_(DAY_TR[wd])) : f_('Sipariş hatırlatma: eksikler kontrol edildi ({0}).', miss.length); h.setAttribute('data-noi18n',''); box.appendChild(h);
   miss.forEach(e=>{ const lb=document.createElement('label'); lb.className='chk'; lb.style.display='block';
     const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=!!done[e.key];
     cb.onchange=()=>{ const d=remindDone[iso]=remindDone[iso]||{}; if(cb.checked) d[e.key]=1; else delete d[e.key];
@@ -313,7 +313,7 @@ $('hwFetch').onclick=async()=>{ const b=$('hwFetch'), d=$('date').value; if(!d){
     const head=[]; r.rows.forEach(o=>Object.keys(o).forEach(k=>{ if(!head.includes(k)) head.push(k); }));
     lastGrid=[head,...r.rows.map(o=>head.map(k=>o[k]==null?'':String(o[k])))];
     readOrders();
-    if(r.kgCalc) status(t_('Belgelerde toplam ağırlık yok; ağırlık ürün satırlarından (artikel ağırlığı × miktar) hesaplandı. Kontrol edin.'),null,'warn');
+    if(r.kgCalc) status(t_('Belgelerde toplam ağırlık yok; ağırlık ürün satırlarından (artikel ağırlığı × miktar) hesaplandı. Kontrol edin.')+(r.kgMissing?' '+f_('{0} belgede bazı ürünlerin ağırlığı bilinmiyor; bu belgelerin kg değeri eksik olabilir (durak listesinde kontrol edin).', r.kgMissing):''),null,'warn');
     if(r.truncated) hwErr(f_('Hanware\'de {0} belge var, ilk {1} tanesi alındı.', r.total, r.rows.length)); }
   catch(e){ hwErr(e.message); } finally{ b.disabled=false; } };
 $('hwMap').onclick=()=>{ if(!lastGrid){ hwErr(t_('Önce "Siparişleri Hanware\'den al"a basın.')); return; } if(!lastDetect) lastDetect=Core.gridToRows(lastGrid, LS.get(cmKey(),null)); openColMap(); };
@@ -338,7 +338,7 @@ function readOrders(silent){
     const dates=[...new Set(rows.map(r=>toIso(r.date)).filter(Boolean))].sort();
     let dateNote='';
     if(dates.length===1){ $('date').value=dates[0]; }
-    else if(dates.length>1){ const sel=dates.includes($('date').value)? $('date').value : dates[0]; $('date').value=sel; rows=rows.filter(r=>toIso(r.date)===sel); dateNote=` Dosyada ${dates.length} teslim tarihi var; ${sel.split('-').reverse().join('.')} alındı (üstteki tarihten değiştirebilirsiniz).`; }
+    else if(dates.length>1){ const sel=dates.includes($('date').value)? $('date').value : dates[0]; $('date').value=sel; rows=rows.filter(r=>toIso(r.date)===sel); dateNote=' '+f_('Dosyada {0} teslim tarihi var; {1} alındı (üstteki tarihten değiştirebilirsiniz).', dates.length, sel.split('-').reverse().join('.')); }
     if(!rows.length) throw new Error('Satırlar okunamadı. Tabloyu başlık satırıyla birlikte (MüsteriNo, Irsaliye Ismi1, Teslim PK …) kopyalamayı deneyin.');
     const wd=$('date').value? new Date($('date').value+'T12:00:00').getDay() : -1;
     lastRows=rows; remindCheck(rows);
@@ -351,7 +351,13 @@ function readOrders(silent){
     const cur=stops;
     const show=()=>{ if(cur!==stops) return; const nBad=stops.filter(s=>s.include && s.issues && s.issues.length).length;
     if(!silent || unk.length || nBad){ box.className='msg ok'; box.hidden=false;
-      box.textContent=`${rows.length} satır okundu (${via})${dateNote} → ${stops.length} müşteri. Planlanacak: ${inc.length} durak, ${fmt(inc.reduce((a,s)=>a+s.kg,0))} kg${per?' ('+per+')':''}.`+(stops.some(s=>s.offDay)?` Tur gününde olmayan ${stops.filter(s=>s.offDay).length} müşteri var (durak listesinde işaretli).`:'')+(unk.length?` Listede olmayan turlar (${unk.join(', ')}) adrese göre en yakın depoya verilecek.`:'')+(missF.length?` Bulunamayan sütunlar: ${missF.join(', ')} (eşleştirme ekranına bakın).`:'')+(nBad?` ${nBad} durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).`:''); } };
+      const kgT=fmt(inc.reduce((a,s)=>a+s.kg,0));
+      const msg=f_('{0} satır okundu ({1})', rows.length, t_(via))+dateNote+' → '+f_('{0} müşteri.', stops.length)+' '+(per? f_('Planlanacak: {0} durak, {1} kg ({2}).', inc.length, kgT, per) : f_('Planlanacak: {0} durak, {1} kg.', inc.length, kgT))
+        +(stops.some(s=>s.offDay)?' '+f_('Tur gününde olmayan {0} müşteri var (durak listesinde işaretli).', stops.filter(s=>s.offDay).length):'')
+        +(unk.length?' '+f_('Listede olmayan turlar ({0}) adrese göre en yakın depoya verilecek.', unk.join(', ')):'')
+        +(missF.length?' '+f_('Bulunamayan sütunlar: {0} (eşleştirme ekranına bakın).', missF.map(t_).join(', ')):'')
+        +(nBad?' '+f_('{0} durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).', nBad):'');
+      box.textContent=''; const sp=document.createElement('span'); sp.setAttribute('data-noi18n',''); sp.textContent=msg; box.appendChild(sp); } };
     show(); runChecks().then(show);
   }catch(e){ box.className='msg err'; box.hidden=false; box.textContent=e.message; }
 }
@@ -379,11 +385,11 @@ function openColMap(){
   const draw=()=>{
     const head=hr>=0? G[hr]||[] : [], body=G.slice(hr+1).filter(r=>r.some(c=>String(c).trim()!==''));
     const sample=i=>{ const v=body.slice(0,40).map(r=>r[i]).find(v=>String(v??'').trim()!==''); return v==null?'':String(v).slice(0,24); };
-    const opt=i=>`${colName(i)}${head[i]!=null&&String(head[i]).trim()?': '+esc(String(head[i]).slice(0,28)):''}${sample(i)!==''?' (örn. '+esc(sample(i))+')':''}`;
+    const opt=i=>{ const a=colName(i)+(head[i]!=null&&String(head[i]).trim()?': '+String(head[i]).slice(0,28):''); return esc(sample(i)!==''? f_('{0} (örn. {1})', a, sample(i)) : a); };
     box.innerHTML=`<div class="colmap"><div class="row" style="justify-content:space-between;align-items:center"><b>Sütun eşleştirme</b><button type="button" class="ghost" data-x aria-label="Kapat">✕</button></div>
       <p class="hint" style="margin:0">ERP çıktınızdaki her bilginin hangi sütunda olduğunu seçin. Bir kez kaydedilir; sonraki dosyalarda başlık adlarına göre kendiliğinden bulunur. * zorunlu.</p>
       <label class="field"><span class="label">Başlık satırı</span><select data-h>${[-1,0,1,2,3,4].filter(h=>h<G.length).map(h=>`<option value="${h}" ${h===hr?'selected':''}>${h<0?'Başlık satırı yok':(h+1)+'. satır'}</option>`).join('')}</select></label>
-      <div class="colmap-grid">${Core.FIELDS.map(([k,l,req])=>`<label class="field"><span class="label">${l}${req?' *':''}</span><select data-k="${k}"><option value="">— yok —</option>${Array.from({length:width},(_,i)=>`<option value="${i}" ${cur[k]===i?'selected':''}>${opt(i)}</option>`).join('')}</select></label>`).join('')}</div>
+      <div class="colmap-grid">${Core.FIELDS.map(([k,l,req])=>`<label class="field"><span class="label">${l}${req?' *':''}</span><select data-k="${k}"><option value="">— yok —</option>${Array.from({length:width},(_,i)=>`<option data-noi18n value="${i}" ${cur[k]===i?'selected':''}>${opt(i)}</option>`).join('')}</select></label>`).join('')}</div>
       <div class="msg err" data-e hidden></div>
       <div class="row"><button type="button" class="primary" data-s style="font-size:16px">Kaydet ve oku</button>${LS.get(cmKey(),null)?'<button type="button" data-r>Kayıtlı eşleştirmeyi sil</button>':''}</div></div>`;
     box.hidden=false;
@@ -679,7 +685,7 @@ async function runPlan(){
     if(missing) warn.push(f_('{0} durağın konumu bulunamadı ve plana alınmadı. Durak listesinde koordinat girin.',missing));
     if(movedAway.length) warn.push(f_('Listede olmayan turdan {0} müşteri, en yakın depo planlamaya kapalı olduğu için alınmadı: {1}.',movedAway.length,movedAway.join(', ')));
     const nT=groups.reduce((s,g)=>s+g.routes.length,0);
-    status(warn.length? warn.join(' ') : `Plan hazır: ${groups.map(g=>`${g.depot.key} ${g.routes.length} tur`).join(', ')}.`, null, warn.length?'warn':'ok');
+    status(warn.length? warn.join(' ') : f_('Plan hazır: {0}', groups.map(g=>f_('{0} {1} tur', g.depot.key, g.routes.length)).join(', '))+'.', null, warn.length?'warn':'ok');
     if(!nT && !warn.length) status('Planlanacak tur çıkmadı.',null,'warn');
   }catch(e){ status(String(e.message).includes('Failed to fetch')? 'İnternet bağlantısı yok ya da servis engellendi. Bağlantıyı kontrol edip tekrar deneyin.' : e.message, null, 'err'); }
   finally{ busy=false; $('planBtn').disabled=false; }
@@ -1069,7 +1075,7 @@ function applyFeatures(){
 if(window.I18N) I18N.setData(()=>{ const a=[]; const add=v=>{ if(Array.isArray(v)) v.forEach(add); else if(v!=null&&v!=='') a.push(String(v)); };
   stops.forEach(s=>{ add([s.name,s.cust,s.city,s.street,s.pk,s.country,s.tur,s.turs,s.notes,s.belge]); });
   Object.values(custList).forEach(c=>add([c.name,c.cust,c.city,c.street,c.tur]));
-  fleet.forEach(v=>add([v.plate,v.drivers,v.depo])); depots.forEach(d=>add([d.key,d.addr,d.code])); add(Object.keys(tourMap));
+  fleet.forEach(v=>add([v.plate,v.drivers,v.depo])); depots.forEach(d=>add([d.key,d.addr,d.code])); try{ parseRemind(remindText).forEach(e=>add([e.name,e.label])); }catch(e){} add(Object.keys(tourMap));
   if(plan) plan.groups.forEach(g=>g.routes.forEach(r=>add([r.label,r.name,r.driver,tourName(r)])));
   return a; });
 /* ---------- açılış ---------- */

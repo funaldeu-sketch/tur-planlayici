@@ -187,7 +187,9 @@
     'YIL': 'JAHR', 'AY': 'MONAT', 'HAFTA': 'WOCHE', 'TONAJ': 'TONNAGE', 'Top Km': 'Gesamt km',
     'Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı.': 'Die Adressdienste antworten gerade nicht. Gespeicherte Kunden wurden mit gespeichertem Standort geplant.',
     '(en yakın depo)': '(nächstes Depot)',
-    'Hanware': 'Hanware', 'Siparişleri Hanware\'den al': 'Aufträge aus Hanware holen', 'Bağlantı ayarları': 'Verbindungseinstellungen',
+    'Hanware beklenmeyen bir yanıt verdi (JSON değil).': 'Hanware hat unerwartet geantwortet (kein JSON).', 'Hanware yanıtları çok büyük.': 'Die Hanware-Antworten sind zu groß.',
+    'Adres ya da kullanıcı adı değiştiği için Web-API şifresini yeniden girin.': 'Da Adresse oder Benutzername geändert wurden, bitte das Web-API-Passwort erneut eingeben.',
+    'örn.': 'z. B.', 'Hanware': 'Hanware', 'Siparişleri Hanware\'den al': 'Aufträge aus Hanware holen', 'Bağlantı ayarları': 'Verbindungseinstellungen',
     'Teslim tarihindeki belgeler Hanware\'den alınır. Bağlantı:': 'Die Belege des Lieferdatums werden aus Hanware geholt. Verbindung:',
     'Hanware Business API bilgilerinizi girin. Şifre şifreli saklanır ve bir daha ekranda gösterilmez. Kaydetmeden önce bağlantı denenir.': 'Geben Sie Ihre Zugangsdaten zur Hanware Business API ein. Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt. Vor dem Speichern wird die Verbindung getestet.',
     'Hanware API adresi *': 'Hanware-API-Adresse *', 'Web-API kullanıcı adı *': 'Web-API-Benutzername *', 'Web-API şifresi *': 'Web-API-Passwort *', 'Belge türü': 'Belegart',
@@ -271,6 +273,8 @@
     ['{0} tarihli belge Hanware\'de yok.', 'Für den {0} gibt es in Hanware keine Belege.'], ['Hanware\'de {0} belge var, ilk {1} tanesi alındı.', 'Hanware enthält {0} Belege; die ersten {1} wurden übernommen.'],
     ['Hanware hata verdi ({0}): {1}', 'Hanware meldet einen Fehler ({0}): {1}'], ['Hanware hata verdi ({0}).', 'Hanware meldet einen Fehler ({0}).'],
     ['Hanware bu işlem için yetki vermiyor. ({0})', 'Hanware erlaubt diesen Vorgang nicht. ({0})'],
+    ['{0} satır okundu ({1})', '{0} Zeilen eingelesen ({1})'], ['{0} müşteri.', '{0} Kunden.'],
+    ['{0} belgede bazı ürünlerin ağırlığı bilinmiyor; bu belgelerin kg değeri eksik olabilir (durak listesinde kontrol edin).', 'Bei {0} Belegen ist das Gewicht einzelner Artikel unbekannt; deren kg-Wert kann zu niedrig sein (bitte in der Stoppliste prüfen).'],
     // genel kalıplar en sonda (parçalar ayrı ayrı çevrilir)
     ['{0} · {1} · {2}', '{0} · {1} · {2}'], ['{0} · {1}', '{0} · {1}'], ['{0} *', '{0} *'],
   ] };
@@ -282,7 +286,8 @@
   const sq = s => s.replace(/\s+/g, ' ').trim();
   const EX = new Map(Object.entries(DE.exact).map(([k, v]) => [sq(k), v]));
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const PAT = DE.pat.map(([k, v]) => [new RegExp('^' + reEsc(sq(k)).replace(/\\\{(\d)\\\}/g, '(.+?)') + '$', 's'), v, k]);
+  // Sabit kısmı kısa kalıplar (ör. 'Tur {0}', '{0} DEPO') yalnız metnin tamamına uygulanır, başka bir kalıbın değerine asla
+  const PAT = DE.pat.map(([k, v]) => [new RegExp('^' + reEsc(sq(k)).replace(/\\\{(\d)\\\}/g, '(.+?)') + '$', 's'), v, k, k.replace(/\{\d\}/g, '').replace(/[^\p{L}]/gu, '').length < 6]);
 
   // Müşteri/ERP verisi (ad, şehir, tur adı, plaka, şoför, not…) asla çevrilmez. Uygulama veri listesini setData ile verir.
   let dataFn = null, dataSet = null, guard = true;
@@ -295,7 +300,8 @@
     if (guard && isData(s)) return null;
     if (EX.has(s)) { if (!d) lastKey = s; return EX.get(s); }
     if (d > 3) return null;
-    for (const [re, v, k] of PAT) {
+    for (const [re, v, k, short] of PAT) {
+      if (short && d > 0) continue;
       const m = s.match(re); if (!m) continue;
       let hit = v !== k;
       const r = v.replace(/\{(\d)\}/g, (_, i) => { const x = m[+i + 1]; const y = one(x, d + 1); if (y != null) { hit = true; return y; } return x; });
