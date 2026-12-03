@@ -35,7 +35,8 @@
     q('.wiz-next').textContent = step === STEPS.length - 1 ? 'Kaydet ve başla' : 'İleri';
     const body = q('.wiz-body');
     if (step === 0) {
-      body.innerHTML = `<p class="hint">Araçlarınızın sabah çıkıp akşam döndüğü depoları girin. Adresi "Sokak No, Posta kodu Şehir, Ülke" şeklinde yazın; program depoyu haritada bu adresle bulur.</p>
+      body.innerHTML = (curDepots.length ? '' : `<div class="wiz-demo"><p><b>Önce denemek ister misiniz?</b> Uydurma bir firmayla (1 depo, 4 araç, 30 sipariş) hemen rota hesaplayın. Kendi verilerinize sonra tek tıkla geçersiniz.</p>
+        <button type="button" class="primary" data-demo>Örnek verilerle dene</button></div>`) + `<p class="hint">Araçlarınızın sabah çıkıp akşam döndüğü depoları girin. Adresi "Sokak No, Posta kodu Şehir, Ülke" şeklinde yazın; program depoyu haritada bu adresle bulur.</p>
         <table class="wiz-t"><thead><tr><th>Depo adı</th><th>Adres</th><th title="Bu depo buradan planlanır">Planla</th><th></th></tr></thead><tbody>${data.depots.map((d, i) => `
         <tr><td><input data-f="key" data-i="${i}" value="${esc(d.key)}" placeholder="ör. KÖLN" maxlength="30"></td>
         <td><input data-f="addr" data-i="${i}" value="${esc(d.addr)}" placeholder="ör. Domstraße 1, 50668 Köln, Deutschland"></td>
@@ -80,6 +81,11 @@
     }));
     body.querySelectorAll('[data-r]').forEach(el => el.addEventListener('input', () => { data.rules[el.dataset.r] = el.value; }));
     body.querySelectorAll('[data-del]').forEach(el => el.onclick = () => { (step === 0 ? data.depots : data.fleet).splice(+el.dataset.del, 1); render(); });
+    const demo = body.querySelector('[data-demo]');
+    if (demo) demo.onclick = async () => {
+      demo.disabled = true;
+      try { await window.loadDemo(); } catch (x) { q('.wiz-err').textContent = x.message; q('.wiz-err').hidden = false; demo.disabled = false; }
+    };
     const add = body.querySelector('[data-add]');
     if (add) add.onclick = () => {
       if (step === 0) data.depots.push({ key: '', addr: '', plan: true });

@@ -15,9 +15,9 @@ const ALIAS = {
   country:['teslimulkesi','ulke','land','country','lieferland'],
   pk:['teslimpk','pk','plz','postakodu','postcode','zip','postleitzahl'],
   city:['teslimsehri','sehir','ort','stadt','city','lieferort'],
-  street:['teslimcaddesi','cadde','teslimadresi','teslimadres','adres','adresse','strasse','street','teslimsokak','lieferadresse','strasseundhausnr'],
+  street:['teslimcaddesi','cadde','teslimadresi','teslimadres','adres','adresse','strasse','street','teslimsokak','lieferadresse','strasseundhausnr','strae','straeundhausnr','strasseundhausnummer','straeundhausnummer','anschrift'],  // norm() ß'yi düşürür: Straße → strae
   tur:['tur','tour','route','tourname'],
-  kg:['toplamagirlik','agirlik','gewicht','gesamtgewicht','gewichtberechnet','bruttogewicht','gewichtbrutto','nettogewicht','weight','kg','brutto'],
+  kg:['toplamagirlik','agirlik','gewicht','gesamtgewicht','gewichtberechnet','bruttogewicht','gewichtbrutto','nettogewicht','weight','kg','brutto','gewichtkg','gewichtinkg','kgbrutto'],
   belge:['belgenumarasi','belgeno','belegnr','belegnummer','lieferschein','belge'],
   date:['teslimtarihi','belgetarihi','lieferdatum','tarih','datum'],
   note:['not','notiz','bemerkung','note','aciklama']
