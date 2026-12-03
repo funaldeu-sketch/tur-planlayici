@@ -43,12 +43,19 @@ const mock = http.createServer((req, res) => {
   await new Promise((ok, no) => { app.stdout.on('data', d => /çalışıyor/.test(d) && ok()); setTimeout(() => no(new Error('sunucu açılmadı')), 15000); });
   try {
     const H = { 'X-Requested-With': 'app', 'content-type': 'application/json' };
+    // AGB: onaysız kayıt reddedilir, sayfa açılır
+    const noAgb = await fetch(B + '/api/kayit', { method: 'POST', headers: H, body: JSON.stringify({ company: 'Ohne AGB GmbH', email: 'oa' + Date.now() + '@ornek.de', password: 'sifre123456' }) });
+    assert.strictEqual(noAgb.status, 400); assert.match((await noAgb.json()).error, /AGB/);
+    const agbPage = await fetch(B + '/agb'); assert.strictEqual(agbPage.status, 200);
+    const agbHtml = await agbPage.text(); assert.match(agbHtml, /ausschließlich an Unternehmer/); assert.match(agbHtml, /14 Tage/);
     const email = 'deneme' + Date.now() + '@ornek.de';
-    const r = await fetch(B + '/api/kayit', { method: 'POST', headers: H, body: JSON.stringify({ company: 'Deneme GmbH', email, password: 'sifre123456' }) });
+    const r = await fetch(B + '/api/kayit', { method: 'POST', headers: H, body: JSON.stringify({ company: 'Deneme GmbH', email, password: 'sifre123456', agb: true }) });
     assert.strictEqual(r.status, 200);
     const cookie = r.headers.get('set-cookie').split(';')[0];
     const req = (u, o = {}) => fetch(B + u, { ...o, headers: { cookie, ...H, ...(o.headers || {}) } });
-    const cid = (await pool.query('SELECT company_id FROM users WHERE email=$1', [email])).rows[0].company_id;
+    const urow = (await pool.query('SELECT company_id, agb_accepted_at, agb_version FROM users WHERE email=$1', [email])).rows[0];
+    const cid = urow.company_id;
+    assert.ok(urow.agb_accepted_at && urow.agb_version, 'AGB onayı kaydedilmeli');
 
     // yeni kayıt: 14 gün deneme
     const a = await (await req('/api/abonelik')).json();

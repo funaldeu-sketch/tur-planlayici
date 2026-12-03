@@ -42,7 +42,7 @@ const mock = http.createServer((req, res) => {
     p.on('request', r => { const u = new URL(r.url()); if (!['localhost', '127.0.0.1'].includes(u.hostname) && u.protocol.startsWith('http')) outside.push(r.url()); });
     p.on('pageerror', e => errs.push(e.message));
     const H = { 'X-Requested-With': 'app' };
-    assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Üretim GmbH', email: 'u' + Date.now() + '@ornek.de', password: 'sifre123456' }, headers: H })).status(), 200);
+    assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Üretim GmbH', email: 'u' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }, headers: H })).status(), 200);
     const day = new Date().toISOString().slice(0, 10);
     await p.request.put(B + '/api/state', { headers: H, data: {
       tp_setup_done: true, tp_src: 'manual',

@@ -29,3 +29,5 @@ button.danger{background:var(--danger)}
 .dil-btn[aria-pressed="true"]{opacity:1;font-weight:600}
 form .dil-secici, main .dil-secici{margin-top:14px}
 .paketler{margin:4px 0 10px;padding-left:18px;font-size:14px;line-height:1.6}
+label.check{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-top:14px;cursor:pointer}
+label.check input{width:auto;margin-top:3px;flex:none}

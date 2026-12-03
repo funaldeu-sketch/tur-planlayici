@@ -57,14 +57,15 @@ app.post('/api/kayit', sameApp, async (req, res, next) => {
   if (company.length < 2 || company.length > 120) return res.status(400).json({ error: 'Firma adını yazın.' });
   if (!validEmail(email)) return res.status(400).json({ error: 'Geçerli bir e-posta adresi yazın.' });
   if (password.length < 10) return res.status(400).json({ error: 'Şifre en az 10 karakter olmalı.' });
+  if (![true, 'on', 'true'].includes(req.body.agb)) return res.status(400).json({ error: 'Kayıt için firma adına hareket ettiğinizi onaylayıp AGB\'yi kabul edin.' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const exists = await client.query('SELECT 1 FROM users WHERE lower(email)=$1', [email]);
     if (exists.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Bu e-posta ile zaten bir hesap var. Giriş yapın.' }); }
     const c = await client.query('INSERT INTO companies (name, profile, plan, trial_ends) VALUES ($1,$2,$3,$4) RETURNING id', [company, DEFAULT_PROFILE, 'deneme', abonelik.trialEnd()]);
-    const u = await client.query('INSERT INTO users (company_id, email, pass_hash, role) VALUES ($1,$2,$3,$4) RETURNING id',
-      [c.rows[0].id, email, auth.hashPassword(password), 'owner']);
+    const u = await client.query('INSERT INTO users (company_id, email, pass_hash, role, agb_accepted_at, agb_version) VALUES ($1,$2,$3,$4,now(),$5) RETURNING id',
+      [c.rows[0].id, email, auth.hashPassword(password), 'owner', legal.AGB_VERSION]);
     await client.query('COMMIT');
     await auth.createSession(res, u.rows[0].id);
     res.json({ ok: true });

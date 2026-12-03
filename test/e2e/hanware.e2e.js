@@ -58,7 +58,7 @@ const start = (port, env) => new Promise((ok, no) => {
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     const H = { 'X-Requested-With': 'app' };
     const email = 'hw' + Date.now() + '@ornek.de';
-    assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Hanware Test GmbH', email, password: 'sifre123456' }, headers: H })).status(), 200);
+    assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Hanware Test GmbH', email, password: 'sifre123456', agb: true }, headers: H })).status(), 200);
     await p.request.put(B + '/api/state', { headers: H, data: { tp_setup_done: true,
       tp_depots: [{ key: 'KÖLN', code: 'KÖ', addr: 'Industriestr. 1, 50667 Köln', plan: true }],
       tp_fleet3: [{ depo: 'KÖLN', plate: 'K AB 1', cap: 7500, drivers: ['AHMET'], on: true }] } });
@@ -113,7 +113,7 @@ const start = (port, env) => new Promise((ok, no) => {
     assert.strictEqual(leak.status(), 400); assert.match((await leak.json()).error, /şifresini yeniden girin/);
     // iç ağ adresi engellenir (HANWARE_LOKAL_IZIN olmadan)
     const p2 = await br.newPage(); const B2 = `http://localhost:${APP2}`;
-    await p2.request.post(B2 + '/api/kayit', { data: { company: 'Ikinci Firma GmbH', email: 'hw2' + Date.now() + '@ornek.de', password: 'sifre123456' }, headers: H });
+    await p2.request.post(B2 + '/api/kayit', { data: { company: 'Ikinci Firma GmbH', email: 'hw2' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }, headers: H });
     const r2 = await p2.request.put(B2 + '/api/hanware', { headers: H, data: { baseUrl: `http://localhost:${HW}/HanwareBusinessApi`, username: USER, password: PASS } });
     assert.strictEqual(r2.status(), 400); assert.match((await r2.json()).error, /iç ağ/);
     const loginsAfter = seen.logins;
