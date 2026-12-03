@@ -4,9 +4,10 @@
    - Süresi dolan deneme firmaları DENEME_SILME_GUN gün (varsayılan 30) sonra tüm verileriyle silinir. */
 const { pool } = require('./db');
 
-const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : d; };
-const GUN = () => num(process.env.DENEME_GUN, 14);
-const SILME_GUN = () => num(process.env.DENEME_SILME_GUN, 30);
+/* Boş ya da geçersiz değer varsayılana düşer; değer sınırlara çekilir (boş bir .env satırı hesapları hemen sildirmesin) */
+const num = (v, d, min, max) => { const s = String(v ?? '').trim(); const n = s === '' ? NaN : Number(s); return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : d; };
+const GUN = () => num(process.env.DENEME_GUN, 14, 1, 90);
+const SILME_GUN = () => num(process.env.DENEME_SILME_GUN, 30, 7, 365);
 const DAY = 864e5;
 
 function trialEnd(now = Date.now()) { return new Date(now + GUN() * DAY); }
@@ -36,8 +37,9 @@ async function cleanup() {
   if (r.rowCount) console.log('Süresi dolan deneme hesapları silindi:', r.rowCount);
 }
 function startCleanup() {
+  console.log(`Deneme süresi: ${GUN()} gün; süresi dolan deneme ${SILME_GUN()} gün sonra silinir.`);
   const run = () => cleanup().catch(e => console.error('Deneme temizliği:', e.message));
   run(); setInterval(run, 6 * 3600e3).unref();
 }
 
-module.exports = { trialEnd, status, requireActive, cleanup, startCleanup, EXPIRED };
+module.exports = { num, trialEnd, status, requireActive, cleanup, startCleanup, EXPIRED };

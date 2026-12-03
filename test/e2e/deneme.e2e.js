@@ -6,6 +6,8 @@ const assert = require('node:assert');
 const { spawn } = require('child_process');
 const { pool } = require('../../server/db');
 const abonelik = require('../../server/abonelik');
+const Core = require('../../public/app/core.js');
+const { chromium } = require('playwright');
 
 const MOCK = 3911, APP = 3912, B = `http://localhost:${APP}`;
 const mock = http.createServer((req, res) => {
@@ -25,6 +27,15 @@ const mock = http.createServer((req, res) => {
   const x = abonelik.status('deneme', '2026-11-30T12:00:00Z', now);
   assert.strictEqual(x.active, false); assert.strictEqual(x.daysLeft, 0);
   assert.strictEqual(abonelik.status('deneme', null, now).active, false, 'bitişi olmayan deneme açık kalmamalı');
+  // ortam değişkenleri: boş/geçersiz → varsayılan, sınırlar
+  assert.strictEqual(abonelik.num('', 30, 7, 365), 30, 'boş değer varsayılana düşmeli');
+  assert.strictEqual(abonelik.num('  ', 14, 1, 90), 14);
+  assert.strictEqual(abonelik.num('abc', 14, 1, 90), 14);
+  assert.strictEqual(abonelik.num('0', 30, 7, 365), 7, 'silme süresi en az 7 gün');
+  assert.strictEqual(abonelik.num('-5', 14, 1, 90), 1);
+  assert.strictEqual(abonelik.num('21', 14, 1, 90), 21);
+  process.env.DENEME_SILME_GUN = ''; process.env.DENEME_GUN = '';
+  const t0 = Date.now(); assert.ok(Math.abs(abonelik.trialEnd(t0) - t0 - 14 * 864e5) < 1000, 'boş DENEME_GUN: 14 gün');
 
   await new Promise(r => mock.listen(MOCK, r));
   const app = spawn(process.execPath, ['server/index.js'], { cwd: path.join(__dirname, '..', '..'), stdio: ['ignore', 'pipe', 'inherit'],
@@ -57,6 +68,31 @@ const mock = http.createServer((req, res) => {
     assert.strictEqual((await req('/api/disa-aktar')).status, 200, 'veriler indirilebilmeli');
     assert.strictEqual((await req('/uygulama')).status, 200);
     assert.strictEqual((await (await req('/api/abonelik')).json()).active, false);
+
+    // arayüz atlatılsa da (HTML'de active:true) sunucu 402 verir, planlama tahmini mesafeye düşmeden durur
+    const day = new Date().toISOString().slice(0, 10), N = Core.norm, dep = 'Werkstr. 1, 50667 Köln';
+    const geo = { ['depot|' + N(dep)]: { lat: 50.94, lng: 6.95, level: 'adres' } };
+    const cust = {};
+    [['1', 'Markt A', 'Weg 1', '50823', 50.95, 6.92], ['2', 'Markt B', 'Weg 2', '50937', 50.92, 6.92], ['3', 'Markt C', 'Weg 3', '51103', 50.94, 7.01]].forEach(([k, n, st, pk, la, ln]) => {
+      cust[k] = { cust: k, name: n, street: st, pk, city: 'Köln', country: 'Deutschland', tur: '' }; geo[['de', pk, N('Köln'), N(st)].join('|')] = { lat: la, lng: ln, level: 'adres' }; });
+    assert.strictEqual((await req('/api/state', { method: 'PUT', body: JSON.stringify({ tp_setup_done: true, tp_src: 'manual',
+      tp_depots: [{ key: 'KÖLN', code: 'KÖ', addr: dep, plan: true }], tp_fleet3: [{ depo: 'KÖLN', plate: 'K AB 1', cap: 7500, drivers: ['A'], on: true }],
+      tp_customers: cust, tp_man_orders: { [day]: [{ k: '1', kg: 100 }, { k: '2', kg: 100 }, { k: '3', kg: 100 }] }, tp_geo: geo }) })).status, 200);
+    const br = await chromium.launch();
+    try {
+      const ctx = await br.newContext(); const [cn, cv] = cookie.split('=');
+      await ctx.addCookies([{ name: cn, value: cv, url: B }]);
+      const p = await ctx.newPage();
+      await p.route(B + '/uygulama', async rt => { const r = await rt.fetch(); const body = (await r.text()).replace('"active":false', '"active":true'); await rt.fulfill({ response: r, body }); });
+      await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+      assert.ok(await p.locator('#trialBar').isHidden() || !/doldu/.test(await p.locator('#trialBar').innerText()), 'test: arayüz atlatılmış olmalı');
+      await p.evaluate(() => document.getElementById('manPlan').click()); await p.waitForTimeout(300);
+      await p.evaluate(() => document.getElementById('planBtn').click());
+      await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 30000 });
+      await p.waitForTimeout(300);
+      assert.match(await p.locator('#status').innerText(), /Deneme süreniz doldu/);
+      assert.ok(!/K AB 1/.test(await p.locator('#tours').innerText()), 'plan oluşmamalı');
+    } finally { await br.close(); }
 
     // ücretli paket: tekrar açık
     await pool.query("UPDATE companies SET plan='start' WHERE id=$1", [cid]);

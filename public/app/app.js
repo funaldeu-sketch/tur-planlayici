@@ -551,16 +551,19 @@ async function geocodeAddr(addr){
   geo[key]=r; LS.set('tp_geo',geo); return r;
 }
 const OSRM=SV.route? '/api/osrm' : SV.strict? '' : 'https://router.project-osrm.org';
+/* Deneme süresi dolduysa sunucu 402 döner: tahmini mesafeye düşmeden planlama durur */
+const EXPIRED_MSG='Deneme süreniz doldu. Planlamaya devam etmek için bir paket seçin.';
+function failIfExpired(r){ if(r.status===402){ const e=new Error(EXPIRED_MSG); e.expired=true; throw e; } }
 async function osrmTable(pts){
   if(!OSRM) throw new Error('Rota servisi ayarlı değil (sunucu yöneticisine bildirin).');
   const c=pts.map(p=>`${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';');
-  const r=await fetch(`${OSRM}/table/v1/driving/${c}?annotations=distance,duration`); if(!r.ok) throw new Error('Yol servisi '+r.status);
+  const r=await fetch(`${OSRM}/table/v1/driving/${c}?annotations=distance,duration`); failIfExpired(r); if(!r.ok) throw new Error('Yol servisi '+r.status);
   const j=await r.json(); if(j.code!=='Ok') throw new Error(j.message||j.code); return j;
 }
 async function osrmRoute(pts){
   if(!OSRM) throw new Error('Rota servisi ayarlı değil (sunucu yöneticisine bildirin).');
   const c=pts.map(p=>`${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';');
-  const r=await fetch(`${OSRM}/route/v1/driving/${c}?overview=simplified&geometries=geojson`); if(!r.ok) throw new Error('Rota servisi '+r.status);
+  const r=await fetch(`${OSRM}/route/v1/driving/${c}?overview=simplified&geometries=geojson`); failIfExpired(r); if(!r.ok) throw new Error('Rota servisi '+r.status);
   const j=await r.json(); if(j.code!=='Ok') throw new Error(j.message||j.code); return j.routes[0];
 }
 
@@ -572,7 +575,7 @@ const AC=BOOT.account||null, EXPIRED=!!(AC&&AC.active===false);
   const txt=document.createElement('span'), a=document.createElement('a'); a.href='/hesap#abonelik'; a.textContent='Paket seçin';
   txt.textContent=EXPIRED? f_('Deneme süreniz doldu. Verileriniz {0} tarihine kadar saklanır.',day(AC.deleteAt)) : f_('Deneme sürümü: {0} gün kaldı.',AC.daysLeft);
   el.className='msg '+(EXPIRED?'err':AC.daysLeft<=3?'warn':''); el.append(txt,' ',a); el.hidden=false; })();
-const expiredStop=()=>{ if(!EXPIRED) return false; status('Deneme süreniz doldu. Planlamaya devam etmek için bir paket seçin.',null,'err'); return true; };
+const expiredStop=()=>{ if(!EXPIRED) return false; status(EXPIRED_MSG,null,'err'); return true; };
 $('planBtn').onclick=runPlan;
 async function runPlan(){
   if(busy || expiredStop()) return;
@@ -649,7 +652,7 @@ async function runPlan(){
       try{ const t=await osrmTable(pts);
         D=t.distances.map((r,i)=>r.map((v,j)=>v==null? Core.hav(pts[i],pts[j])*1.3 : v/1000));
         T=t.durations.map((r,i)=>r.map((v,j)=>v==null? Core.hav(pts[i],pts[j])*1.3/70 : v/3600));
-      }catch(e){ road=false; D=pts.map(a=>pts.map(b=>Core.hav(a,b)*1.3)); T=D.map(r=>r.map(v=>v/70)); warn.push(f_('{0}: yol servisine ulaşılamadı, mesafeler tahmini.',d.key)); }
+      }catch(e){ if(e.expired) throw e; road=false; D=pts.map(a=>pts.map(b=>Core.hav(a,b)*1.3)); T=D.map(r=>r.map(v=>v/70)); warn.push(f_('{0}: yol servisine ulaşılamadı, mesafeler tahmini.',d.key)); }
       const dF=1+Math.max(0,+$('drivePct').value||0)/100; T=T.map(r=>r.map(v=>v*dF)); // gerçek sürüş, harita tahmininden uzun
       const kg=pts.map((p,i)=>i?p.kg:0), first=pts.map((p,i)=>i?p.first:false);
       const tg=new Map(); pts.forEach((s,k)=>{ if(!k) return; const g=Core.tourKey(s.turs&&s.turs[0]||s.tur)||'(tursuz)'; if(!tg.has(g)) tg.set(g,[]); tg.get(g).push(k); });
@@ -675,7 +678,7 @@ async function runPlan(){
       for(let i=0;i<routes.length;i++){
         const r=routes[i]; status(`${d.key}: rota çiziliyor ${i+1}/${routes.length}`, base+(i+1)/routes.length*(40/active.length));
         const seq=[dp,...r.stops.map(k=>pts[k]),dp];
-        try{ const rt=await osrmRoute(seq); r.geom=rt.geometry.coordinates.map(c=>[c[1],c[0]]); r.legsH=rt.legs.map(l=>l.duration/3600*dF); r.legsKm=rt.legs.map(l=>l.distance/1000); r.km=rt.distance/1000; }catch(e){ r.geom=null; }
+        try{ const rt=await osrmRoute(seq); r.geom=rt.geometry.coordinates.map(c=>[c[1],c[0]]); r.legsH=rt.legs.map(l=>l.duration/3600*dF); r.legsKm=rt.legs.map(l=>l.distance/1000); r.km=rt.distance/1000; }catch(e){ if(e.expired) throw e; r.geom=null; }
       }
       schedule(grp, svcH);
       routes.forEach((r,i)=>{ r.label=`${d.code||d.key.slice(0,2)}${i+1}`; });
@@ -824,7 +827,7 @@ $('seqBtn').onclick=async()=>{
     plan.groups.forEach(g=>{ for(let pass=0;pass<2;pass++){ Core.resequence({routes:g.routes,pts:g.pts,T:g.T,D:g.D,svcH:g.svc,openH:plan.openH}); g.routes.forEach(r=>legsM(g,r)); keepVehicles(g); schedule(g,g.svc); } });
     const R=allRoutes(); let i=0;
     for(const r of R){ const g=r.g; status(`Yol çizgileri güncelleniyor ${++i}/${R.length}`, i/R.length*100);
-      try{ const rt=await osrmRoute([g.dp,...r.stops.map(k=>g.pts[k]),g.dp]); r.geom=rt.geometry.coordinates.map(c=>[c[1],c[0]]); r.legsH=rt.legs.map(l=>l.duration/3600*g.dF); r.legsKm=rt.legs.map(l=>l.distance/1000); r.km=rt.distance/1000; }catch(e){ r.geom=null; } }
+      try{ const rt=await osrmRoute([g.dp,...r.stops.map(k=>g.pts[k]),g.dp]); r.geom=rt.geometry.coordinates.map(c=>[c[1],c[0]]); r.legsH=rt.legs.map(l=>l.duration/3600*g.dF); r.legsKm=rt.legs.map(l=>l.distance/1000); r.km=rt.distance/1000; }catch(e){ if(e.expired) throw e; r.geom=null; } }
     plan.groups.forEach(g=>{ keepVehicles(g); schedule(g,g.svc); });
     renderPlan(); status('Sıralamalar yapıldı. Turların içeriği, araçları ve şoförleri değişmedi.',null,'ok');
   }catch(e){ status(e.message,null,'err'); }
