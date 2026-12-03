@@ -22,7 +22,7 @@ ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık
 
 ## Kurulum
 
-1. Sunucuyu Ubuntu 24.04 ile açın, alan adının A kaydını sunucunun IP adresine yönlendirin. Alan adı henüz yoksa `ALAN_ADI` olarak IP'nin tireli hâlini kullanın (ör. IP 203.0.113.10 ise `203-0-113-10.sslip.io`); alan adı gelince `.env`'de değiştirip `docker compose up -d` yeter.
+1. Sunucuyu Ubuntu 24.04 ile açın, alan adının A kaydını (`@` ve `www`) sunucunun IP adresine yönlendirin; `www` adresi ana adrese yönlenir. Alan adı henüz yoksa `ALAN_ADI` olarak IP'nin tireli hâlini kullanın (ör. IP 203.0.113.10 ise `203-0-113-10.sslip.io`); alan adı gelince `.env`'de değiştirip `docker compose up -d` yeter.
 2. Sunucuda:
    ```bash
    git clone https://github.com/funaldeu-sketch/tur-planlayici.git /opt/tur && cd /opt/tur

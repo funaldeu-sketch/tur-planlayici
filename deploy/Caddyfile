@@ -10,3 +10,8 @@
 	}
 	reverse_proxy app:3000
 }
+
+# www.alan.adi → alan.adi (DNS'te www için de A kaydı gerekir)
+www.{$ALAN_ADI} {
+	redir https://{$ALAN_ADI}{uri} permanent
+}
