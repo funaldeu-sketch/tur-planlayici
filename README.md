@@ -23,7 +23,7 @@ Henüz yok (sonraki aşamalar): kendi harita/rota sunucumuz, abonelik ödemesi, 
 
 ## Tanıtım sitesi
 
-Giriş yapmamış ziyaretçi `/` adresinde Almanca tanıtım sayfasını görür (`public/site/`, `server/site.js`; hareketler `public/site/site.js`, hareket azaltma tercihine uyar). Ürün adı `MARKA_ADI` ortam değişkeninden gelir (varsayılan "Tourenplaner"); `YASAL_EMAIL` verilirse "Schreiben Sie uns" düğmesi çıkar. Firmaya özel ayarlar (ör. özel kg raporu) yalnız firma profilinde tutulur, kodda firma adı geçmez.
+Giriş yapmamış ziyaretçi `/` adresinde Almanca tanıtım sayfasını görür (`public/site/`, `server/site.js`; hareketler `public/site/site.js`, hareket azaltma tercihine uyar). Ürün adı `MARKA_ADI` ortam değişkeninden gelir (varsayılan "Tourenfix"); `YASAL_EMAIL` verilirse "Schreiben Sie uns" düğmesi çıkar. Firmaya özel ayarlar (ör. özel kg raporu) yalnız firma profilinde tutulur, kodda firma adı geçmez.
 
 ## Yerelde çalıştırma
 

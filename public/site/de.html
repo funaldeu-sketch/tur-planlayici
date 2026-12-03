@@ -18,6 +18,7 @@
     <a class="hide-s" href="#funktionen">Funktionen</a>
     <a class="hide-s" href="#ablauf">Ablauf</a>
     <a class="hide-s" href="#datenschutz">Datenschutz</a>
+    <a class="hide-s" href="#preise">Preise</a>
     <a href="/giris">Anmelden</a>
     <a class="btn primary" href="/kayit">Kostenlos testen</a>
   </nav>
@@ -27,13 +28,13 @@
 <section class="hero"><div class="wrap">
   <div class="hero-text">
     <p class="eyebrow rise" style="--ri:0">Tourenplanung für Großhändler</p>
-    <h1 class="rise" style="--ri:1">Aus Aufträgen werden <span class="hl">Touren</span>.<br>Jeden Morgen, in wenigen Klicks.</h1>
-    <p class="lead rise" style="--ri:2">{{MARKA}} bildet aus den Aufträgen des Tages Touren für Ihre Fahrzeuge: nach Kapazität, Fahrzeit, Lieferzeiten und Depot. Sie prüfen, verschieben bei Bedarf einen Stopp und geben die Fahrerlisten aus.</p>
+    <h1 class="rise" style="--ri:1"><span class="hl">Touren</span> für morgen.<br>Automatisch geplant.</h1>
+    <p class="lead rise" style="--ri:2">{{MARKA}} bildet aus den Aufträgen des Tages fertige Touren für Ihre Fahrzeuge. Sie prüfen, ändern bei Bedarf und geben die Fahrerlisten aus.</p>
     <div class="ctas rise" style="--ri:3">
       <a class="btn primary big" href="/kayit">Kostenlos testen <span aria-hidden="true">→</span></a>
       <a class="btn ghost big" href="#ablauf">So funktioniert es</a>
     </div>
-    <p class="note rise" style="--ri:4">In der Pilotphase kostenlos · Keine Installation · Läuft im Browser</p>
+    <ul class="benefits rise" style="--ri:4"><li>Nach Nutzlast, Fahrzeit und Lieferzeiten</li><li>Excel, CSV oder direkt aus Hanware</li><li>In der Pilotphase kostenlos, ohne Installation</li></ul>
   </div>
   <figure class="map rise" style="--ri:2" id="karte">
     <div class="map-status" aria-hidden="true"><span class="dot"></span><span class="txt"><span class="s1">Touren werden berechnet …</span><span class="s2">3 Touren geplant · 12 Stopps</span></span></div>
@@ -46,6 +47,10 @@
   </figure>
 </div></section>
 
+<div class="trust" aria-label="Auf einen Blick"><div class="wrap">
+  <span>Server in Deutschland</span><span>DSGVO-konform, AVV auf Anfrage</span><span>Monatlich kündbar</span><span>Läuft im Browser</span>
+</div></div>
+
 <div class="ticker" aria-label="Für wen">
   <div class="track">
     <span>Lebensmittelgroßhandel</span><span>Getränkehandel</span><span>Gastro-Belieferung</span><span>Ab etwa 5 Fahrzeugen</span><span>Ein oder mehrere Depots</span><span>Excel · CSV · Hanware</span>
@@ -53,7 +58,37 @@
   </div>
 </div>
 
-<section id="funktionen"><div class="wrap">
+<section id="produkt"><div class="wrap">
+  <div class="sec-head reveal">
+    <p class="eyebrow">Einblick</p>
+    <h2>So sieht Ihr Planungsmorgen aus</h2>
+    <p class="muted">Echte Ansichten aus {{MARKA}}, mit erfundenen Beispieldaten.</p>
+  </div>
+  <div class="show">
+    <div class="show-text reveal">
+      <h3>Jede Tour auf einen Blick</h3>
+      <p>Reihenfolge, Ankunftszeiten, Auslastung und Rückkehr: für jedes Fahrzeug. Stopps verschieben Sie per Drag-and-drop oder Auswahlliste, Zeiten und Auslastung rechnen sofort neu.</p>
+      <ul class="mini"><li>Auslastung je Fahrzeug als Balken</li><li>Navigationslink für den Fahrer</li><li>Export nach Excel</li></ul>
+    </div>
+    <figure class="shot reveal"><div class="shot-bar"><i></i><i></i><i></i></div><img src="/site/img/touren.jpg" width="916" height="815" loading="lazy" alt="Tourenansicht mit Reihenfolge, Ankunftszeiten und Auslastung (Beispieldaten)"></figure>
+  </div>
+  <div class="show rev">
+    <div class="show-text reveal">
+      <h3>Fahrzeuge und Fahrer einmal anlegen</h3>
+      <p>Kennzeichen, Nutzlast und wer welches Fahrzeug fahren darf. Morgens nur noch abhaken, wer heute arbeitet. Fällt ein Fahrer aus, verteilt {{MARKA}} die Touren auf die übrigen.</p>
+    </div>
+    <figure class="shot reveal"><div class="shot-bar"><i></i><i></i><i></i></div><img src="/site/img/fahrzeuge.jpg" width="584" height="522" loading="lazy" alt="Fahrzeug- und Fahrerliste (Beispieldaten)"></figure>
+  </div>
+  <div class="show">
+    <div class="show-text reveal">
+      <h3>Tagesbericht und Kosten pro Tour</h3>
+      <p>Tourenliste, Warenausgang in Kilogramm und geschätzte Kosten pro Tour und Kilogramm. Teure Touren fallen sofort auf. Alles lässt sich kopieren oder nach Excel exportieren.</p>
+    </div>
+    <figure class="shot reveal"><div class="shot-bar"><i></i><i></i><i></i></div><img src="/site/img/bericht.jpg" width="916" height="654" loading="lazy" alt="Tagesbericht mit Tourenliste, kg-Bericht und Tourkosten (Beispieldaten)"></figure>
+  </div>
+</div></section>
+
+<section id="funktionen" class="tint"><div class="wrap">
   <div class="sec-head reveal">
     <p class="eyebrow">Funktionen</p>
     <h2>Die Routine der Disposition übernimmt {{MARKA}}. Die Ausnahmen bleiben bei Ihnen.</h2>
@@ -136,9 +171,47 @@
     <li class="reveal">Navigationslinks für Fahrer (Google Maps) sind optional und übergeben nur die Adressen der jeweiligen Tour</li>
     <li class="reveal">Jede Firma sieht nur ihre eigenen Daten</li>
     <li class="reveal">ERP-Zugangsdaten werden verschlüsselt gespeichert</li>
-    <li class="reveal">Auftragsverarbeitungsvertrag (AVV) nach DSGVO</li>
+    <li class="reveal">Auftragsverarbeitungsvertrag (AVV) nach DSGVO auf Anfrage</li>
     <li class="reveal">Konto und alle Daten jederzeit selbst löschbar</li>
   </ul>
+</div></section>
+
+<section id="preise" class="tint"><div class="wrap">
+  <div class="sec-head reveal">
+    <p class="eyebrow">Preise</p>
+    <h2>Fester Monatspreis. Keine Kosten pro Tour oder Stopp.</h2>
+    <p class="muted">Alle Preise zzgl. MwSt., monatlich kündbar. Pilotkunden nutzen {{MARKA}} in den ersten Monaten kostenlos.</p>
+  </div>
+  <div class="prices">
+    <div class="price reveal">
+      <h3>Start</h3><p class="amount"><b>49 €</b><span>/ Monat</span></p><p class="for">bis 5 Fahrzeuge</p>
+      <ul><li>Alle Planungsfunktionen, auch mit mehreren Depots</li><li>Import aus Excel, CSV oder Kopieren aus dem ERP</li><li>Fahrerlisten, Berichte, Excel-Export</li></ul>
+      <a class="btn ghost" href="/kayit">Kostenlos testen</a>
+    </div>
+    <div class="price best reveal">
+      <p class="tag">Für Hanware-Kunden</p>
+      <h3>Standard</h3><p class="amount"><b>149 €</b><span>/ Monat</span></p><p class="for">bis 10 Fahrzeuge</p>
+      <ul><li>Alles aus Start</li><li>Direkte Hanware-Anbindung: Aufträge per Klick abrufen</li></ul>
+      <a class="btn primary" href="/kayit">Kostenlos testen</a>
+    </div>
+    <div class="price reveal">
+      <h3>Pro</h3><p class="amount"><b>299 €</b><span>/ Monat</span></p><p class="for">bis 20 Fahrzeuge</p>
+      <ul><li>Alles aus Standard</li><li>Für größere Flotten und mehrere Standorte</li></ul>
+      <a class="btn ghost" href="/kayit">Kostenlos testen</a>
+    </div>
+  </div>
+  <p class="price-note reveal">Einmalige Einrichtung mit Übernahme Ihrer Stammdaten ab 290 €. Für die ersten zehn Kunden gilt der Preis zwei Jahre fest. Mehr als 20 Fahrzeuge? Sprechen Sie uns an.</p>
+</div></section>
+
+<section id="faq"><div class="wrap narrow">
+  <div class="sec-head reveal"><p class="eyebrow">Häufige Fragen</p><h2>Gut zu wissen</h2></div>
+  <div class="faq">
+    <details class="reveal"><summary>Muss ich etwas installieren?</summary><p>Nein. {{MARKA}} läuft im Browser, auf jedem aktuellen PC oder Laptop. Fahrer brauchen keine App: Sie bekommen ihre Tour als Liste mit Navigationslink.</p></details>
+    <details class="reveal"><summary>Funktioniert das mit meinem ERP?</summary><p>Mit jedem ERP, das Aufträge als Excel oder CSV ausgibt, oder per Kopieren und Einfügen aus der Auftragsliste. Die Spalten ordnen Sie einmal zu. Für Hanware gibt es eine direkte Anbindung.</p></details>
+    <details class="reveal"><summary>Kann ich die vorgeschlagenen Touren ändern?</summary><p>Ja. Stopps lassen sich zwischen Touren verschieben, Fahrzeuge und Fahrer tauschen, Tournamen und Uhrzeiten anpassen. Zeiten und Auslastung rechnen sofort neu.</p></details>
+    <details class="reveal"><summary>Wo werden meine Daten gespeichert?</summary><p>Auf Servern in Deutschland. Karten, Adresssuche und Routenberechnung laufen auf eigenen Servern, für die Planung werden keine Adressen an Google oder andere US-Dienste übermittelt. Einen Auftragsverarbeitungsvertrag (AVV) stellen wir auf Anfrage bereit.</p></details>
+    <details class="reveal"><summary>Was kostet die Pilotphase und wie kündige ich?</summary><p>Pilotkunden zahlen in den ersten Monaten nichts. Danach gilt der gewählte Monatspreis, monatlich kündbar. Ihr Konto und alle Daten können Sie jederzeit selbst löschen.</p></details>
+  </div>
 </div></section>
 
 <section class="cta"><div class="wrap">

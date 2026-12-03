@@ -35,8 +35,8 @@ async function start(port, env) {
     assert.strictEqual((await fetch(B1 + '/site/site.js')).status, 200);
     // 2. varsayılan ad ve iletişim düğmesi
     const h2 = await (await fetch(B2 + '/')).text();
-    assert.ok(h2.includes('Tourenplaner'));
-    assert.ok(h2.includes('href="mailto:info@beispiel.de?subject=Pilotphase%20Tourenplaner"'));
+    assert.ok(h2.includes('Tourenfix'));
+    assert.ok(h2.includes('href="mailto:info@beispiel.de?subject=Pilotphase%20Tourenfix"'));
     // 3. şablon dosyaları doğrudan sunulmaz, stil sunulur, robots
     assert.strictEqual((await fetch(B1 + '/site/de.html')).status, 404);
     assert.strictEqual((await fetch(B1 + '/site/site.css')).status, 200);
