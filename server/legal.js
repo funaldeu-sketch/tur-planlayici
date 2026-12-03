@@ -25,5 +25,5 @@ for (const [url, file] of [['/impressum', 'impressum.html'], ['/datenschutz', 'd
   router.get(url, (_req, res) => res.type('html').send(render(file)));
 }
 /* AGB sürümü: metin değişince artırın; kayıtta kabul edilen sürüm users.agb_version'a yazılır */
-const AGB_VERSION = '2026-12-04';
+const AGB_VERSION = '2026-12-04b';
 module.exports = { router, render, AGB_VERSION };
