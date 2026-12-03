@@ -1,4 +1,4 @@
-# Tur Planlayıcı: tek sunucuda tüm servisler (Hetzner, Almanya).
+# Tur Planlayıcı: tek sunucuda tüm servisler (Almanya).
 # Kurulum ve veri hazırlığı: deploy/kurulum.sh. Ayarlar: deploy/.env (örnek: .env.example).
 name: tur
 

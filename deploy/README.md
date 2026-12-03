@@ -1,6 +1,6 @@
 # Sunucu kurulumu (Aşama 4)
 
-Hepsi tek sunucuda, Almanya'da (Hetzner) çalışır. Müşteri adresleri ve rotalar dışarıdaki bir servise gönderilmez.
+Hepsi tek sunucuda, Almanya'da çalışır (şu an netcup VPS 1000, Nürnberg). Müşteri adresleri ve rotalar dışarıdaki bir servise gönderilmez.
 Üretimde (`NODE_ENV=production`) tarayıcı hiçbir durumda dış harita, adres ya da rota servisine gitmez: bir servis yoksa
 ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık bir hata verir.
 
@@ -16,9 +16,9 @@ ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık
 
 ## Önerilen sunucu
 
-- **Pilot:** yalnız Almanya (`BOLGELER` varsayılanı) için 8 GB bellekli, en az 80 GB diskli bir sunucu (Hetzner Cloud, Nürnberg/Falkenstein). Rota verisinin hazırlığında betik geçici takas alanı açar (daha yavaş ama tek seferlik).
+- **Pilot:** yalnız Almanya (`BOLGELER` varsayılanı) için 8 GB bellekli, en az 80 GB diskli bir sunucu (ör. netcup VPS 1000: 4 çekirdek x86, 8 GB, 128 GB, Nürnberg; Arm işlemci denenmedi). Rota verisinin hazırlığında betik geçici takas alanı açar (daha yavaş ama tek seferlik).
 - **Almanya + komşu ülkeler:** 16 GB bellek, en az 160 GB disk.
-- Sunucu Hetzner panelinden sonradan büyütülebilir (kısa kesinti, veri kaybı yok). Hetzner yedekleme seçeneği (sunucu fiyatının +%20'si) ayrıca açılabilir.
+- Sunucu sağlayıcının panelinden sonradan büyütülebilir. Sağlayıcıyla AVV (Art. 28 DSGVO) kapatılmalı; sağlayıcı değişirse `public/legal/datenschutz.html` ve `docs/AVV-Entwurf.md` güncellenmeli.
 
 ## Kurulum
 

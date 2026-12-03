@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tur Planlayıcı sunucu kurulumu (Ubuntu 24.04, Hetzner). Root olarak, depo klasörünün içinden çalıştırın:
+# Tur Planlayıcı sunucu kurulumu (Ubuntu 24.04, x86). Root olarak, depo klasörünün içinden çalıştırın:
 #   cp deploy/.env.example deploy/.env && nano deploy/.env
 #   sudo bash deploy/kurulum.sh            # her şey
 #   sudo bash deploy/kurulum.sh veri       # yalnız harita/rota/posta kodu verisini yeniler (ayda bir yeterli)
