@@ -7,6 +7,10 @@
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   const curDepots = ST.tp_depots || P.depots || [];
+  // örnek veri yalnız tamamen boş hesaba önerilir (müşteri, araç, tur listesi, sipariş yokken)
+  const filled = v => v != null && (typeof v === 'string' ? v.trim() !== '' : typeof v === 'object' ? Object.keys(v).length > 0 : true);
+  const emptyAccount = !['tp_depots', 'tp_fleet3', 'tp_customers', 'tp_man_orders', 'tp_tours2', 'tp_manual'].some(k => filled(ST[k]))
+    && !filled(P.depots) && !filled(P.fleet) && !filled(P.master);
   const curFleet = ST.tp_fleet3 || P.fleet || [];
   const cs = ST.tp_settings || {};
   const data = {
@@ -35,7 +39,7 @@
     q('.wiz-next').textContent = step === STEPS.length - 1 ? 'Kaydet ve başla' : 'İleri';
     const body = q('.wiz-body');
     if (step === 0) {
-      body.innerHTML = (curDepots.length ? '' : `<div class="wiz-demo"><p><b>Önce denemek ister misiniz?</b> Uydurma bir firmayla (1 depo, 4 araç, 30 sipariş) hemen rota hesaplayın. Kendi verilerinize sonra tek tıkla geçersiniz.</p>
+      body.innerHTML = (!emptyAccount ? '' : `<div class="wiz-demo"><p><b>Önce denemek ister misiniz?</b> Uydurma bir firmayla (1 depo, 4 araç, 30 sipariş) hemen rota hesaplayın. Kendi verilerinize sonra tek tıkla geçersiniz.</p>
         <button type="button" class="primary" data-demo>Örnek verilerle dene</button></div>`) + `<p class="hint">Araçlarınızın sabah çıkıp akşam döndüğü depoları girin. Adresi "Sokak No, Posta kodu Şehir, Ülke" şeklinde yazın; program depoyu haritada bu adresle bulur.</p>
         <table class="wiz-t"><thead><tr><th>Depo adı</th><th>Adres</th><th title="Bu depo buradan planlanır">Planla</th><th></th></tr></thead><tbody>${data.depots.map((d, i) => `
         <tr><td><input data-f="key" data-i="${i}" value="${esc(d.key)}" placeholder="ör. KÖLN" maxlength="30"></td>

@@ -164,7 +164,7 @@ function renderFleet(){
   fleet.forEach((v,i)=>{
     const tr=document.createElement('tr'); if(!v.on) tr.className='off';
     tr.innerHTML=`<td><input type="checkbox" id="von${i}"></td><td><select id="vdp${i}" style="width:auto"></select></td><td><input id="vpl${i}"></td><td class="num"><input class="cap" type="number" min="0" id="vcp${i}"></td><td><input class="drv" id="vdr${i}" placeholder="Şoför adları"></td><td><button class="ghost" type="button" aria-label="Aracı sil">✕</button></td>`;
-    const sel=tr.querySelector('#vdp'+i); depots.forEach(d=>{ const o=document.createElement('option'); o.value=d.key; o.textContent=d.key; sel.appendChild(o); }); sel.value=(depotByKey(v.depo)||depots[0]).key;
+    const sel=tr.querySelector('#vdp'+i); depots.forEach(d=>{ const o=document.createElement('option'); o.value=d.key; o.textContent=d.key; sel.appendChild(o); }); sel.value=(depotByKey(v.depo)||depots[0]||{key:""}).key;
     tr.querySelector('#von'+i).checked=v.on; tr.querySelector('#vpl'+i).value=v.plate; tr.querySelector('#vdr'+i).value=(v.drivers||[]).join(' '); tr.querySelector('#vcp'+i).value=v.cap;
     tr.querySelector('#von'+i).onchange=e=>{v.on=e.target.checked; saveFleet();};
     sel.onchange=e=>{v.depo=e.target.value; saveFleet();};
@@ -1109,12 +1109,16 @@ const DEMO_KEYS=['tp_demo','tp_setup_done','tp_src','tp_depots','tp_fleet3','tp_
 async function putState(body){
   const r=await fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json','X-Requested-With':'app'},body:JSON.stringify(body)});
   if(r.status===401){ location.href='/giris'; return; } if(!r.ok) throw new Error(f_('Kaydedilemedi ({0}). Tekrar deneyin.',r.status)); location.reload(); }
-window.loadDemo=()=>putState(demoState(new Date().toISOString().slice(0,10)));
-window.clearDemo=()=>putState(Object.fromEntries(DEMO_KEYS.map(k=>[k,null])));
+// örnek veri yüklenirken mevcut değerler yedeklenir, "kendi verilerimle başla" bunları geri yükler (hesap boş değilse veri kaybolmasın)
+window.loadDemo=()=>{ if(LS.get('tp_demo',false)) return Promise.resolve();
+  const backup=Object.fromEntries(DEMO_KEYS.filter(k=>k!=='tp_demo').map(k=>[k,LS.get(k,null)]));
+  return putState({...demoState(new Date().toISOString().slice(0,10)), tp_demo_backup:backup}); };
+window.clearDemo=()=>{ const b=LS.get('tp_demo_backup',null)||{};
+  return putState({...Object.fromEntries(DEMO_KEYS.map(k=>[k, b[k]===undefined? null : b[k]])), tp_demo:null, tp_demo_backup:null}); };
 const IS_DEMO=!!LS.get('tp_demo',false);
 if(IS_DEMO && $('demoBar')){ const el=$('demoBar'), t=document.createElement('span'), b=document.createElement('button');
   t.textContent='Örnek verilerle çalışıyorsunuz (uydurma firma, Köln çevresi). Siparişler hazır: "Rotaları hesapla"ya basın.';
-  b.type='button'; b.textContent='Kendi verilerimle başla'; b.onclick=async()=>{ if(!confirm(t_('Örnek veriler silinecek ve kurulum sihirbazı açılacak. Devam edilsin mi?'))) return; b.disabled=true; try{ await clearDemo(); }catch(e){ b.disabled=false; alert(e.message); } };
+  b.type='button'; b.textContent='Kendi verilerimle başla'; b.onclick=async()=>{ if(!confirm(t_('Örnek veriler ve örnek verilerde yaptığınız tüm değişiklikler silinecek, ardından kurulum sihirbazı açılacak. Devam edilsin mi?'))) return; b.disabled=true; try{ await clearDemo(); }catch(e){ b.disabled=false; alert(e.message); } };
   el.append(t,' ',b); el.hidden=false; }
 /* ---------- açılış ---------- */
 renderDepots(); renderFleet();

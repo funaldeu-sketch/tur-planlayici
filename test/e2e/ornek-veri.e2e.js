@@ -73,6 +73,28 @@ demoPlz['50829'] = [50.979, 6.889, 'Köln'];
     assert.ok(await p.locator('#demoBar').isHidden());
     const st = await p.evaluate(() => window.__BOOT.state);
     assert.ok(!st.tp_demo && !st.tp_customers && !st.tp_depots, 'örnek veri silinmeli: ' + Object.keys(st));
+
+    // dolu hesapta (depo yok ama müşteri/araç var) örnek veri önerilmez; zorla yüklense de geri dönüşte eski veri geri gelir
+    const own = { tp_customers: { 7: { cust: '7', name: 'Eigener Kunde', street: 'Weg 7', pk: '50667', city: 'Köln', country: 'Deutschland', tur: '' } },
+      tp_fleet3: [{ depo: '', plate: 'K OWN 1', cap: 3000, drivers: ['X'], on: true }], tp_geo: { 'x|y': { lat: 1, lng: 2 } } };
+    assert.strictEqual((await p.request.put(B + '/api/state', { headers: H, data: own })).status(), 200);
+    await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+    assert.ok(await p.locator('.wiz-back').isVisible(), 'depo yok: sihirbaz açılmalı');
+    assert.strictEqual(await p.locator('.wiz [data-demo]').count(), 0, 'dolu hesapta örnek veri düğmesi olmamalı');
+    await Promise.all([p.waitForNavigation(), p.evaluate(() => window.loadDemo())]); await p.waitForTimeout(600);
+    assert.ok(await p.locator('#demoBar').isVisible());
+    await Promise.all([p.waitForNavigation(), p.click('#demoBar button')]); await p.waitForTimeout(600);
+    const back = await p.evaluate(() => window.__BOOT.state);
+    assert.deepStrictEqual(back.tp_customers, own.tp_customers, 'kendi müşterileri geri gelmeli');
+    assert.deepStrictEqual(back.tp_fleet3, own.tp_fleet3, 'kendi araçları geri gelmeli');
+    assert.deepStrictEqual(back.tp_geo, own.tp_geo, 'konum önbelleği geri gelmeli');
+    assert.ok(!back.tp_demo && !back.tp_demo_backup && !back.tp_depots && !back.tp_man_orders);
+
+    // şablon: her indirmede yarının tarihi
+    const tpl = await p.request.get(B + '/app/vorlage/auftraege-vorlage.csv');
+    assert.match(tpl.headers()['content-disposition'], /attachment/);
+    const tom = new Date(Date.now() + 864e5).toISOString().slice(0, 10).split('-').reverse().join('.');
+    assert.ok((await tpl.text()).includes(tom));
     assert.deepStrictEqual(errs, []);
     console.log('ÖRNEK VERİ E2E: tamam');
   } finally { await br.close(); app.kill(); mock.close(); if (hadPlz) fs.writeFileSync(PLZ, oldPlz); else fs.unlinkSync(PLZ); }
