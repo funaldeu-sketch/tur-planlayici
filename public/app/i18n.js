@@ -27,7 +27,7 @@
     'Örnek şablon indir': 'Excel-Vorlage herunterladen', 'Sütun başlıkları hazır örnek dosya (Excel ile açılır)': 'Beispieldatei mit fertigen Spaltenüberschriften (öffnet in Excel)',
     'Paket seçin': 'Paket wählen', 'Deneme süreniz doldu. Planlamaya devam etmek için bir paket seçin.': 'Ihre Testphase ist abgelaufen. Wählen Sie ein Paket, um weiter zu planen.',
     'Abonelik': 'Abonnement', 'Paketler': 'Pakete', 'Pilot müşteri: süresiz kullanım.': 'Pilotkunde: unbefristete Nutzung.',
-    'Aylık, KDV hariç. Her ay iptal edilebilir.': 'Monatlich, zzgl. MwSt. Monatlich kündbar.',
+    'Aylık, KDV hariç. Her ay iptal edilebilir.': 'Monatspreise zzgl. MwSt., monatlich kündbar.',
     'Online ödeme çok yakında açılacak. Verileriniz korunur.': 'Die Online-Zahlung wird in Kürze freigeschaltet. Ihre Daten bleiben erhalten.',
     '5 araca kadar': 'bis 5 Fahrzeuge', '10 araca kadar, Hanware bağlantısı': 'bis 10 Fahrzeuge, Hanware-Anbindung', '20 araca kadar': 'bis 20 Fahrzeuge',
     'Ana sayfa': 'Startseite', 'Tur Planlayıcı': 'Tourenplaner', 'araç kapasitesine göre tur ve rota': 'Touren und Routen nach Fahrzeugkapazität',
