@@ -11,7 +11,7 @@
   else p(f('Paketiniz: {0}', a.plan));
   if (a.plan === 'pilot') return;
   const ul = document.createElement('ul'); ul.className = 'paketler';
-  [['Start', '49 €', '5 araca kadar'], ['Standard', '149 €', '10 araca kadar, Hanware bağlantısı'], ['Pro', '299 €', '20 araca kadar']].forEach(([n, pr, d]) => {
+  [['Start', '49 €', '5 araca kadar'], ['Standard', '149 €', '10 araca kadar, müşteri kuralları ve raporlar'], ['Pro', '299 €', '20 araca kadar, API ile ERP bağlantısı']].forEach(([n, pr, d]) => {
     const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = n + ' · ' + pr; li.append(b, ' ', f(d)); ul.append(li); });
   box.append(ul);
   p(f('Aylık, KDV hariç. Her ay iptal edilebilir.'));

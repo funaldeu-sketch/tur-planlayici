@@ -107,6 +107,25 @@ async function start(port, env) {
       assert.strictEqual(hidden, 0, 'site.js olmadan görünmeyen öğe');
       await b.close();
     }
+    // 7. ERP adı sitede geçmez; rota çizgisi ve araç kaydırınca ilerler
+    { const html = await (await fetch(B1 + '/')).text();
+      assert.ok(!/hanware/i.test(html), 'sitede Hanware yazmamalı');
+      for (const w of [1280, 360]) {
+        const r = await browser.newPage({ viewport: { width: w, height: 800 } }); const errs = []; r.on('pageerror', e => errs.push(e.message));
+        await r.goto(B1 + '/'); await r.waitForTimeout(600);
+        const pos = () => r.evaluate(() => { const v = document.querySelector('.route-layer .rl-van'); const b = v.getBoundingClientRect(); return { y: b.top + scrollY, x: b.left, done: +getComputedStyle(document.querySelector('.rl-done')).strokeDashoffset.replace('px', '') }; });
+        assert.ok(await r.locator('.route-layer path.rl-base').count() === 1, 'rota çizilmeli');
+        const a0 = await pos();
+        await r.evaluate(() => scrollTo(0, document.body.scrollHeight * .5)); await r.waitForTimeout(900);
+        const a1 = await pos();
+        assert.ok(a1.y > a0.y + 300, `araç aşağı ilerlemeli (${w}px): ${a0.y} → ${a1.y}`);
+        assert.ok(a1.done < a0.done, 'gidilen yol uzamalı');
+        assert.ok(a1.x > -20 && a1.x < w, 'araç ekranda kalmalı');
+        assert.ok(await r.locator('.rl-stop.on').count() >= 1, 'geçilen duraklar işaretlenmeli');
+        assert.strictEqual(await r.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'yatay kaydırma olmamalı');
+        assert.deepStrictEqual(errs, []);
+        await r.close();
+      } }
     // 6. giriş ve kayıt sayfasından ana sayfaya bağlantı
     for (const u of ['/giris', '/kayit']) assert.ok((await (await fetch(B1 + u)).text()).includes('<a href="/">'), u);
     console.log('site e2e: tamam');

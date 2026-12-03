@@ -59,6 +59,10 @@ const start = (port, env) => new Promise((ok, no) => {
     const H = { 'X-Requested-With': 'app' };
     const email = 'hw' + Date.now() + '@ornek.de';
     assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Hanware Test GmbH', email, password: 'sifre123456', agb: true }, headers: H })).status(), 200);
+    // deneme paketinde ERP sekmesi gizli; API bağlantısı Pro'da
+    await p.goto(B + '/uygulama'); await p.waitForTimeout(400);
+    assert.ok(await p.locator('#srcHanware').isHidden(), 'deneme paketinde Hanware sekmesi görünmemeli');
+    await db.query("UPDATE companies SET plan='pro' WHERE id=(SELECT company_id FROM users WHERE email=$1)", [email]);
     await p.request.put(B + '/api/state', { headers: H, data: { tp_setup_done: true,
       tp_depots: [{ key: 'KÖLN', code: 'KÖ', addr: 'Industriestr. 1, 50667 Köln', plan: true }],
       tp_fleet3: [{ depo: 'KÖLN', plate: 'K AB 1', cap: 7500, drivers: ['AHMET'], on: true }] } });
