@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Günlük veritabanı yedeği.
 # - Sunucuda 14 gün saklanır.
-# - YEDEK_HEDEF verilmişse (ör. Hetzner Storage Box) oraya da kopyalanır. Uzakta hiçbir dosya silinmez: sunucu ele
-#   geçirilse ya da veritabanı bozulsa da eski yedekler kalır. Uzaktaki saklama süresi Storage Box'ta ayarlanır.
+# - YEDEK_HEDEF verilmişse (ör. SFTP depolama; sağlayıcı Datenschutz/AVV'ye eklenmeli) oraya da kopyalanır. Uzakta hiçbir dosya silinmez: sunucu ele
+#   geçirilse ya da veritabanı bozulsa da eski yedekler kalır. Uzaktaki saklama süresi uzak depolamada ayarlanır.
 # - YEDEK_AGE_ALICI verilmişse uzak kopya age ile şifrelenir (gizli anahtar sunucuda tutulmaz).
 # Geri yükleme:  gunzip -c YEDEK.sql.gz | docker compose exec -T db psql -U tur -d tur_planlayici
 #   şifreli:     age -d -i GIZLI.key YEDEK.sql.gz.age | gunzip -c | docker compose exec -T db psql -U tur -d tur_planlayici

@@ -69,7 +69,7 @@ const mock = http.createServer((req, res) => {
     assert.ok(imp.includes('Muster &lt;b&gt;GmbH&lt;/b&gt;'), 'firma adı kaçışlı olmalı');
     assert.ok(imp.includes('Hauptstr. 1<br>50667 Köln'));
     assert.ok(imp.includes('[fehlt: USTID]'));
-    const ds = await fetch(B + '/datenschutz'); assert.strictEqual(ds.status, 200); assert.ok((await ds.text()).includes('Hetzner Online GmbH'));
+    const ds = await fetch(B + '/datenschutz'); assert.strictEqual(ds.status, 200); assert.ok((await ds.text()).includes('netcup GmbH'));
     assert.ok((await (await fetch(B + '/giris')).text()).includes('href="/impressum"'));
     console.log('SERVİSLER E2E: tamam');
   } finally { app.kill(); mock.close(); }

@@ -48,7 +48,7 @@ docker compose exec app node scripts/seed-company.js --profile /yol/firma.json -
 
 ## Yedek
 
-`deploy/yedek.sh` her gece 03:15'te veritabanını `VERI/yedek` klasörüne alır, dökümün tam olduğunu doğrular ve 14 gün saklar. `.env`'de `YEDEK_HEDEF` verilirse (ör. Hetzner Storage Box) oraya da kopyalar; uzaktaki dosyalar hiç silinmez ya da değiştirilmez. `YEDEK_AGE_ALICI` verilirse uzak kopya `age` ile şifrelenir (gizli anahtar sunucuda tutulmaz). Geri yükleme komutları betiğin başında yazılı.
+`deploy/yedek.sh` her gece 03:15'te veritabanını `VERI/yedek` klasörüne alır, dökümün tam olduğunu doğrular ve 14 gün saklar. `.env`'de `YEDEK_HEDEF` verilirse (ör. bir SFTP depolama alanı) oraya da kopyalar; bu sağlayıcı da `public/legal/datenschutz.html` ve `docs/AVV-Entwurf.md` alt işleyici listesine eklenmelidir; uzaktaki dosyalar hiç silinmez ya da değiştirilmez. `YEDEK_AGE_ALICI` verilirse uzak kopya `age` ile şifrelenir (gizli anahtar sunucuda tutulmaz). Geri yükleme komutları betiğin başında yazılı.
 
 ## Kurulumda doğrulanacaklar
 
