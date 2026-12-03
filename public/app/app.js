@@ -565,9 +565,17 @@ async function osrmRoute(pts){
 }
 
 /* ---------- planlama ---------- */
+/* Deneme süresi: kalan gün ya da süre dolduysa uyarı; süre dolunca planlama kapalı (sunucu da 402 döner) */
+const AC=BOOT.account||null, EXPIRED=!!(AC&&AC.active===false);
+(()=>{ const el=$('trialBar'); if(!el||!AC||AC.plan!=='deneme') return;
+  const lang=(window.I18N&&I18N.lang)==='de'?'de-DE':'tr-TR', day=d=>d?new Date(d).toLocaleDateString(lang):'';
+  const txt=document.createElement('span'), a=document.createElement('a'); a.href='/hesap#abonelik'; a.textContent='Paket seçin';
+  txt.textContent=EXPIRED? f_('Deneme süreniz doldu. Verileriniz {0} tarihine kadar saklanır.',day(AC.deleteAt)) : f_('Deneme sürümü: {0} gün kaldı.',AC.daysLeft);
+  el.className='msg '+(EXPIRED?'err':AC.daysLeft<=3?'warn':''); el.append(txt,' ',a); el.hidden=false; })();
+const expiredStop=()=>{ if(!EXPIRED) return false; status('Deneme süreniz doldu. Planlamaya devam etmek için bir paket seçin.',null,'err'); return true; };
 $('planBtn').onclick=runPlan;
 async function runPlan(){
-  if(busy) return;
+  if(busy || expiredStop()) return;
   if(!stops.length) readOrders(true);
   if(!plannedKeys().length){ status('Hiçbir depo planlamaya açık değil. Depolar tablosunda en az birini işaretleyin.',null,'err'); return; }
   if(!stops.some(s=>s.include)){ status('Planlanacak durak yok. Siparişleri okuyun ve listede en az bir durağı işaretleyin.',null,'err'); return; }
@@ -811,7 +819,7 @@ function dropTour(el, g, r){
     const src=dragSrc; dragSrc=null; moveStops(g, src.r, [src.k], r, row? +row.dataset.k : null); });
 }
 $('seqBtn').onclick=async()=>{
-  if(!plan || busy) return; busy=true; $('seqBtn').disabled=true; $('planBtn').disabled=true;
+  if(!plan || busy || expiredStop()) return; busy=true; $('seqBtn').disabled=true; $('planBtn').disabled=true;
   try{
     plan.groups.forEach(g=>{ for(let pass=0;pass<2;pass++){ Core.resequence({routes:g.routes,pts:g.pts,T:g.T,D:g.D,svcH:g.svc,openH:plan.openH}); g.routes.forEach(r=>legsM(g,r)); keepVehicles(g); schedule(g,g.svc); } });
     const R=allRoutes(); let i=0;
