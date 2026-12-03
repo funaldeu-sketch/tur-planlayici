@@ -61,7 +61,7 @@ Es gilt Art. 82 DSGVO. [Weitere Regelungen nach anwaltlicher Prüfung.]
 
 | Bereich | Maßnahme |
 | --- | --- |
-| Zutrittskontrolle | Rechenzentren der Hetzner Online GmbH in Deutschland (ISO/IEC 27001 zertifiziert); kein eigener physischer Zugang |
+| Zutrittskontrolle | Rechenzentrum der netcup GmbH in Nürnberg, Deutschland (ISO/IEC 27001 zertifiziert); kein eigener physischer Zugang |
 | Zugangskontrolle | Serverzugang nur per SSH-Schlüssel; Firewall lässt nur SSH, HTTP und HTTPS zu; automatische Sicherheitsupdates des Betriebssystems |
 | Zugriffskontrolle | Jeder Nutzer sieht nur die Daten seines Firmenkontos; Passwörter mit scrypt gehasht; Sitzungs-Token nur als Hash gespeichert; Begrenzung fehlgeschlagener Anmeldeversuche |
 | Weitergabekontrolle | Durchgehende TLS-Verschlüsselung (HTTPS, HSTS); Adressumrechnung und Routenberechnung auf eigenem Server, keine Übermittlung an Kartendienste Dritter; keine Inhalte von Drittanbietern im Browser |
@@ -74,5 +74,5 @@ Es gilt Art. 82 DSGVO. [Weitere Regelungen nach anwaltlicher Prüfung.]
 
 | Unternehmen | Leistung | Ort |
 | --- | --- | --- |
-| Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen | Serverbetrieb (Hosting), ggf. Speicher für Sicherungskopien | Deutschland |
+| netcup GmbH, Daimlerstraße 25, 76185 Karlsruhe | Serverbetrieb (Hosting), ggf. Speicher für Sicherungskopien | Deutschland |
 | [Zahlungsanbieter, falls Kundendaten betroffen] | [Abrechnung] | [Ort] |
