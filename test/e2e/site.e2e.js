@@ -43,7 +43,7 @@ async function start(port, env) {
     assert.match(await (await fetch(B1 + '/robots.txt')).text(), /Disallow: \/uygulama/);
     // 4. giriş yapmış kullanıcı uygulamaya yönlenir
     const r = await fetch(B1 + '/api/kayit', { method: 'POST', headers: { 'X-Requested-With': 'app', 'content-type': 'application/json' },
-      body: JSON.stringify({ company: 'Site Test GmbH', email: 'site' + Date.now() + '@ornek.de', password: 'sifre123456' }) });
+      body: JSON.stringify({ company: 'Site Test GmbH', email: 'site' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }) });
     assert.strictEqual(r.status, 200);
     const cookie = r.headers.get('set-cookie').split(';')[0];
     for (const u of ['/']) {

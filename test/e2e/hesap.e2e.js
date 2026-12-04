@@ -4,7 +4,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000';
 const H = { 'X-Requested-With': 'app', 'content-type': 'application/json' };
 (async () => {
   const email = 'sil' + Date.now() + '@ornek.de', password = 'sifre123456';
-  const r = await fetch(B + '/api/kayit', { method: 'POST', headers: H, body: JSON.stringify({ company: 'Silinecek GmbH', email, password }) });
+  const r = await fetch(B + '/api/kayit', { method: 'POST', headers: H, body: JSON.stringify({ company: 'Silinecek GmbH', email, password, agb: true }) });
   assert.strictEqual(r.status, 200);
   const cookie = r.headers.get('set-cookie').split(';')[0];
   const req = (u, o = {}) => fetch(B + u, { ...o, headers: { cookie, ...H, ...(o.headers || {}) } });

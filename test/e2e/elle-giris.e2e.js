@@ -7,7 +7,7 @@ const H = { 'X-Requested-With': 'app' };
   const br = await chromium.launch(); const ctx = await br.newContext(); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   const email = 'elle' + Date.now() + '@ornek.de';
-  assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Elle GmbH', email, password: 'sifre123456' }, headers: H })).status(), 200);
+  assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Elle GmbH', email, password: 'sifre123456', agb: true }, headers: H })).status(), 200);
   await p.request.put(B + '/api/state', { headers: H, data: { tp_setup_done: true, tp_depots: [{ key: 'KÖLN', code: 'KÖ', addr: 'Industriestr. 1, 50667 Köln', plan: true }] } });
   await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
   const msg = () => p.locator('#orderMsg').innerText();

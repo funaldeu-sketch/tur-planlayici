@@ -50,7 +50,7 @@ for (let k = 1; k <= 34; k++) { const ci = Math.floor(rnd() * codes.length), pk 
     const ctx = await br.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2, locale: 'de-DE', colorScheme: 'light' });
     const p = await ctx.newPage(); p.on('dialog', d => d.accept());
     const H = { 'X-Requested-With': 'app' };
-    await p.request.post(B + '/api/kayit', { data: { company: 'Beispiel Großhandel GmbH', email: 'demo' + Date.now() + '@beispiel.de', password: 'beispiel-123456' }, headers: H });
+    await p.request.post(B + '/api/kayit', { data: { company: 'Beispiel Großhandel GmbH', email: 'demo' + Date.now() + '@beispiel.de', password: 'beispiel-123456', agb: true }, headers: H });
     const day = new Date().toISOString().slice(0, 10);
     const orders = Object.keys(kunden).map(k => ({ k, kg: Math.round(40 + rnd() * 420) }));
     await p.request.put(B + '/api/dil', { headers: H, data: { lang: 'de' } });

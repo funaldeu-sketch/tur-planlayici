@@ -68,7 +68,7 @@ async function untranslated(p) {
     await p.fill('input[name=password]', 'kisa'); await p.click('button[type=submit]'); await p.waitForTimeout(300);
     note('kayit-hata', await untranslated(p));
     const H = { 'X-Requested-With': 'app' };
-    assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Almanca GmbH', email: 'd' + Date.now() + '@ornek.de', password: 'sifre123456' }, headers: H })).status(), 200);
+    assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Almanca GmbH', email: 'd' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }, headers: H })).status(), 200);
     // önce boş hesapta sihirbaz
     await p.goto(B + '/uygulama'); await p.waitForTimeout(800);
     for (let i = 0; i < 5; i++) {

@@ -33,7 +33,7 @@ const mock = http.createServer((req, res) => {
     assert.strictEqual((await fetch(B + '/api/geocode?q=Köln')).status, 401);
     assert.strictEqual((await fetch(B + '/harita/harita.pmtiles')).status, 401);
 
-    const r = await fetch(B + '/api/kayit', { method: 'POST', headers: H, body: JSON.stringify({ company: 'Servis GmbH', email: 's' + Date.now() + '@ornek.de', password: 'sifre123456' }) });
+    const r = await fetch(B + '/api/kayit', { method: 'POST', headers: H, body: JSON.stringify({ company: 'Servis GmbH', email: 's' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }) });
     assert.strictEqual(r.status, 200);
     const cookie = r.headers.get('set-cookie').split(';')[0];
     const get = (u, h = {}) => fetch(B + u, { headers: { cookie, ...h } });

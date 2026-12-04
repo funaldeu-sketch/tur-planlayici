@@ -1,5 +1,5 @@
 /*
-  Impressum ve Datenschutzerklärung. Firma bilgileri depoda değil, sunucunun ortam değişkenlerinde (deploy/.env):
+  Impressum, Datenschutzerklärung ve AGB. Firma bilgileri depoda değil, sunucunun ortam değişkenlerinde (deploy/.env):
   YASAL_FIRMA, YASAL_ADRES, YASAL_VERTRETER, YASAL_EMAIL, YASAL_TELEFON, YASAL_REGISTER, YASAL_USTID,
   YASAL_DSB, YASAL_AUFSICHT, YASAL_STAND. Eksik olan sayfada sarı "[fehlt: …]" olarak görünür.
   Metinler taslaktır; yayından önce bir avukata kontrol ettirilmelidir.
@@ -21,7 +21,9 @@ function render(file) {
 }
 
 const router = express.Router();
-for (const [url, file] of [['/impressum', 'impressum.html'], ['/datenschutz', 'datenschutz.html']]) {
+for (const [url, file] of [['/impressum', 'impressum.html'], ['/datenschutz', 'datenschutz.html'], ['/agb', 'agb.html']]) {
   router.get(url, (_req, res) => res.type('html').send(render(file)));
 }
-module.exports = { router, render };
+/* AGB sürümü: metin değişince artırın; kayıtta kabul edilen sürüm users.agb_version'a yazılır */
+const AGB_VERSION = '2026-12-04b';
+module.exports = { router, render, AGB_VERSION };
