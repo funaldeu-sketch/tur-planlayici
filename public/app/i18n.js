@@ -31,6 +31,7 @@
     'Sonraki adım, günün siparişlerini yüklemek.': 'Als Nächstes laden Sie die Aufträge des Tages.',
     'ERP\'nizden günün sipariş ya da irsaliye listesini Excel/CSV olarak indirip "Dosya yükle" ile seçin ya da ekrandan kopyalayıp yapıştırın.': 'Exportieren Sie die Auftrags- oder Lieferscheinliste des Tages aus Ihrem ERP als Excel/CSV und wählen Sie sie mit „Datei hochladen“, oder kopieren Sie sie vom Bildschirm und fügen Sie sie ein.',
     'Program şu sütunları tanır:': 'Das Programm erkennt diese Spalten:',
+    'ERP bağlantısı Pro paketine dahildir.': 'Die ERP-Anbindung ist im Pro-Paket enthalten.',
     'Paket seçin': 'Paket wählen', 'Deneme süreniz doldu. Planlamaya devam etmek için bir paket seçin.': 'Ihre Testphase ist abgelaufen. Wählen Sie ein Paket, um weiter zu planen.',
     'Abonelik': 'Abonnement', 'Paketler': 'Pakete', 'Pilot müşteri: süresiz kullanım.': 'Pilotkunde: unbefristete Nutzung.',
     'Aylık, KDV hariç. Her ay iptal edilebilir.': 'Monatspreise zzgl. MwSt., monatlich kündbar.',

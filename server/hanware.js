@@ -267,12 +267,24 @@ function sameApp(req, res, next) { if (req.get('X-Requested-With') !== 'app') re
 const owner = (req, res, next) => (req.user.role === 'owner' ? next() : res.status(403).json({ error: 'Bu ayarı yalnız firma hesabının sahibi değiştirebilir.' }));
 const wrap = fn => async (req, res) => { try { await fn(req, res); } catch (e) { if (!e.show) console.error('hanware:', e.message); res.status(e.status || 500).json({ error: e.show ? e.message : 'Bir hata oluştu.' }); } };
 
+/* ERP bağlantısı müşteriye özel: Pro ve pilot paketinde ya da firma profilinde features.hanware açıksa.
+   Okuma ve silme her zaman açık (kayıtlı şifre silinebilsin), kurma ve belge çekme kapalı. */
+const ERP_PLANS = ['pro', 'pilot'];
+async function requireErp(req, res, next) {
+  try {
+    if (ERP_PLANS.includes(req.user.plan)) return next();
+    const r = await pool.query("SELECT profile->'features'->>'hanware' AS h FROM companies WHERE id=$1", [req.user.company_id]);
+    if (r.rows[0] && r.rows[0].h === 'true') return next();
+    res.status(403).json({ error: 'ERP bağlantısı Pro paketine dahildir.' });
+  } catch (e) { next(e); }
+}
+
 router.get('/api/hanware', auth.requireUser(true), wrap(async (req, res) => {
   const c = await getConfig(req.user.company_id, false);
   res.json(c ? { configured: true, baseUrl: c.base, username: c.username, belegart: c.belegart, hasSecret: c.hasSecret } : { configured: false });
 }));
 
-router.put('/api/hanware', sameApp, auth.requireUser(true), owner, limit, wrap(async (req, res) => {
+router.put('/api/hanware', sameApp, auth.requireUser(true), owner, requireErp, limit, wrap(async (req, res) => {
   const b = req.body || {};
   const base = normBase(b.baseUrl);
   const username = String(b.username || '').trim();
@@ -300,7 +312,7 @@ router.delete('/api/hanware', sameApp, auth.requireUser(true), owner, wrap(async
   res.json({ ok: true });
 }));
 
-router.get('/api/hanware/belege', sameApp, auth.requireUser(true), require('./abonelik').requireActive, limit, wrap(async (req, res) => {
+router.get('/api/hanware/belege', sameApp, auth.requireUser(true), require('./abonelik').requireActive, requireErp, limit, wrap(async (req, res) => {
   const d = String(req.query.datum || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) throw fail('Geçersiz tarih.', 400);
   res.json(await belege(req.user.company_id, d));

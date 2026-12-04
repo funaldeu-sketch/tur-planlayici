@@ -63,18 +63,20 @@
       + '<path d="M11 -10.5 h7 q5 0 5 5 v11 q0 5 -5 5 h-7 z" fill="#17212b" fill-opacity=".85"/>'
       + '<rect x="9" y="-15" width="4" height="4" rx="1" fill="#17212b"/><rect x="9" y="11" width="4" height="4" rx="1" fill="#17212b"/></g>';
     svg.append(base, lane, done, stopsG, depot, van);
-    main.prepend(svg);
-    const small = matchMedia('(max-width:560px)');
+    main.prepend(svg); document.documentElement.classList.add('route');
     let total = 0, samples = [], marks = [], cur = -1, target = 0, raf = 0;
     const top = e => { let y = 0; for (let n = e; n && n !== main; n = n.offsetParent) y += n.offsetTop; return y; };
     function build() {
       const W = main.clientWidth, H = main.offsetHeight, wrapW = Math.min(1120, W), gut = (W - wrapW) / 2;
-      const L = gut > 84 ? gut - 44 : (small.matches ? 7 : 10), R = W - L;
+      // araç ve çizgi yalnız içeriğin solundaki/sağındaki boşlukta kalır: dar ekranda küçülür
+      const w0 = main.querySelector(':scope > section .wrap'), padL = w0 ? parseFloat(getComputedStyle(w0).paddingLeft) || 16 : 16;
+      const free = Math.max(10, gut + padL - 4), vs = Math.min(1, free / 32), L = free > 100 ? gut - 44 : free / 2, R = W - L;
       svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.style.height = H + 'px';
-      van.firstChild.setAttribute('transform', small.matches ? 'scale(.6)' : 'scale(1)');
+      van.firstChild.setAttribute('transform', `scale(${vs.toFixed(2)})`);
+      base.style.strokeWidth = Math.min(8, Math.max(4, free / 3)); done.style.strokeWidth = Math.min(4, Math.max(2.5, free / 5));
       const hb = top(hero) + hero.offsetHeight, padB = parseFloat(getComputedStyle(hero).paddingBottom) || 40;
-      const sx = W / 2, sy = hb - padB * .75;
+      const sx = W / 2, sy = hb - padB * .5;
       const secs = [...main.querySelectorAll(':scope > section')].filter(s => s !== hero && !s.classList.contains('cta'));
       const cta = main.querySelector('.cta-box');
       let x = sx, y = sy, side = L, d = `M${sx} ${sy}`; marks = [];
@@ -94,7 +96,7 @@
       done.style.strokeDasharray = `${total} ${total}`;
       samples = []; for (let l = 0; l <= total; l += 6) { const p = base.getPointAtLength(l); samples.push([l, p.x, p.y]); }
       // durak noktaları ve çıkış deposu
-      stopsG.textContent = ''; marks = marks.map(([mx, my]) => { const c = el('circle', { class: 'rl-stop', cx: mx, cy: my, r: small.matches ? 5 : 7 }); stopsG.append(c); return [lenAtY(my), c]; });
+      stopsG.textContent = ''; marks = marks.map(([mx, my]) => { const c = el('circle', { class: 'rl-stop', cx: mx, cy: my, r: Math.min(7, Math.max(3.5, free / 3.4)) }); stopsG.append(c); return [lenAtY(my), c]; });
       depot.innerHTML = `<rect class="rl-depot" x="${sx - 9}" y="${sy - 9}" width="18" height="18" rx="4"/>`;
       cur = -1; update();
     }

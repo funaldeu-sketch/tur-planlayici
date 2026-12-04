@@ -62,6 +62,11 @@ const start = (port, env) => new Promise((ok, no) => {
     // deneme paketinde ERP sekmesi gizli; API bağlantısı Pro'da
     await p.goto(B + '/uygulama'); await p.waitForTimeout(400);
     assert.ok(await p.locator('#srcHanware').isHidden(), 'deneme paketinde Hanware sekmesi görünmemeli');
+    // sunucu da paketi denetler: arayüz atlatılsa bile kurma ve belge çekme kapalı
+    const blocked = await p.request.put(B + '/api/hanware', { headers: H, data: { baseUrl: `http://localhost:${HW}/HanwareBusinessApi`, username: USER, password: PASS } });
+    assert.strictEqual(blocked.status(), 403); assert.match((await blocked.json()).error, /Pro/);
+    assert.strictEqual((await p.request.get(B + '/api/hanware/belege?datum=2026-12-01', { headers: H })).status(), 403);
+    assert.strictEqual((await p.request.get(B + '/api/hanware', { headers: H })).status(), 200, 'ayar okuma açık');
     await db.query("UPDATE companies SET plan='pro' WHERE id=(SELECT company_id FROM users WHERE email=$1)", [email]);
     await p.request.put(B + '/api/state', { headers: H, data: { tp_setup_done: true,
       tp_depots: [{ key: 'KÖLN', code: 'KÖ', addr: 'Industriestr. 1, 50667 Köln', plan: true }],
@@ -117,7 +122,9 @@ const start = (port, env) => new Promise((ok, no) => {
     assert.strictEqual(leak.status(), 400); assert.match((await leak.json()).error, /şifresini yeniden girin/);
     // iç ağ adresi engellenir (HANWARE_LOKAL_IZIN olmadan)
     const p2 = await br.newPage(); const B2 = `http://localhost:${APP2}`;
-    await p2.request.post(B2 + '/api/kayit', { data: { company: 'Ikinci Firma GmbH', email: 'hw2' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }, headers: H });
+    const email2 = 'hw2' + Date.now() + '@ornek.de';
+    await p2.request.post(B2 + '/api/kayit', { data: { company: 'Ikinci Firma GmbH', email: email2, password: 'sifre123456', agb: true }, headers: H });
+    await db.query("UPDATE companies SET plan='pro' WHERE id=(SELECT company_id FROM users WHERE email=$1)", [email2]);
     const r2 = await p2.request.put(B2 + '/api/hanware', { headers: H, data: { baseUrl: `http://localhost:${HW}/HanwareBusinessApi`, username: USER, password: PASS } });
     assert.strictEqual(r2.status(), 400); assert.match((await r2.json()).error, /iç ağ/);
     const loginsAfter = seen.logins;

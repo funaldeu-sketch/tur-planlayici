@@ -288,5 +288,7 @@ main>section,main>div{position:relative;z-index:1}
 .route-layer .rl-stop.on{fill:var(--accent);stroke:#fff}
 .route-layer .rl-depot{fill:var(--ink)}
 .route-layer .rl-van{will-change:transform}
-@media (max-width:560px){ .route-layer .rl-base{stroke-width:6} .route-layer .rl-done{stroke-width:3} }
 @media print{ .route-layer{display:none} }
+/* rota başlangıcı (depo ve araç) için ilk ekranın altında boşluk */
+html.route .hero{padding-bottom:120px}
+@media (max-width:560px){ html.route .hero{padding-bottom:84px} }

@@ -66,7 +66,8 @@ async function start(port, env) {
       const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
       const errs = []; p.on('pageerror', e => errs.push(e.message));
       await p.goto(B1 + '/');
-      for (let y = 0; y < 6000; y += 500) { await p.mouse.wheel(0, 500); await p.waitForTimeout(80); }
+      const H = await p.evaluate(() => document.documentElement.scrollHeight);
+      for (let y = 0; y < H; y += 500) { await p.mouse.wheel(0, 500); await p.waitForTimeout(80); }
       await p.waitForTimeout(900);
       assert.strictEqual(await p.$$eval('.reveal:not(.in)', e => e.length), 0, 'görünmeyen bölüm kaldı');
       await p.click('#tab3');
