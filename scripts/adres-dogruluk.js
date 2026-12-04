@@ -15,6 +15,7 @@ const GEO = (process.env.GEOCODER_URL || 'http://photon:2322').replace(/\/$/, ''
 const PLZ_DIR = process.env.PLZ_DIR || '/app/public/app/plz';
 const N = Core.norm;
 
+if (!process.argv[2] || !fs.existsSync(process.argv[2])) { console.error('Kullanım: node scripts/adres-dogruluk.js <adresler.json>  (dosya bulunamadı: ' + (process.argv[2] || '-') + ')'); process.exit(2); }
 const rows = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).filter(r => r && r.lat != null && r.lng != null);
 const PLZ = {};
 function plz(cc) { if (!(cc in PLZ)) { try { PLZ[cc] = JSON.parse(fs.readFileSync(path.join(PLZ_DIR, cc + '.json'), 'utf8')); } catch (e) { PLZ[cc] = null; } } return PLZ[cc]; }
@@ -69,12 +70,15 @@ async function geocode(s) {
 
 const BANDS = [[0.05, '≤50 m (doğru bina)'], [0.25, '50-250 m (doğru sokak)'], [1, '250 m-1 km'], [5, '1-5 km'], [Infinity, '5 km üstü']];
 (async () => {
+  try { const r = await fetch(`${GEO}/api?q=Berlin&limit=1`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error('HTTP ' + r.status); }
+  catch (e) { console.error(`Adres sunucusuna ulaşılamadı (${GEO}): ${e.message}. Kurulum bitti mi? Ölçüm yapılmadı.`); process.exit(1); }
   const t0 = Date.now(); const out = [];
   for (const [i, r] of rows.entries()) {
     const g = await geocode(r);
     out.push({ cc: r.cc || 'de', pk: r.pk, c: r.c, level: g ? g.level : 'yok', km: g ? Core.hav(g, { lat: +r.lat, lng: +r.lng }) : null });
     if ((i + 1) % 50 === 0) process.stderr.write(`${i + 1}/${rows.length}\n`);
   }
+  if (down) console.log(`UYARI: adres sunucusuna ${down} istek başarısız oldu (${GEO}). Aşağıdaki oranlar olduğundan düşük görünebilir; ölçümü tekrarlayın.`);
   const pct = (a, b) => b ? (100 * a / b).toFixed(1).padStart(5) + ' %' : '   - ';
   for (const cc of ['tümü', ...new Set(out.map(o => o.cc))]) {
     const g = out.filter(o => cc === 'tümü' || o.cc === cc); if (!g.length) continue;
@@ -90,6 +94,6 @@ const BANDS = [[0.05, '≤50 m (doğru bina)'], [0.25, '50-250 m (doğru sokak)'
   }
   const worst = out.filter(o => o.km != null && o.km > 1).sort((a, b) => b.km - a.km).slice(0, 15);
   if (worst.length) { console.log('\nEn uzak 15 (yalnız posta kodu ve şehir):'); worst.forEach(o => console.log(`  ${o.cc} ${o.pk} ${o.c}: ${o.km.toFixed(1)} km (${o.level})`)); }
-  if (down) console.log(`\nUYARI: adres sunucusuna ${down} istek başarısız oldu (${GEO}).`);
   console.log(`\nSüre: ${Math.round((Date.now() - t0) / 1000)} sn`);
+  if (down) process.exitCode = 1;
 })();
