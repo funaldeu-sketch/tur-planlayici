@@ -182,3 +182,6 @@ header .account a{color:inherit}
 .dil-secici{display:inline-flex;gap:2px;vertical-align:middle}
 .dil-btn{font:inherit;font-size:12px;padding:1px 6px;border:1px solid currentColor;background:transparent;color:inherit;opacity:.55;cursor:pointer;border-radius:3px}
 .dil-btn[aria-pressed="true"]{opacity:1;font-weight:600}
+.wiz-demo{border:1px dashed var(--line);border-radius:6px;padding:10px 12px;margin-bottom:12px}
+.wiz-demo p{margin:0 0 8px}
+#demoBar button{margin-left:6px}

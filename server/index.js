@@ -8,6 +8,7 @@ const legal = require('./legal');
 const site = require('./site');
 const hanware = require('./hanware');
 const abonelik = require('./abonelik');
+const vorlage = require('./vorlage');
 
 const PUB = path.join(__dirname, '..', 'public');
 const DEFAULT_PROFILE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'profiles', 'default.json'), 'utf8'));
@@ -40,6 +41,7 @@ app.get('/saglik', async (_req, res) => {
 });
 
 app.use(site.router);
+app.use(vorlage.router);
 app.get('/giris', (req, res) => req.user ? res.redirect('/uygulama') : res.sendFile(path.join(PUB, 'giris.html')));
 app.get('/kayit', (req, res) => req.user ? res.redirect('/uygulama') : res.sendFile(path.join(PUB, 'kayit.html')));
 app.get('/cikis', async (req, res, next) => {

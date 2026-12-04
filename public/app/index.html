@@ -23,6 +23,7 @@
     <div class="account"><span id="companyName"></span> · <span id="userEmail"></span> · <a href="#" id="wizLink">Kurulum sihirbazı</a> · <a href="/hesap">Hesap</a> · <a href="/cikis">Çıkış</a> · <span class="dil-secici" data-dil-secici></span></div>
     <div id="saveWarn" class="msg err" hidden>Son değişiklikler sunucuya kaydedilemedi. İnternet bağlantınızı kontrol edin; sayfa açık kaldıkça tekrar denenir.</div>
     <div id="trialBar" class="msg" hidden></div>
+    <div id="demoBar" class="msg warn" hidden></div>
     <div class="row">
       <div class="field" style="flex:0 0 150px"><span class="label">Teslim tarihi</span><input id="date" type="date"></div>
       <button class="primary" id="planBtn" type="button">Rotaları hesapla</button>
@@ -157,6 +158,7 @@
           <input id="fileIn" type="file" accept=".xlsx,.xls,.csv,.txt" hidden>
           <button type="button" id="loadOrders">Verileri oku</button>
           <button type="button" id="mapBtn" title="ERP çıktınızdaki sütunları bir kez eşleştirin">Sütunları eşleştir</button>
+          <a class="btn" id="tplLink" href="/app/vorlage/auftraege-vorlage.csv" download title="Sütun başlıkları hazır örnek dosya (CSV, Excel ile açılır)">Şablon indir (CSV)</a>
         </div>
         </div>
         <div id="hwArea" hidden>

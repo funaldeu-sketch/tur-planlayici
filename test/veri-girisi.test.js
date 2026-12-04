@@ -54,3 +54,14 @@ test('GeoNames satırlarından posta kodu tablosu oluşur', () => {
   assert.deepStrictEqual(de['50667'], [50.95, 6.95, 'Köln|Köln Altstadt']);
   assert.ok(build('NL', txt)['5154']);
 });
+
+test('Almanca şablon başlıkları (Straße, Gewicht kg) tanınır', () => {
+  const tpl = require('../server/vorlage').csv(new Date('2026-12-04T00:00:00Z'));   // BOM ve ; ayırıcı, dosya yüklemedeki gibi
+  assert.ok(tpl.startsWith('\uFEFF'));
+  const g = Core.gridToRows(Core.splitText(tpl), null);
+  assert.strictEqual(g.via, 'başlık');
+  for (const f of ['cust', 'name', 'street', 'pk', 'city', 'country', 'tur', 'kg', 'date', 'note']) assert.ok(g.map[f] != null, f + ' sütunu tanınmalı');
+  assert.strictEqual(g.rows[0].street, 'Musterstraße 1');
+  assert.strictEqual(g.rows[0].kg, '250');
+  assert.strictEqual(g.rows[0].date, '04.12.2026');
+});

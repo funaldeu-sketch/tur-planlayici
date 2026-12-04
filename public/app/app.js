@@ -164,7 +164,7 @@ function renderFleet(){
   fleet.forEach((v,i)=>{
     const tr=document.createElement('tr'); if(!v.on) tr.className='off';
     tr.innerHTML=`<td><input type="checkbox" id="von${i}"></td><td><select id="vdp${i}" style="width:auto"></select></td><td><input id="vpl${i}"></td><td class="num"><input class="cap" type="number" min="0" id="vcp${i}"></td><td><input class="drv" id="vdr${i}" placeholder="Şoför adları"></td><td><button class="ghost" type="button" aria-label="Aracı sil">✕</button></td>`;
-    const sel=tr.querySelector('#vdp'+i); depots.forEach(d=>{ const o=document.createElement('option'); o.value=d.key; o.textContent=d.key; sel.appendChild(o); }); sel.value=(depotByKey(v.depo)||depots[0]).key;
+    const sel=tr.querySelector('#vdp'+i); depots.forEach(d=>{ const o=document.createElement('option'); o.value=d.key; o.textContent=d.key; sel.appendChild(o); }); sel.value=(depotByKey(v.depo)||depots[0]||{key:""}).key;
     tr.querySelector('#von'+i).checked=v.on; tr.querySelector('#vpl'+i).value=v.plate; tr.querySelector('#vdr'+i).value=(v.drivers||[]).join(' '); tr.querySelector('#vcp'+i).value=v.cap;
     tr.querySelector('#von'+i).onchange=e=>{v.on=e.target.checked; saveFleet();};
     sel.onchange=e=>{v.depo=e.target.value; saveFleet();};
@@ -1080,10 +1080,51 @@ if(window.I18N) I18N.setData(()=>{ const a=[]; const add=v=>{ if(Array.isArray(v
   if(FT.kgReport&&Array.isArray(FT.kgReport.rows)) FT.kgReport.rows.forEach(r=>add(r[1]));
   if(plan) plan.groups.forEach(g=>g.routes.forEach(r=>add([r.label,r.name,r.driver,tourName(r)])));
   return a; });
+/* ---------- örnek veri (deneme): uydurma firma, Köln çevresinde gerçek posta kodları, sokaklar uydurma ----------
+   Konumlar önbelleğe önceden yazılır: adres servisine gidilmez, gerçek işletmeyle karışmaz. */
+const DEMO_PLZ=[['50667','Köln',50.9400,6.9550],['50672','Köln',50.9450,6.9400],['50674','Köln',50.9300,6.9400],['50733','Köln',50.9630,6.9530],
+  ['50739','Köln',50.9900,6.9100],['50823','Köln',50.9500,6.9150],['50858','Köln',50.9350,6.8300],['50937','Köln',50.9200,6.9200],['50968','Köln',50.9100,6.9650],
+  ['50999','Köln',50.8800,6.9900],['51063','Köln',50.9650,7.0100],['51103','Köln',50.9400,7.0100],['51147','Köln',50.8800,7.0600],['51373','Leverkusen',51.0300,6.9900],
+  ['50226','Frechen',50.9100,6.8100],['50354','Hürth',50.8800,6.8700],['50321','Brühl',50.8300,6.9000],['51465','Bergisch Gladbach',50.9900,7.1300]];
+const DEMO_NAMES=['Beispielmarkt','Frischmarkt Muster','Bistro Muster','Café Beispiel','Feinkost Muster','Imbiss Beispiel','Kiosk Muster','Hotel Beispiel','Kantine Muster','Bäckerei Beispiel'];
+const DEMO_DEPOT='Musterweg 1, 50829 Köln, Deutschland';
+function demoState(day){
+  let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const tourOf=lng=>lng<6.9?'WEST':lng<6.97?'MITTE':lng<7.03?'OST':'BERG';
+  const customers={}, orders=[], geoAdd={};
+  for(let k=1;k<=30;k++){ const [pk,city,la,ln]=DEMO_PLZ[(k*7)%DEMO_PLZ.length];
+    const lat=+(la+(rnd()-0.5)*0.016).toFixed(5), lng=+(ln+(rnd()-0.5)*0.024).toFixed(5);
+    const r={cust:String(9000+k), name:`${DEMO_NAMES[k%DEMO_NAMES.length]} ${k}`, street:`Musterstraße ${k}`, pk, city, country:'Deutschland', tur:tourOf(ln)};
+    customers[custKey(r)]=r; orders.push({k:custKey(r), kg:Math.round(60+rnd()*540)});
+    geoAdd[['de',pk,N(city),N(r.street)].join('|')]={lat,lng,level:'adres'}; }
+  geoAdd['depot|'+N(DEMO_DEPOT)]={lat:50.9790,lng:6.8890,level:'adres'};
+  return { tp_demo:true, tp_setup_done:'demo', tp_src:'manual',
+    tp_depots:[{key:'LAGER KÖLN',code:'LK',addr:DEMO_DEPOT,plan:true}],
+    tp_fleet3:[{depo:'LAGER KÖLN',plate:'K-XX 101',cap:3500,drivers:['FAHRER A'],on:true},{depo:'LAGER KÖLN',plate:'K-XX 102',cap:3500,drivers:['FAHRER B'],on:true},
+               {depo:'LAGER KÖLN',plate:'K-XX 103',cap:7500,drivers:['FAHRER C'],on:true},{depo:'LAGER KÖLN',plate:'K-XX 104',cap:7500,drivers:['FAHRER D'],on:true}],
+    tp_tours2:'TUR\tDEPO\n'+['WEST','MITTE','OST','BERG'].map(t=>t+'\tLAGER KÖLN').join('\n'),
+    tp_customers:customers, tp_man_orders:{[day]:orders}, tp_geo:Object.assign({},geo,geoAdd) };
+}
+const DEMO_KEYS=['tp_demo','tp_setup_done','tp_src','tp_depots','tp_fleet3','tp_tours2','tp_customers','tp_man_orders','tp_geo','tp_manual'];
+async function putState(body){
+  const r=await fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json','X-Requested-With':'app'},body:JSON.stringify(body)});
+  if(r.status===401){ location.href='/giris'; return; } if(!r.ok) throw new Error(f_('Kaydedilemedi ({0}). Tekrar deneyin.',r.status)); location.reload(); }
+// örnek veri yüklenirken mevcut değerler yedeklenir, "kendi verilerimle başla" bunları geri yükler (hesap boş değilse veri kaybolmasın)
+window.loadDemo=()=>{ if(LS.get('tp_demo',false)) return Promise.resolve();
+  const backup=Object.fromEntries(DEMO_KEYS.filter(k=>k!=='tp_demo').map(k=>[k,LS.get(k,null)]));
+  return putState({...demoState(new Date().toISOString().slice(0,10)), tp_demo_backup:backup}); };
+window.clearDemo=()=>{ const b=LS.get('tp_demo_backup',null)||{};
+  return putState({...Object.fromEntries(DEMO_KEYS.map(k=>[k, b[k]===undefined? null : b[k]])), tp_demo:null, tp_demo_backup:null}); };
+const IS_DEMO=!!LS.get('tp_demo',false);
+if(IS_DEMO && $('demoBar')){ const el=$('demoBar'), t=document.createElement('span'), b=document.createElement('button');
+  t.textContent='Örnek verilerle çalışıyorsunuz (uydurma firma, Köln çevresi). Siparişler hazır: "Rotaları hesapla"ya basın.';
+  b.type='button'; b.textContent='Kendi verilerimle başla'; b.onclick=async()=>{ if(!confirm(t_('Örnek veriler ve örnek verilerde yaptığınız tüm değişiklikler silinecek, ardından kurulum sihirbazı açılacak. Devam edilsin mi?'))) return; b.disabled=true; try{ await clearDemo(); }catch(e){ b.disabled=false; alert(e.message); } };
+  el.append(t,' ',b); el.hidden=false; }
 /* ---------- açılış ---------- */
 renderDepots(); renderFleet();
 applyFeatures(); setSrc(src);
-if(P.sampleData && depots.length){
+if(IS_DEMO && src==='manual' && manItems().length){ readOrders(); }
+else if(P.sampleData && depots.length){
   $('orderText').value=P.sampleData; lastGrid=null; readOrders(true);
   $('orderMsg').className='msg warn'; $('orderMsg').hidden=false; $('orderMsg').textContent=(P.sampleNote||'Örnek veriler yüklü.')+' '+$('orderMsg').textContent+' Kendi verinizi yapıştırıp "Verileri oku"ya basın.';
 } else { renderPlan(); $('orderMsg').className='msg warn'; $('orderMsg').hidden=false;
