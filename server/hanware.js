@@ -300,7 +300,7 @@ router.delete('/api/hanware', sameApp, auth.requireUser(true), owner, wrap(async
   res.json({ ok: true });
 }));
 
-router.get('/api/hanware/belege', sameApp, auth.requireUser(true), limit, wrap(async (req, res) => {
+router.get('/api/hanware/belege', sameApp, auth.requireUser(true), require('./abonelik').requireActive, limit, wrap(async (req, res) => {
   const d = String(req.query.datum || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) throw fail('Geçersiz tarih.', 400);
   res.json(await belege(req.user.company_id, d));

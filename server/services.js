@@ -55,9 +55,10 @@ async function forward(res, url, timeoutMs) {
   }
 }
 
+const { requireActive } = require('./abonelik');
 const router = express.Router();
 
-router.get('/api/osrm/:svc(table|route)/v1/driving/:coords', auth.requireUser(true), rateLimit, (req, res) => {
+router.get('/api/osrm/:svc(table|route)/v1/driving/:coords', auth.requireUser(true), requireActive, rateLimit, (req, res) => {
   if (!OSRM_URL) return res.status(503).json({ error: 'Rota servisi ayarlı değil' });
   const coords = req.params.coords;
   if (!validCoords(coords) || coords.split(';').length > MAX_POINTS) return res.status(400).json({ error: 'Geçersiz koordinat' });
@@ -66,7 +67,7 @@ router.get('/api/osrm/:svc(table|route)/v1/driving/:coords', auth.requireUser(tr
   forward(res, `${OSRM_URL}/${req.params.svc}/v1/driving/${coords}?${q}`, 60000);
 });
 
-router.get('/api/geocode', auth.requireUser(true), rateLimit, (req, res) => {
+router.get('/api/geocode', auth.requireUser(true), requireActive, rateLimit, (req, res) => {
   if (!GEOCODER_URL) return res.status(503).json({ error: 'Adres servisi ayarlı değil' });
   const text = String(req.query.q || '').slice(0, 300).trim();
   if (!text) return res.status(400).json({ error: 'Adres boş' });

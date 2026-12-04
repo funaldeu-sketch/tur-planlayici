@@ -18,6 +18,12 @@
   const DE = { exact: {
     // başlık ve genel
     'Firma profilindeki özel kg raporu tanımı geçersiz; genel kg raporu gösteriliyor.': 'Der firmenspezifische kg-Bericht im Firmenprofil ist ungültig; der allgemeine kg-Bericht wird angezeigt.',
+    '14 gün ücretsiz.': '14 Tage kostenlos.', 'Ödeme bilgisi gerekmez; deneme kendiliğinden ücretli pakete geçmez.': 'Keine Zahlungsdaten nötig; der Test geht nicht automatisch in ein kostenpflichtiges Paket über.',
+    'Paket seçin': 'Paket wählen', 'Deneme süreniz doldu. Planlamaya devam etmek için bir paket seçin.': 'Ihre Testphase ist abgelaufen. Wählen Sie ein Paket, um weiter zu planen.',
+    'Abonelik': 'Abonnement', 'Paketler': 'Pakete', 'Pilot müşteri: süresiz kullanım.': 'Pilotkunde: unbefristete Nutzung.',
+    'Aylık, KDV hariç. Her ay iptal edilebilir.': 'Monatspreise zzgl. MwSt., monatlich kündbar.',
+    'Online ödeme çok yakında açılacak. Verileriniz korunur.': 'Die Online-Zahlung wird in Kürze freigeschaltet. Ihre Daten bleiben erhalten.',
+    '5 araca kadar': 'bis 5 Fahrzeuge', '10 araca kadar, Hanware bağlantısı': 'bis 10 Fahrzeuge, Hanware-Anbindung', '20 araca kadar': 'bis 20 Fahrzeuge',
     'Ana sayfa': 'Startseite', 'Tur Planlayıcı': 'Tourenplaner', 'araç kapasitesine göre tur ve rota': 'Touren und Routen nach Fahrzeugkapazität',
     'Kurulum sihirbazı': 'Einrichtungsassistent', 'Hesap': 'Konto', 'Çıkış': 'Abmelden',
     'Son değişiklikler sunucuya kaydedilemedi. İnternet bağlantınızı kontrol edin; sayfa açık kaldıkça tekrar denenir.': 'Die letzten Änderungen konnten nicht gespeichert werden. Bitte Internetverbindung prüfen; solange die Seite offen ist, wird es erneut versucht.',
@@ -215,6 +221,10 @@
     'Çok fazla istek; bir dakika sonra tekrar deneyin.': 'Zu viele Anfragen; bitte in einer Minute erneut versuchen.', 'Hanware': 'Hanware',
     '(arandı / bu hafta yok)': '(angerufen / diese Woche nicht)', '(arandı / bu hafta yok işaretle)': '(als angerufen / diese Woche nicht markieren)',
   }, pat: [
+    ['Deneme sürümü: {0} gün kaldı.', 'Testphase: noch {0} Tage.'],
+    ['Deneme süreniz doldu. Verileriniz {0} tarihine kadar saklanır.', 'Ihre Testphase ist abgelaufen. Ihre Daten bleiben bis {0} gespeichert.'],
+    ['Paketiniz: {0}', 'Ihr Paket: {0}'],
+    ['Deneme sürümü {0} tarihinde bitiyor ({1} gün kaldı).', 'Die Testphase endet am {0} (noch {1} Tage).'],
     ['Tur gününde olmayanları çıkar ({0})', 'Stopps ohne Tourtag entfernen ({0})'],
     ['Sipariş hatırlatma: bugün beklenen {0} müşterinin hepsinin siparişi dosyada var.', 'Bestellerinnerung: Alle {0} heute erwarteten Kunden haben einen Auftrag in der Datei.'],
     ['Siparişi beklenen ama dosyada olmayan {0} müşteri ({1}):', '{0} erwartete Kunden ohne Auftrag in der Datei ({1}):'],

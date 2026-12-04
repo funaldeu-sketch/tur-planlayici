@@ -7,6 +7,7 @@ const services = require('./services');
 const legal = require('./legal');
 const site = require('./site');
 const hanware = require('./hanware');
+const abonelik = require('./abonelik');
 
 const PUB = path.join(__dirname, '..', 'public');
 const DEFAULT_PROFILE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'profiles', 'default.json'), 'utf8'));
@@ -59,7 +60,7 @@ app.post('/api/kayit', sameApp, async (req, res, next) => {
     await client.query('BEGIN');
     const exists = await client.query('SELECT 1 FROM users WHERE lower(email)=$1', [email]);
     if (exists.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Bu e-posta ile zaten bir hesap var. Giriş yapın.' }); }
-    const c = await client.query('INSERT INTO companies (name, profile) VALUES ($1,$2) RETURNING id', [company, DEFAULT_PROFILE]);
+    const c = await client.query('INSERT INTO companies (name, profile, plan, trial_ends) VALUES ($1,$2,$3,$4) RETURNING id', [company, DEFAULT_PROFILE, 'deneme', abonelik.trialEnd()]);
     const u = await client.query('INSERT INTO users (company_id, email, pass_hash, role) VALUES ($1,$2,$3,$4) RETURNING id',
       [c.rows[0].id, email, auth.hashPassword(password), 'owner']);
     await client.query('COMMIT');
@@ -101,6 +102,9 @@ app.get('/api/disa-aktar', auth.requireUser(true), async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+/* Abonelik durumu (hesap sayfası için) */
+app.get('/api/abonelik', auth.requireUser(true), (req, res) => { res.set('Cache-Control', 'no-store').json(req.user.account); });
+
 /* Arayüz dili */
 app.put('/api/dil', sameApp, auth.requireUser(true), async (req, res, next) => {
   try {
@@ -135,6 +139,7 @@ app.get('/uygulama', auth.requireUser(false), async (req, res, next) => {
     const boot = {
       company: { name: c.rows[0].name },
       user: { email: req.user.email, role: req.user.role, lang: req.user.lang || null },
+      account: req.user.account,
       profile: c.rows[0].profile || {},
       state,
       services: services.info(),
@@ -193,6 +198,7 @@ app.use((err, req, res, _next) => {
 const PORT = +process.env.PORT || 3000;
 if (require.main === module) {
   migrate()
+    .then(() => { abonelik.startCleanup(); })
     .then(() => app.listen(PORT, () => console.log(`Tur Planlayıcı çalışıyor: http://localhost:${PORT}`)))
     .catch(e => { console.error(e); process.exit(1); });
 }

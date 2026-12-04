@@ -3,6 +3,7 @@
   Kullanım:
     node scripts/seed-company.js --profile private/firma.json --name "Firma GmbH" --email kisi@firma.de [--password ...]
   Şifre verilmezse rastgele bir şifre üretilip ekrana yazılır (yalnız yeni kullanıcıda).
+  Bu betikle açılan firmalar 'pilot' paketindedir (deneme süresi yok). Paket değiştirmek için: scripts/paket.js
   Profil dosyaları müşteri verisi içerebilir: private/ klasöründe tutulur, depoya eklenmez.
 */
 const fs = require('fs');
@@ -23,7 +24,7 @@ const arg = n => { const i = process.argv.indexOf('--' + n); return i > 0 ? proc
     console.log(`Güncellendi: firma #${u.rows[0].company_id} (${name}), kullanıcı ${email}`);
   } else {
     const pw = arg('password') || crypto.randomBytes(9).toString('base64url');
-    const c = await pool.query('INSERT INTO companies (name, profile) VALUES ($1,$2) RETURNING id', [name, profile]);
+    const c = await pool.query('INSERT INTO companies (name, profile, plan) VALUES ($1,$2,$3) RETURNING id', [name, profile, 'pilot']);
     await pool.query('INSERT INTO users (company_id, email, pass_hash, role) VALUES ($1,$2,$3,$4)', [c.rows[0].id, email, hashPassword(pw), 'owner']);
     console.log(`Oluşturuldu: firma #${c.rows[0].id} (${name}), kullanıcı ${email}` + (arg('password') ? '' : `, şifre: ${pw}`));
   }

@@ -52,12 +52,12 @@ async function loadUser(req, _res, next) {
     const t = readCookie(req);
     if (t) {
       const r = await pool.query(
-        `SELECT u.id, u.email, u.role, u.lang, u.company_id, c.name AS company_name
+        `SELECT u.id, u.email, u.role, u.lang, u.company_id, c.name AS company_name, c.plan, c.trial_ends
            FROM sessions s
            JOIN users u ON u.id = s.user_id
            JOIN companies c ON c.id = u.company_id
           WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha(t)]);
-      if (r.rows[0]) req.user = r.rows[0];
+      if (r.rows[0]) { req.user = r.rows[0]; req.user.account = require('./abonelik').status(r.rows[0].plan, r.rows[0].trial_ends); }
     }
     next();
   } catch (e) { next(e); }

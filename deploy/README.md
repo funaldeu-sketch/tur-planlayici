@@ -46,6 +46,15 @@ docker compose exec app node scripts/seed-company.js --profile /yol/firma.json -
 
 Özel kg raporu artık kural nesnesidir (`{total, rows, rules}`); eski metin değeri geçersiz sayılır ve uygulamada uyarı çıkar. Eski profili bu sürümle yayına almadan önce güncelleyin.
 
+## Deneme süresi ve paketler
+
+Siteden kaydolan firma 14 gün deneme alır (`DENEME_GUN`). Süre bitince rota, adres ve Hanware servisleri kapanır; veriler, dışa aktarma ve hesap silme açık kalır. Paket alınmazsa firma `DENEME_SILME_GUN` (30) gün sonra tüm verisiyle silinir (Datenschutz metninde yazılı). `seed-company.js` ile açılan firmalar `pilot` paketindedir. Paketi elle değiştirmek için:
+
+```bash
+docker compose exec app node scripts/paket.js kisi@firma.de pilot      # süresiz
+docker compose exec app node scripts/paket.js kisi@firma.de deneme 14  # denemeyi 14 gün uzat
+```
+
 ## Yedek
 
 `deploy/yedek.sh` her gece 03:15'te veritabanını `VERI/yedek` klasörüne alır, dökümün tam olduğunu doğrular ve 14 gün saklar. `.env`'de `YEDEK_HEDEF` verilirse (ör. bir SFTP depolama alanı) oraya da kopyalar; bu sağlayıcı da `public/legal/datenschutz.html` ve `docs/AVV-Entwurf.md` alt işleyici listesine eklenmelidir; uzaktaki dosyalar hiç silinmez ya da değiştirilmez. `YEDEK_AGE_ALICI` verilirse uzak kopya `age` ile şifrelenir (gizli anahtar sunucuda tutulmaz). Geri yükleme komutları betiğin başında yazılı.
