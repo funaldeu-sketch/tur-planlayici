@@ -68,7 +68,10 @@ async function untranslated(p) {
     await p.fill('input[name=password]', 'kisa'); await p.click('button[type=submit]'); await p.waitForTimeout(300);
     note('kayit-hata', await untranslated(p));
     const H = { 'X-Requested-With': 'app' };
-    assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Almanca GmbH', email: 'd' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }, headers: H })).status(), 200);
+    const demail = 'd' + Date.now() + '@ornek.de';
+    assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Almanca GmbH', email: demail, password: 'sifre123456', agb: true }, headers: H })).status(), 200);
+    { const { Pool } = require('pg'); const db = new Pool({ connectionString: process.env.DATABASE_URL });   // ERP sekmesi de çevrilsin: Pro paket
+      await db.query("UPDATE companies SET plan='pro' WHERE id=(SELECT company_id FROM users WHERE email=$1)", [demail]); await db.end(); }
     // önce boş hesapta sihirbaz
     await p.goto(B + '/uygulama'); await p.waitForTimeout(800);
     for (let i = 0; i < 5; i++) {

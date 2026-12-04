@@ -34,7 +34,7 @@
       <a class="btn primary big" href="/kayit">Kostenlos testen <span aria-hidden="true">→</span></a>
       <a class="btn ghost big" href="#ablauf">So funktioniert es</a>
     </div>
-    <ul class="benefits rise" style="--ri:4"><li>Nach Nutzlast, Fahrzeit und Lieferzeiten</li><li>Excel, CSV oder direkt aus Hanware</li><li>In der Pilotphase kostenlos, ohne Installation</li></ul>
+    <ul class="benefits rise" style="--ri:4"><li>Nach Nutzlast, Fahrzeit und Lieferzeiten</li><li>Excel, CSV oder per API aus Ihrem ERP</li><li>14 Tage kostenlos testen, ohne Installation</li></ul>
   </div>
   <figure class="map rise" style="--ri:2" id="karte">
     <div class="map-status" aria-hidden="true"><span class="dot"></span><span class="txt"><span class="s1">Touren werden berechnet …</span><span class="s2">3 Touren geplant · 12 Stopps</span></span></div>
@@ -53,8 +53,8 @@
 
 <div class="ticker" aria-label="Für wen">
   <div class="track">
-    <span>Lebensmittelgroßhandel</span><span>Getränkehandel</span><span>Gastro-Belieferung</span><span>Ab etwa 5 Fahrzeugen</span><span>Ein oder mehrere Depots</span><span>Excel · CSV · Hanware</span>
-    <span aria-hidden="true">Lebensmittelgroßhandel</span><span aria-hidden="true">Getränkehandel</span><span aria-hidden="true">Gastro-Belieferung</span><span aria-hidden="true">Ab etwa 5 Fahrzeugen</span><span aria-hidden="true">Ein oder mehrere Depots</span><span aria-hidden="true">Excel · CSV · Hanware</span>
+    <span>Lebensmittelgroßhandel</span><span>Getränkehandel</span><span>Gastro-Belieferung</span><span>Ab etwa 5 Fahrzeugen</span><span>Ein oder mehrere Depots</span><span>Excel · CSV · ERP-API</span>
+    <span aria-hidden="true">Lebensmittelgroßhandel</span><span aria-hidden="true">Getränkehandel</span><span aria-hidden="true">Gastro-Belieferung</span><span aria-hidden="true">Ab etwa 5 Fahrzeugen</span><span aria-hidden="true">Ein oder mehrere Depots</span><span aria-hidden="true">Excel · CSV · ERP-API</span>
   </div>
 </div>
 
@@ -95,7 +95,7 @@
   </div>
   <div class="grid">
     <div class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 9v11"/></svg></div>
-      <h3>Aufträge einlesen</h3><p>Excel oder CSV hochladen, aus dem ERP kopieren und einfügen oder direkt aus Hanware abrufen. Spalten werden einmal zugeordnet und gemerkt.</p></div>
+      <h3>Aufträge einlesen</h3><p>Excel oder CSV hochladen, aus dem ERP kopieren und einfügen oder im Pro-Paket per API direkt aus dem ERP abrufen. Spalten werden einmal zugeordnet und gemerkt.</p></div>
     <div class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 16V7h11v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg></div>
       <h3>Touren nach Kapazität</h3><p>Fahrzeuge mit Nutzlast, Fahrer, maximale Tourdauer und Standzeit pro Stopp: die Touren passen auf den Lkw und in die Schicht.</p></div>
     <div class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
@@ -116,7 +116,7 @@
   </div>
   <div class="stepper reveal" data-stepper>
     <div class="step-tabs" role="tablist" aria-label="Ablauf">
-      <button role="tab" id="tab1" aria-controls="pane1" aria-selected="true"><span class="n">1</span><span><b>Aufträge laden</b><small>Excel, CSV, Kopieren aus dem ERP oder Hanware</small></span><i class="prog"></i></button>
+      <button role="tab" id="tab1" aria-controls="pane1" aria-selected="true"><span class="n">1</span><span><b>Aufträge laden</b><small>Excel, CSV, Kopieren aus dem ERP oder per API</small></span><i class="prog"></i></button>
       <button role="tab" id="tab2" aria-controls="pane2" aria-selected="false" tabindex="-1"><span class="n">2</span><span><b>Touren berechnen</b><small>Nach Kapazität, Fahrzeit und Lieferzeiten</small></span><i class="prog"></i></button>
       <button role="tab" id="tab3" aria-controls="pane3" aria-selected="false" tabindex="-1"><span class="n">3</span><span><b>Fahrerlisten ausgeben</b><small>Mit Navigationslink und Excel-Export</small></span><i class="prog"></i></button>
     </div>
@@ -185,29 +185,29 @@
   <div class="prices">
     <div class="price reveal">
       <h3>Start</h3><p class="amount"><b>49 €</b><span>/ Monat</span></p><p class="for">bis 5 Fahrzeuge</p>
-      <ul><li>Alle Planungsfunktionen, auch mit mehreren Depots</li><li>Import aus Excel, CSV oder Kopieren aus dem ERP</li><li>Fahrerlisten, Berichte, Excel-Export</li></ul>
-      <a class="btn ghost" href="/kayit">Kostenlos testen</a>
+      <ul><li>Automatische Touren nach Nutzlast und Fahrzeit</li><li>Mehrere Depots</li><li>Import aus Excel, CSV oder Kopieren aus dem ERP</li><li>Fahrerlisten mit Navigationslink</li></ul>
+      <a class="btn ghost" href="/kayit">14 Tage kostenlos testen</a>
     </div>
     <div class="price best reveal">
-      <p class="tag">Für Hanware-Kunden</p>
+      <p class="tag">Beliebt</p>
       <h3>Standard</h3><p class="amount"><b>149 €</b><span>/ Monat</span></p><p class="for">bis 10 Fahrzeuge</p>
-      <ul><li>Alles aus Start</li><li>Direkte Hanware-Anbindung: Aufträge per Klick abrufen</li></ul>
-      <a class="btn primary" href="/kayit">Kostenlos testen</a>
+      <ul><li>Alles aus Start</li><li>Kundenregeln: Lieferzeiten, Standzeiten, feste Touren</li><li>Wochenplanung und Bestellerinnerung</li><li>Tagesbericht, kg-Auswertung und Kosten pro Tour</li></ul>
+      <a class="btn primary" href="/kayit">14 Tage kostenlos testen</a>
     </div>
     <div class="price reveal">
       <h3>Pro</h3><p class="amount"><b>299 €</b><span>/ Monat</span></p><p class="for">bis 20 Fahrzeuge</p>
-      <ul><li>Alles aus Standard</li><li>Für größere Flotten und mehrere Standorte</li></ul>
-      <a class="btn ghost" href="/kayit">Kostenlos testen</a>
+      <ul><li>Alles aus Standard</li><li>ERP-Anbindung per API: Aufträge per Klick abrufen</li><li>Persönliche Einrichtung mit Ihren Stammdaten</li></ul>
+      <a class="btn ghost" href="/kayit">14 Tage kostenlos testen</a>
     </div>
   </div>
-  <p class="price-note reveal">Einmalige Einrichtung mit Übernahme Ihrer Stammdaten ab 290 €. Für die ersten zehn Kunden gilt der Preis zwei Jahre fest. Mehr als 20 Fahrzeuge? Sprechen Sie uns an.</p>
+  <p class="price-note reveal">Die API-Anbindung ist im Pro-Paket enthalten, sofern Ihr ERP bereits unterstützt wird. Für andere ERP-Systeme richten wir die Schnittstelle gegen eine einmalige Gebühr auf Anfrage ein. Für die ersten zehn Kunden gilt der Preis zwei Jahre fest. Mehr als 20 Fahrzeuge? Sprechen Sie uns an.</p>
 </div></section>
 
 <section id="faq"><div class="wrap narrow">
   <div class="sec-head reveal"><p class="eyebrow">Häufige Fragen</p><h2>Gut zu wissen</h2></div>
   <div class="faq">
     <details class="reveal"><summary>Muss ich etwas installieren?</summary><p>Nein. {{MARKA}} läuft im Browser, auf jedem aktuellen PC oder Laptop. Fahrer brauchen keine App: Sie bekommen ihre Tour als Liste mit Navigationslink.</p></details>
-    <details class="reveal"><summary>Funktioniert das mit meinem ERP?</summary><p>Mit jedem ERP, das Aufträge als Excel oder CSV ausgibt, oder per Kopieren und Einfügen aus der Auftragsliste. Die Spalten ordnen Sie einmal zu. Für Hanware gibt es eine direkte Anbindung.</p></details>
+    <details class="reveal"><summary>Funktioniert das mit meinem ERP?</summary><p>Mit jedem ERP, das Aufträge als Excel oder CSV ausgibt, oder per Kopieren und Einfügen aus der Auftragsliste. Die Spalten ordnen Sie einmal zu. Im Pro-Paket holen wir die Aufträge per API direkt aus Ihrem ERP; ob Ihr System schon unterstützt wird, sagen wir Ihnen auf Anfrage.</p></details>
     <details class="reveal"><summary>Kann ich die vorgeschlagenen Touren ändern?</summary><p>Ja. Stopps lassen sich zwischen Touren verschieben, Fahrzeuge und Fahrer tauschen, Tournamen und Uhrzeiten anpassen. Zeiten und Auslastung rechnen sofort neu.</p></details>
     <details class="reveal"><summary>Wo werden meine Daten gespeichert?</summary><p>Auf Servern in Deutschland. Karten, Adresssuche und Routenberechnung laufen auf eigenen Servern, für die Planung werden keine Adressen an Google oder andere US-Dienste übermittelt. Einen Auftragsverarbeitungsvertrag (AVV) stellen wir auf Anfrage bereit.</p></details>
     <details class="reveal"><summary>Was kostet die Pilotphase und wie kündige ich?</summary><p>Pilotkunden zahlen in den ersten Monaten nichts. Danach gilt der gewählte Monatspreis, monatlich kündbar. Ihr Konto und alle Daten können Sie jederzeit selbst löschen.</p></details>

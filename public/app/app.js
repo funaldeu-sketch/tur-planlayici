@@ -181,7 +181,10 @@ $('addVeh').onclick=()=>{ if(!depots.length){ alert('Önce bir depo ekleyin.'); 
 $('fleetPasteBtn').onclick=()=>{ const nf=parseFleet($('fleetPaste').value); if(nf.length){ fleet=nf; saveFleet(); $('fleetPaste').value=''; } };
 
 /* ---------- elle sipariş girişi (Excel'siz): müşteri listesi + ada göre arama ---------- */
-let src=['manual','hanware'].includes(LS.get('tp_src','file'))?LS.get('tp_src','file'):'file';
+/* ERP (Hanware) bağlantısı müşteriye özel: Pro ve pilot paketlerinde ya da profilde açıksa görünür */
+const ERP_ON=FT.hanware===true || ['pro','pilot'].includes(((BOOT.account||{}).plan)||'');
+if(!ERP_ON && $('srcHanware')){ $('srcHanware').hidden=true; $('srcHanware').style.display='none'; }
+let src=['manual',...(ERP_ON?['hanware']:[])].includes(LS.get('tp_src','file'))?LS.get('tp_src','file'):'file';
 let custList=LS.get('tp_customers',{});           // {anahtar:{cust,name,street,pk,city,country,tur}}
 let manOrders=LS.get('tp_man_orders',{});          // {tarih:[{k,kg,note}]}
 // numarasız müşteride ad + posta kodu: aynı adlı farklı şubeler (Köln, Bonn) ayrı kalır
