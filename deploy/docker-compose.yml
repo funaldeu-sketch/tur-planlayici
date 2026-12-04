@@ -58,7 +58,7 @@ services:
     image: eclipse-temurin:21-jre
     restart: unless-stopped
     working_dir: /photon
-    command: java -Xmx3g -jar /photon/photon.jar -data-dir /photon -listen-ip 0.0.0.0
+    command: java -Xmx3g -jar /photon/photon.jar serve -data-dir /photon -listen-ip 0.0.0.0
     volumes:
       - ${VERI:-/srv/tur}/photon:/photon
     networks: [ic]
