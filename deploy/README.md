@@ -9,7 +9,7 @@ ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık
 | `app` | Uygulama (Node.js) | — |
 | `db` | PostgreSQL 16, firma ve kullanıcı verisi | — |
 | `osrm` | Yol mesafesi, süre ve rota | OpenStreetMap (Geofabrik), ODbL |
-| `photon` | Adres → koordinat (`PHOTON_ULKE`, varsayılan Almanya) | OpenStreetMap (GraphHopper Photon verisi), ODbL |
+| `photon` | Adres → koordinat (`PHOTON_ULKE`: de, nl, be, lu, at; varsayılan Almanya. Veri GraphHopper ülke dökümünden, program sürümü dökümle uyumlu seçilir) | OpenStreetMap (GraphHopper Photon verisi), ODbL |
 | `caddy` | HTTPS (Let's Encrypt), sıkıştırma | — |
 | Harita dosyası | Harita görüntüsü (Protomaps, `app` üzerinden) | OpenStreetMap, ODbL |
 | Posta kodu tablosu | Posta kodu → koordinat, şehir kontrolü | GeoNames, CC BY 4.0 |

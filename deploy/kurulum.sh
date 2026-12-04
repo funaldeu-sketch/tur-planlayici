@@ -3,6 +3,7 @@
 #   cp deploy/.env.example deploy/.env && nano deploy/.env
 #   sudo bash deploy/kurulum.sh            # her şey
 #   sudo bash deploy/kurulum.sh veri       # yalnız harita/rota/posta kodu verisini yeniler (ayda bir yeterli)
+#   sudo bash deploy/kurulum.sh devam      # adres adımında yarıda kaldıysa: adres verisi + yedek + başlatma
 # Gerekenler: alan adının A kaydı bu sunucuyu göstermeli; 80 ve 443 portları açık olmalı.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -17,7 +18,7 @@ log(){ printf '\n== %s\n' "$*"; }
 paketler(){
   log "Sistem paketleri ve Docker"
   apt-get update -y
-  apt-get install -y ca-certificates curl rsync age osmium-tool unattended-upgrades ufw
+  apt-get install -y ca-certificates curl rsync age osmium-tool pbzip2 unattended-upgrades ufw
   if ! command -v docker >/dev/null; then curl -fsSL https://get.docker.com | sh; fi
   ufw allow OpenSSH; ufw allow 80/tcp; ufw allow 443/tcp; ufw --force enable
   mkdir -p "$VERI"/{postgres,osrm,harita,plz,photon,caddy,yedek}
@@ -74,12 +75,24 @@ plz(){
 }
 
 adres(){
-  log "Adres sunucusu (Photon) verisi: ${PHOTON_ULKE:-de}"
-  # Photon sürümü ile veri dosyasının uyumu kurulumda doğrulanmalı: https://github.com/komoot/photon/releases
-  local v=0.6.2 yeni="$VERI/photon-yeni"
+  local u=${PHOTON_ULKE:-de} ad
+  log "Adres sunucusu (Photon) verisi: $u"
+  case "$u" in de) ad=germany;; nl) ad=netherlands;; be) ad=belgium;; lu) ad=luxembourg;; at) ad=austria;; *) ad="$u";; esac
+  command -v pbzip2 >/dev/null || apt-get install -y pbzip2
+  # GraphHopper ülke dökümleri: https://download1.graphhopper.com/public/europe/<ülke>/ (dosya adı sürüm etiketi taşır, ör. ...-1.0-latest.tar.bz2)
+  local taban="https://download1.graphhopper.com/public/europe/$ad/" dosya etiket jar yeni="$VERI/photon-yeni"
+  dosya=$(curl -fsL "$taban" | grep -o "photon-db-[A-Za-z0-9_.-]*-latest\.tar\.bz2" | sort -u | tail -1 || true)
+  [ -n "$dosya" ] || { echo "Photon verisi bulunamadı: $taban (PHOTON_ULKE=$u)"; exit 1; }
+  etiket=$(sed -nE 's/.*-([0-9]+\.[0-9]+)-latest.*/\1/p' <<<"$dosya")
+  # Döküm sürümüyle uyumlu en yeni Photon (ör. 1.0 dökümü → photon-1.0.x.jar); etiket yoksa en yeni sürüm
+  local desen='[0-9]*\.[0-9]*'; [ -n "$etiket" ] && desen="${etiket//./\\.}"
+  jar=$(curl -fsL "https://api.github.com/repos/komoot/photon/releases?per_page=30" | grep -o "https://[^\"]*/photon-$desen\.[0-9]*\.jar" | head -1 || true)
+  [ -n "$jar" ] || { echo "Photon $etiket.x sürümü GitHub'da bulunamadı"; exit 1; }
+  echo "Veri: $taban$dosya"; echo "Program: $jar"
   rm -rf "$yeni"; mkdir -p "$yeni"
-  curl -fL -o "$yeni/photon.jar" "https://github.com/komoot/photon/releases/download/$v/photon-$v.jar"
-  curl -fL "https://download1.graphhopper.com/public/extracts/by-country-code/${PHOTON_ULKE:-de}/photon-db-${PHOTON_ULKE:-de}-latest.tar.bz2" | tar -xj -C "$yeni"
+  curl -fL -o "$yeni/photon.jar" "$jar"
+  curl -fL "$taban$dosya" | pbzip2 -cd | tar -x -C "$yeni"
+  [ -d "$yeni/photon_data" ] || { echo "Döküm beklenen photon_data klasörünü içermiyor"; exit 1; }
   rm -rf "$VERI/photon-eski"; [ -d "$VERI/photon" ] && mv "$VERI/photon" "$VERI/photon-eski"
   mv "$yeni" "$VERI/photon"
 }
@@ -101,5 +114,7 @@ baslat(){
 case "$ADIM" in
   hepsi) paketler; docker compose build app; rota; harita; plz; adres; yedek_zamanla; baslat ;;
   veri)  rota; harita; plz; adres; baslat ;;
+  devam) adres; yedek_zamanla; baslat ;;   # yarıda kalan kurulum: rota, harita ve posta kodu hazırsa yalnız adres verisi ve başlatma
+  adres) adres; baslat ;;
   *) echo "Bilinmeyen adım: $ADIM"; exit 1 ;;
 esac
