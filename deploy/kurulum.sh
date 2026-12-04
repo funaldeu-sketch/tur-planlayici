@@ -81,7 +81,10 @@ adres(){
   command -v pbzip2 >/dev/null || apt-get install -y pbzip2
   # GraphHopper ülke dökümleri: https://download1.graphhopper.com/public/europe/<ülke>/ (dosya adı sürüm etiketi taşır, ör. ...-1.0-latest.tar.bz2)
   local taban="https://download1.graphhopper.com/public/europe/$ad/" dosya etiket jar yeni="$VERI/photon-yeni"
-  dosya=$(curl -fsL "$taban" | grep -o "photon-db-[A-Za-z0-9_.-]*-latest\.tar\.bz2" | sort -u | tail -1 || true)
+  # Sürüm etiketli döküm (ör. -1.0-latest) varsa en yenisi seçilir; etiketsiz eski döküme yalnız o yoksa düşülür
+  local liste; liste=$(curl -fsL "$taban" | grep -o "photon-db-[A-Za-z0-9_.-]*-latest\.tar\.bz2" | sort -u || true)
+  dosya=$(grep -E -- "-[0-9]+\.[0-9]+-latest\.tar\.bz2$" <<<"$liste" | sort -V | tail -1 || true)
+  [ -n "$dosya" ] || dosya=$(tail -1 <<<"$liste")
   [ -n "$dosya" ] || { echo "Photon verisi bulunamadı: $taban (PHOTON_ULKE=$u)"; exit 1; }
   etiket=$(sed -nE 's/.*-([0-9]+\.[0-9]+)-latest.*/\1/p' <<<"$dosya")
   # Döküm sürümüyle uyumlu en yeni Photon (ör. 1.0 dökümü → photon-1.0.x.jar); etiket yoksa en yeni sürüm
