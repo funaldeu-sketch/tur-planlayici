@@ -70,9 +70,9 @@ async function geocode(s) {
     if (ptHit && level !== 'adres') break;
     const r0 = await photon(p); const r = r0 && { ...r0 };
     if (r) { if (level === 'adres') { const c = await pcOf(); if (c && Core.hav(r, c) > maxKm) continue;
-        if (r.props) { const mt = Core.addrMatch({ street: p.street || s.s, pk, city }, r.props); r.mt = mt;
+        if (r.props) { const mt = Core.addrMatch({ street: p.street || s.s, pk, city }, r.props, cc); r.mt = mt;
           if (mt.street && mt.place && PT && cc === 'de') { const po = Core.pkOutside(r, pk, PT); if (po && po.out) { mt.place = false; mt.pkOut = po; } }
-          if (!(mt.street && mt.place)) { if (!weakHit) { r.level = 'şüpheli'; weakHit = r; } continue; } }
+          if (!(mt.street && mt.place)) { if (!weakHit) weakHit = ptHit ? { lat: ptHit.lat, lng: ptHit.lng, level: 'şüpheli', mt, props: r.props, viaPk: true } : Object.assign(r, { level: 'şüpheli' }); continue; } }
         if (r.house === false) { if (!streetHit) { r.level = 'sokak'; streetHit = r; } continue; } }
       r.level = level; return r; } }
   return streetHit || weakHit || ptHit;
@@ -87,7 +87,7 @@ const BANDS = [[0.05, '≤50 m (doğru bina)'], [0.25, '50-250 m (doğru sokak)'
     const g = await geocode(r);
     const ref = { lat: +r.lat, lng: +r.lng }, PT = plz(r.cc || 'de'), pc = PT && PT[String(r.pk || '').replace(/\s+/g, '').slice(0, (r.cc || 'de') === 'nl' ? 4 : 5)];
     out.push({ cc: r.cc || 'de', pk: r.pk, c: r.c, level: g ? g.level : 'yok', km: g ? Core.hav(g, ref) : null,
-      house: g && g.house, mt: g && g.mt, gotPk: g && g.props && g.props.postcode, gotCity: g && g.props && (g.props.city || g.props.locality),
+      house: g && g.house, mt: g && g.mt, viaPk: g && g.viaPk, gotPk: g && g.props && g.props.postcode, gotCity: g && g.props && (g.props.city || g.props.locality),
       refPkKm: pc ? Core.hav(ref, { lat: pc[0], lng: pc[1] }) : null, gotPkKm: pc && g ? Core.hav(g, { lat: pc[0], lng: pc[1] }) : null });
     if ((i + 1) % 50 === 0) process.stderr.write(`${i + 1}/${rows.length}\n`);
   }
@@ -111,12 +111,15 @@ const BANDS = [[0.05, '≤50 m (doğru bina)'], [0.25, '50-250 m (doğru sokak)'
     const g = out.filter(o => o.cc === cc); if (!g.length) continue;
     const fl = g.filter(o => FLAG.includes(o.level)), far = g.filter(o => o.km != null && o.km > 1), farOk = far.filter(o => !FLAG.includes(o.level));
     const near = g.filter(o => o.km != null && o.km <= 0.25).length;
-    console.log(`\n${cc.toUpperCase()}: 250 m içinde ${pct(near, g.length).trim()} · "kontrol et" işaretli ${fl.length} (${pct(fl.length, g.length).trim()}) · 1 km+ sapan ${far.length}, bunlardan işaretsiz ${farOk.length} (${pct(farOk.length, g.length).trim()})`);
+    const falseAlarm = g.filter(o => FLAG.includes(o.level) && o.km != null && o.km <= 0.25).length;
+    console.log(`\n${cc.toUpperCase()}: gereksiz işaret (işaretli ama 250 m içinde) ${falseAlarm}`);
+    console.log(`${cc.toUpperCase()}: 250 m içinde ${pct(near, g.length).trim()} · "kontrol et" işaretli ${fl.length} (${pct(fl.length, g.length).trim()}) · 1 km+ sapan ${far.length}, bunlardan işaretsiz ${farOk.length} (${pct(farOk.length, g.length).trim()})`);
   }
   // 1 km'den fazla sapanlar: tek tek neden (sokak adı yazılmaz)
   const neden = o => {
     if (o.level === 'PK' || o.level === 'şehir') return 'adres bulunamadı, posta kodu/şehir merkezi kullanıldı';
     if (o.cc !== 'de' && !['PK', 'şehir'].includes(o.level)) return 'bu ülkenin adres verisi sunucuda yok, Almanya\'da benzer adres bulundu';
+    if (o.level === 'şüpheli' && o.viaPk) return `servis eşleşmeyen yer verdi (${o.gotPk || '?'} ${o.gotCity || '?'}), posta kodu merkezi kullanıldı`;
     if (o.mt && o.mt.pkOut) return `bulunan nokta posta kodu bölgesinin dışında (merkezine ${o.mt.pkOut.km.toFixed(1)} km, ${o.mt.pkOut.near} merkezine ${o.mt.pkOut.nearKm.toFixed(1)} km)`;
     if (o.mt && !o.mt.place) return `servis aynı adlı sokağı başka yerde buldu (${o.gotPk || '?'} ${o.gotCity || '?'})`;
     if (o.mt && !o.mt.street) return 'servis farklı bir sokak seçti';

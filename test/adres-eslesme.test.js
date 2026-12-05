@@ -20,3 +20,17 @@ test('posta kodu bölgesi dışına düşen nokta işaretlenir, kırsal büyük 
   assert.strictEqual(C.pkOutside({ lat: 48.86, lng: 12.90 }, '94469', T).out, false);
   assert.strictEqual(C.pkOutside({ lat: 1, lng: 1 }, '00000', T), null);
 });
+
+test('kısaltmalar, NL posta kodu harfleri, şehir önekleri ve sokak türü', () => {
+  const m = (w, g, cc) => C.addrMatch(w, g, cc);
+  assert.strictEqual(m({ street: 'St.-Martin-Str. 3', pk: '1', city: 'X' }, { street: 'Sankt-Martin-Straße' }).street, true);
+  assert.strictEqual(m({ street: 'Dr.-Müller-Str. 3', pk: '1', city: 'X' }, { street: 'Doktor-Müller-Straße' }).street, true);
+  assert.strictEqual(m({ street: 'Prof. Kurt Str. 3', pk: '1', city: 'X' }, { street: 'Professor-Kurt-Straße' }).street, true);
+  assert.strictEqual(m({ street: 'Bahnhofstr. 1', pk: '1', city: 'X' }, { street: 'Bahnhofsplatz' }).street, false, 'farklı sokak türü');
+  assert.strictEqual(m({ street: 'Bahnhofstr. 1', pk: '1', city: 'X' }, { street: 'Bahnhofsstraße' }).street, true);
+  assert.strictEqual(m({ street: 'Kerkstraat 18', pk: '5154 AP', city: 'Elshout' }, { street: 'Kerkstraat', postcode: '5154AR', city: 'Heusden' }, 'nl').place, true, 'NL: ilk 4 hane');
+  assert.strictEqual(m({ street: 'X 1', pk: '61350', city: 'Bad Homburg' }, { postcode: '36251', city: 'Bad Hersfeld' }).place, false);
+  assert.strictEqual(m({ street: 'X 1', pk: '53757', city: 'St. Augustin' }, { postcode: '53754', city: 'Sankt Augustin' }).place, true);
+  assert.strictEqual(m({ street: 'X 1', pk: '51465', city: 'Bergisch Gladbach' }, { postcode: '51469', city: 'Bergisch Gladbach' }).place, true);
+  assert.strictEqual(m({ street: 'X 1', pk: '47137', city: 'Duisburg-Meiderich/Beeck' }, { postcode: '47138', city: 'Duisburg' }).place, true);
+});
