@@ -31,7 +31,7 @@ function streetVariants(st) { st = String(st || '').trim(); if (!st) return [];
   return [...new Set(out.filter(Boolean))]; }
 
 const cache = new Map();
-let down = 0;
+let down = 0; const downWhy = {}, rejected = {};
 async function photon(p) {
   const q = p.q || [p.street, [p.postalcode, p.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const key = q + '|' + (p.countrycodes || '');
@@ -39,13 +39,14 @@ async function photon(p) {
   let res = null;
   try {
     const u = `${GEO}/api?${new URLSearchParams({ q, limit: '1', lang: 'de' })}`;
-    let r; try { r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(); }
+    let r; try { r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (r.status >= 500 || r.status === 429) throw new Error(); }
     catch (e) { await new Promise(ok => setTimeout(ok, 1500)); r = await fetch(u, { signal: AbortSignal.timeout(15000) }); }   // bir kez yeniden dene
+    if (r.status >= 400 && r.status < 500 && r.status !== 429) { rejected[r.status] = (rejected[r.status] || 0) + 1; cache.set(key, null); return null; }   // sorgu reddedildi, servis çalışıyor (uygulama da böyle davranır)
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json(); const f = j.features && j.features[0];
     if (f && !(p.countrycodes && f.properties && f.properties.countrycode && f.properties.countrycode.toLowerCase() !== String(p.countrycodes).toLowerCase()))
       { const pr = f.properties || {}; res = { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], house: pr.type ? (pr.type === 'house' || !!pr.housenumber) : undefined, props: pr }; }
-  } catch (e) { down++; }
+  } catch (e) { down++; downWhy[e.message || e.name] = (downWhy[e.message || e.name] || 0) + 1; }
   cache.set(key, res); return res;
 }
 
@@ -73,7 +74,7 @@ async function geocode(s) {
     const r0 = await photon(p); const r = r0 && { ...r0 };
     if (r) { if (level === 'adres') { const c = await pcOf(); if (c && Core.hav(r, c) > maxKm) continue;
         if (r.props) { const mt = Core.addrMatch({ street: p.street || s.s, pk, city }, r.props, cc); r.mt = mt;
-          if (mt.street && mt.place && PT && cc === 'de') { const po = Core.pkOutside(r, pk, PT); if (po && po.out) { mt.place = false; mt.pkOut = po; } }
+          if (mt.street && mt.place && !mt.pkExact && PT && cc === 'de') { const po = Core.pkOutside(r, pk, PT); if (po && po.out) { mt.place = false; mt.pkOut = po; } }
           if (!(mt.street && mt.place)) { if (!weakHit) weakHit = (ptHit && !(mt.place && !mt.pkOut)) ? { lat: ptHit.lat, lng: ptHit.lng, level: 'şüpheli', mt, props: r.props, viaPk: true, svc: { lat: r.lat, lng: r.lng } } : Object.assign(r, { level: 'şüpheli' }); continue; } }
         if (r.house === false) { if (!streetHit) { r.level = 'sokak'; streetHit = r; } continue; } }
       r.level = level; return r; } }
@@ -94,7 +95,8 @@ const BANDS = [[0.05, '≤50 m (doğru bina)'], [0.25, '50-250 m (doğru sokak)'
       refPkKm: pc ? Core.hav(ref, { lat: pc[0], lng: pc[1] }) : null, gotPkKm: pc && g ? Core.hav(g, { lat: pc[0], lng: pc[1] }) : null });
     if ((i + 1) % 50 === 0) process.stderr.write(`${i + 1}/${rows.length}\n`);
   }
-  if (down) console.log(`UYARI: adres sunucusuna ${down} istek başarısız oldu (${GEO}). Aşağıdaki oranlar olduğundan düşük görünebilir; ölçümü tekrarlayın.`);
+  if (Object.keys(rejected).length) console.log(`Bilgi: adres sunucusu ${Object.values(rejected).reduce((x, y) => x + y, 0)} sorguyu reddetti (${JSON.stringify(rejected)}); bunlar sonuç yok sayıldı, diğer yazımlar denendi.`);
+  if (down) console.log(`UYARI: adres sunucusuna ${down} istek başarısız oldu (${GEO}; ${JSON.stringify(downWhy)}). Aşağıdaki oranlar olduğundan düşük görünebilir; ölçümü tekrarlayın.`);
   const pct = (a, b) => b ? (100 * a / b).toFixed(1).padStart(5) + ' %' : '   - ';
   for (const cc of ['tümü', ...new Set(out.map(o => o.cc))]) {
     const g = out.filter(o => cc === 'tümü' || o.cc === cc); if (!g.length) continue;

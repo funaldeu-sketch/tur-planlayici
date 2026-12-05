@@ -514,7 +514,7 @@ function addrMatch(want, got, cc){
   const pa=norm(want.pk), pb=norm(got.postcode);
   const ca=placeKey(want.city), cands=[got.city,got.locality,got.district,got.county].map(placeKey).filter(Boolean);
   const place=(!!pa && !!pb && pa===pb) || (!!ca && cands.some(c=>c===ca||(c.length>=5&&ca.length>=5&&(c.startsWith(ca)||ca.startsWith(c)))));
-  return {street, place: (pb || cands.length) ? place : true}; }
+  return {street, place: (pb || cands.length) ? place : true, pkExact: !!pa && pa===pb}; }
 // Bulunan nokta posta kodu bölgesinin dışında mı? Bölge sınırı yok, posta kodu merkezleri var:
 // nokta kendi PK merkezine 3 km'den uzak ve başka bir PK merkezine 2,5 kat daha yakınsa dışarıda sayılır (kırsal büyük PK'larda yanlış alarm vermez)
 function pkOutside(pt, pk, table){
