@@ -146,7 +146,7 @@
     'Koordinat bulunamazsa ya da yanlışsa Google Maps\'te yeri sağ tıklayıp koordinatı kopyalayın ve "enlem, boylam" olarak yazın. Program bunu o müşteri için hatırlar.': 'Fehlt die Koordinate oder ist sie falsch: In Google Maps mit Rechtsklick die Koordinate kopieren und als „Breite, Länge“ eintragen. Das Programm merkt sie sich für diesen Kunden.',
     'en yakın': 'nächstes', 'Adresine en yakın depo olarak atandı': 'Als nächstgelegenes Depot zugeordnet', 'Tur listede yok': 'Tour nicht in Liste', 'İlk durak': 'Erster Stopp',
     'Ödeme notu: planlamada yok sayıldı': 'Zahlungshinweis: in der Planung ignoriert', 'Sabit tur': 'Feste Tour', 'Konum yok': 'Kein Standort', 'şehir': 'Ort',
-    'Şehir merkezi (adres bulunamadı)': 'Ortsmitte (Adresse nicht gefunden)', 'Posta kodu merkezi (adres bulunamadı)': 'PLZ-Mitte (Adresse nicht gefunden)', 'kayıt': 'gespeichert', 'Kayıtlı konum': 'Gespeicherter Standort',
+    'Şehir merkezi (adres bulunamadı)': 'Ortsmitte (Adresse nicht gefunden)', 'Posta kodu merkezi (adres bulunamadı)': 'PLZ-Mitte (Adresse nicht gefunden)', 'Ev numarası bulunamadı, konumu kontrol edin': 'Hausnummer nicht gefunden, Standort prüfen', 'kayıt': 'gespeichert', 'Kayıtlı konum': 'Gespeicherter Standort',
     'adres': 'Adresse', 'posta kodu': 'PLZ', 'manuel': 'manuell',
     'Müşteri kendisi alıyor': 'Selbstabholung', 'varmadan önce aranacak': 'vor Ankunft anrufen', 'Kısa turlar': 'Kurze Touren',
     'Harita ve yol verisi © OpenStreetMap katkıcıları. Posta kodu verisi: GeoNames (CC BY 4.0).': 'Karten- und Straßendaten © OpenStreetMap-Mitwirkende. PLZ-Daten: GeoNames (CC BY 4.0).',
@@ -234,6 +234,7 @@
     'Çok fazla istek; bir dakika sonra tekrar deneyin.': 'Zu viele Anfragen; bitte in einer Minute erneut versuchen.', 'Hanware': 'Hanware',
     '(arandı / bu hafta yok)': '(angerufen / diese Woche nicht)', '(arandı / bu hafta yok işaretle)': '(als angerufen / diese Woche nicht markieren)',
   }, pat: [
+    ['{0}: yeni konum kaydedildi. Rotayı güncellemek için yeniden planlayın.', '{0}: neuer Standort gespeichert. Für eine aktualisierte Route bitte neu planen.'],
     ['Deneme sürümü: {0} gün kaldı.', 'Testphase: noch {0} Tage.'],
     ['Deneme süreniz doldu. Verileriniz {0} tarihine kadar saklanır.', 'Ihre Testphase ist abgelaufen. Ihre Daten bleiben bis {0} gespeichert.'],
     ['Paketiniz: {0}', 'Ihr Paket: {0}'],

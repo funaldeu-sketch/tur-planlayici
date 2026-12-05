@@ -63,6 +63,9 @@ tr.off td{color:var(--muted)}
 #map{height:520px;border-radius:6px;border:1px solid var(--line);background:var(--panel)}
 @media (max-width:600px){#map{height:380px}}
 .pin{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font:600 11px var(--f-mono);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.pin.dot{width:14px;height:14px;background:#5d6b78;border-width:2px}
+.pin.warn{outline:3px solid #e0a100;outline-offset:1px}
+.leaflet-marker-draggable{cursor:move}
 .depot-pin{width:20px;height:20px;background:#17212b;border:3px solid #e0a100}
 .tours{display:grid;gap:14px}
 .tour{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:6px;padding:14px;display:grid;gap:10px;min-width:0}
