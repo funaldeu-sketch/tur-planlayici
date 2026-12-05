@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de" data-dil="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anmelden · {{MARKA}}</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/vendor/fonts/barlow-condensed/600.css">
+<link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/400.css">
+<link rel="stylesheet" href="/vendor/fonts/ibm-plex-sans/600.css">
+<link rel="stylesheet" href="/site/site.css">
+</head>
+<body class="konto">
+<header class="top"><div class="wrap">
+  <a class="brand" href="/">{{LOGO}}{{MARKA}}</a>
+  <nav class="links" aria-label="Hauptnavigation">
+    <a class="btn primary" href="/kayit">Kostenlos testen</a>
+  </nav>
+</div></header>
+<main class="konto-main"><div class="wrap">
+<form class="konto-card" data-api="/api/giris" novalidate>
+  <p class="eyebrow">Anmelden</p>
+  <h1>Willkommen zurück</h1>
+  <p class="muted">Melden Sie sich bei Ihrem Konto an.</p>
+  <p class="hinweis" id="silindi" hidden>Ihr Konto wurde gelöscht.</p>
+  <script>if(/silindi=1/.test(location.search)) document.getElementById('silindi').hidden=false;</script>
+  <label for="email">E-Mail</label>
+  <input id="email" name="email" type="email" autocomplete="username" required>
+  <label for="password">Passwort</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required>
+  <button type="submit" class="btn primary big">Anmelden <span>→</span></button>
+  <div class="err" role="alert"></div>
+  <p class="alt">Noch kein Konto? <a href="/kayit">Firmenkonto erstellen</a></p>
+</form>
+</div></main>
+<footer><div class="wrap">
+  <span>© {{JAHR}} {{MARKA}}</span>
+  <nav aria-label="Rechtliches"><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a><a href="/agb">AGB</a></nav>
+</div></footer>
+<script src="/app/i18n.js"></script>
+<script src="/static/auth.js"></script>
+</body>
+</html>

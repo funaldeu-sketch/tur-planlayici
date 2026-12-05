@@ -127,8 +127,26 @@ async function start(port, env) {
         assert.deepStrictEqual(errs, []);
         await r.close();
       } }
-    // 6. giriş ve kayıt sayfasından ana sayfaya bağlantı
-    for (const u of ['/giris', '/kayit']) assert.ok((await (await fetch(B1 + u)).text()).includes('<a href="/">'), u);
+    // 6. giriş ve kayıt: sitenin başlık/altlığı, ana sayfaya bağlantı, yalnız Almanca (TR seçeneği yok, Türkçe tercih çerezi yok sayılır)
+    for (const u of ['/giris', '/kayit']) {
+      const html = await (await fetch(B1 + u)).text();
+      assert.ok(html.includes('class="brand" href="/"') && html.includes('/site/site.css') && html.includes('<footer>'), u + ': site tasarımı');
+      assert.ok(!/data-dil-secici|\{\{/.test(html), u + ': dil seçici ya da doldurulmamış yer tutucu olmamalı');
+      for (const w of [1280, 375]) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, locale: 'tr-TR' });
+        await ctx.addCookies([{ name: 'dil', value: 'tr', url: B1 }]);
+        const r = await ctx.newPage(); const errs = []; r.on('pageerror', e => errs.push(e.message));
+        await r.goto(B1 + u); await r.waitForTimeout(300);
+        const txt = await r.locator('body').innerText();
+        assert.ok(!/Giriş yap|Hesap oluştur|Şifre|E-posta/.test(txt), u + ': Türkçe metin olmamalı');
+        assert.strictEqual(await r.locator('.dil-btn').count(), 0, u + ': TR/DE düğmesi olmamalı');
+        assert.strictEqual(await r.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, u + ': yatay kaydırma olmamalı');
+        if (u === '/kayit') { await r.fill('input[name=company]', 'X GmbH'); await r.fill('input[name=email]', 'x@ornek.de');
+          await r.fill('input[name=password]', 'kisa12'); await r.fill('input[name=password2]', 'baska12'); await r.click('button[type=submit]'); await r.waitForTimeout(300);
+          assert.match(await r.locator('.err').innerText(), /stimmen nicht überein|Passw/i, 'hata mesajı Almanca olmalı'); }
+        assert.deepStrictEqual(errs, []); await ctx.close();
+      }
+    }
     console.log('site e2e: tamam');
   } finally { await browser.close(); a1.kill(); a2.kill(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -61,7 +61,7 @@ async function untranslated(p) {
     const dialogs = []; p.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
     // girişten önce: tarayıcı dili Almanca → sayfalar Almanca
     await p.goto(B + '/giris'); note('giris', await untranslated(p));
-    assert.strictEqual(await p.locator('h1').innerText(), 'Tourenplaner');
+    assert.strictEqual(await p.locator('h1').innerText(), 'Willkommen zurück');
     assert.ok(!/Abfahrt/.test(await p.locator('body').innerText()));
     await p.goto(B + '/kayit'); note('kayit', await untranslated(p));
     await p.fill('input[name=company]', 'Almanca GmbH'); await p.fill('input[name=email]', 'de' + Date.now() + '@ornek.de');
