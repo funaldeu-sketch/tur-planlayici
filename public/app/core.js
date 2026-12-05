@@ -489,6 +489,25 @@ function kgReport(stops, K){
     if(m) m.add.forEach(k=>{ if(k in c) c[k]+=kg; }); });
   return K.rows.map(([k,label])=>[String(label==null?k:label), c[k]||0]);
 }
-return {kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,gridToRows,groupStops,hav,solve};
+// Adres servisinin bulduğu yer, aranan adresle uyuşuyor mu? (sokak adı + posta kodu ya da şehir)
+// "Hagenauerstr." = "Hagenauer Straße", "Bahnhof Str." = "Bahnhofstraße"; yazım ve boşluk farkı sayılmaz
+function streetKey(s){ return String(s||'').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue')
+  .replace(/\d.*$/,'').replace(/strasse|str\b\.?|str\./g,'').replace(/[^a-z]/g,''); }
+function placeKey(s){ return String(s||'').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').split(/[\s\/,(-]/)[0].replace(/[^a-z]/g,''); }
+function addrMatch(want, got){
+  const a=streetKey(want.street), b=streetKey(got.street||got.name);
+  const street=!b ? true : !a ? false : (a===b || (a.length>=5 && b.length>=5 && (a.includes(b)||b.includes(a))));
+  const pa=String(want.pk||'').replace(/\s/g,'').toUpperCase(), pb=String(got.postcode||'').replace(/\s/g,'').toUpperCase();
+  const ca=placeKey(want.city), cands=[got.city,got.locality,got.district,got.county].map(placeKey).filter(Boolean);
+  const place=(!!pa && !!pb && (pa===pb || (pa.length>=4 && pb.startsWith(pa.slice(0,4)) && pa.length<5))) || (!!ca && cands.some(c=>c===ca||c.startsWith(ca)||ca.startsWith(c)));
+  return {street, place: (pb || cands.length) ? place : true}; }
+// Bulunan nokta posta kodu bölgesinin dışında mı? Bölge sınırı yok, posta kodu merkezleri var:
+// nokta kendi PK merkezine 3 km'den uzak ve başka bir PK merkezine 2,5 kat daha yakınsa dışarıda sayılır (kırsal büyük PK'larda yanlış alarm vermez)
+function pkOutside(pt, pk, table){
+  const own=table && table[pk]; if(!own) return null;
+  const d0=hav(pt,{lat:own[0],lng:own[1]}); if(d0<=3) return {out:false, km:d0};
+  let dn=Infinity, near=null; for(const k in table){ if(k===pk) continue; const e=table[k]; if(Math.abs(e[0]-pt.lat)>0.3) continue; const d=hav(pt,{lat:e[0],lng:e[1]}); if(d<dn){ dn=d; near=k; } }
+  return {out: d0>2.5*dn, km:d0, near, nearKm:dn}; }
+return {addrMatch,pkOutside,streetKey,kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,gridToRows,groupStops,hav,solve};
 })();
 if(typeof module!=='undefined') module.exports=Core;

@@ -15,7 +15,9 @@ const demoPlz = {}; for (const m of src.match(/const DEMO_PLZ=\[[\s\S]*?\]\];/)[
 demoPlz['50829'] = [50.979, 6.889, 'Köln'];
 
 const queries = [];
-const STREET_ONLY = /Musterstr(?:aße|\.)\s*3(?!\d)/;   // 3 numaralı müşteri: servis yalnız sokağı bulur
+const STREET_ONLY = /Muster\s?str(?:aße|\.)\s*3(?!\d)/i;   // 3 numaralı müşteri: servis yalnız sokağı bulur
+const WRONG_PLACE = /Muster\s?str(?:aße|\.)\s*5(?!\d)/i;   // 5 numaralı müşteri: servis aynı adlı sokağı başka posta kodunda bulur
+const FLAGS = /Ev numarası bulunamadı|Hausnummer nicht gefunden|Adres tam eşleşmedi|Adresse nicht eindeutig/g;
 const mock = http.createServer((req, res) => {
   res.setHeader('content-type', 'application/json');
   const m = req.url.match(/^\/(table|route)\/v1\/driving\/([^?]+)/);
@@ -27,9 +29,11 @@ const mock = http.createServer((req, res) => {
   if (req.url.startsWith('/api?')) {
     const q = new URL(req.url, 'http://x').searchParams.get('q'); queries.push(q);
     const pk = (q.match(/\b(\d{5})\b/) || [])[1], c = demoPlz[pk] || [50.94, 6.95];
-    const street = STREET_ONLY.test(q);
-    return res.end(JSON.stringify({ features: [{ geometry: { coordinates: [c[1] + 0.002, c[0] + 0.001] },
-      properties: street ? { countrycode: 'DE', type: 'street', name: 'Musterstraße' } : { countrycode: 'DE', type: 'house', housenumber: '1' } }] }));
+    const street = STREET_ONLY.test(q), wrong = WRONG_PLACE.test(q);
+    const props = street ? { countrycode: 'DE', type: 'street', name: 'Musterstraße' }
+      : wrong ? { countrycode: 'DE', type: 'house', housenumber: '5', street: 'Musterstraße', postcode: '99999', city: 'Anderswo' }
+      : { countrycode: 'DE', type: 'house', housenumber: '1', street: 'Musterstraße', postcode: pk, city: c[2] || 'Köln' };
+    return res.end(JSON.stringify({ features: [{ geometry: { coordinates: [c[1] + 0.002, c[0] + 0.001] }, properties: props }] }));
   }
   res.statusCode = 404; res.end('{}');
 });
@@ -62,8 +66,9 @@ const mock = http.createServer((req, res) => {
     await p.waitForTimeout(800);
     assert.ok(queries.length >= 30, 'adresler servisten aranmalı: ' + queries.length);
     const flagged = await p.locator('#stopRows').innerText();
-    assert.strictEqual((flagged.match(/Ev numarası bulunamadı|Hausnummer nicht gefunden/g) || []).length, 1, 'yalnız bir durak işaretli olmalı');
-    assert.strictEqual(await p.locator('#map .pin.warn').count(), 1, 'haritada bir iğne sarı halkalı olmalı');
+    assert.strictEqual((flagged.match(/Ev numarası bulunamadı|Hausnummer nicht gefunden/g) || []).length, 1, 'ev no bulunamayan tek durak işaretli olmalı');
+    assert.strictEqual((flagged.match(/Adres tam eşleşmedi|Adresse nicht eindeutig/g) || []).length, 1, 'başka yerde bulunan durak işaretli olmalı');
+    assert.strictEqual(await p.locator('#map .pin.warn').count(), 2, 'haritada iki iğne sarı halkalı olmalı');
 
     // iğneyi sürükle → konum firma genelinde kaydedilir
     const pin = p.locator('#map .pin.warn').first(); await pin.scrollIntoViewIfNeeded();
@@ -77,7 +82,7 @@ const mock = http.createServer((req, res) => {
     assert.strictEqual(Object.keys(man).length, 1, 'sürüklenen konum sunucuda saklanmalı');
     const rows = await p.locator('#stopRows').innerText();
     assert.strictEqual((rows.match(/Manuel konum|Manuell/g) || []).length, 1, 'sürüklenen durak elle konumlu görünmeli');
-    assert.ok(!/Ev numarası bulunamadı|Hausnummer nicht gefunden/.test(rows), 'düzeltilen durakta işaret kalmamalı');
+    assert.ok((rows.match(FLAGS) || []).length <= 1, 'düzeltilen durakta işaret kalmamalı');
     // geri al: önceki konum ve işaret geri gelir
     const pin2 = p.locator('#map .pin.dot').first(); const b2 = await pin2.boundingBox();
     const before = await p.evaluate(() => JSON.stringify(window.__BOOT.state.tp_manual || {}));
@@ -96,7 +101,7 @@ const mock = http.createServer((req, res) => {
     await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
     await p.click('#planBtn'); await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 }); await p.waitForTimeout(600);
     assert.ok(queries.length > n0, 'eski önbellek kayıtları yeniden aranmalı');
-    assert.strictEqual(await p.locator('#map .pin.warn').count(), 1, 'yeniden aramada işaret gelmeli');
+    assert.strictEqual(await p.locator('#map .pin.warn').count(), 2, 'yeniden aramada işaret gelmeli');
     assert.deepStrictEqual(errs, []);
     console.log('ADRES KONTROL E2E: tamam');
   } finally { if (br) await br.close(); if (app) app.kill(); mock.close(); restore(); }
