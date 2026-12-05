@@ -42,8 +42,8 @@ app.get('/saglik', async (_req, res) => {
 
 app.use(site.router);
 app.use(vorlage.router);
-app.get('/giris', (req, res) => req.user ? res.redirect('/uygulama') : res.sendFile(path.join(PUB, 'giris.html')));
-app.get('/kayit', (req, res) => req.user ? res.redirect('/uygulama') : res.sendFile(path.join(PUB, 'kayit.html')));
+app.get('/giris', (req, res) => req.user ? res.redirect('/uygulama') : res.type('html').send(site.konto('giris')));
+app.get('/kayit', (req, res) => req.user ? res.redirect('/uygulama') : res.type('html').send(site.konto('kayit')));
 app.get('/cikis', async (req, res, next) => {
   try { await auth.destroySession(req, res); res.redirect('/giris'); } catch (e) { next(e); }
 });
@@ -92,7 +92,7 @@ app.post('/api/giris', sameApp, async (req, res, next) => {
 const APP_HTML = fs.readFileSync(path.join(PUB, 'app', 'index.html'), 'utf8');
 const safeJson = o => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
-app.get('/hesap', auth.requireUser(false), (_req, res) => { res.set('Cache-Control', 'no-store'); res.sendFile(path.join(PUB, 'hesap.html')); });
+app.get('/hesap', auth.requireUser(false), (_req, res) => { res.set('Cache-Control', 'no-store'); res.type('html').send(site.konto('hesap')); });
 
 /* Veri taşınabilirliği (DSGVO Art. 20): firmanın tüm verisi tek JSON */
 app.get('/api/disa-aktar', auth.requireUser(true), async (req, res, next) => {

@@ -13,7 +13,9 @@
   const BOOT = window.__BOOT || {};
   const ck = (document.cookie.match(/(?:^|;\s*)dil=(tr|de)/) || [])[1];
   const nav = (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'tr';
-  const lang = (BOOT.user && BOOT.user.lang) || ck || nav;
+  // Sayfa dili sabitlenmişse (<html data-dil="de">: giriş, kayıt, hesap) seçim ve tercih yok sayılır
+  const fixed = document.documentElement.getAttribute('data-dil');
+  const lang = fixed === 'de' || fixed === 'tr' ? fixed : (BOOT.user && BOOT.user.lang) || ck || nav;
 
   const DE = { exact: {
     // başlık ve genel
