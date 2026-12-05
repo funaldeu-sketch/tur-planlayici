@@ -465,7 +465,7 @@ function renderStops(){
     if(s.unknown) tags.push(['first','Tur listede yok']);
     if(s.issues&&s.issues.length) tags.push(['bad','Adres: '+s.issues.map(x=>x.text).join(', ')]);
     if(s.reason) tags.push(['ex',s.reason]); if(s.first) tags.push(['first','İlk durak']); if(s.offDay) tags.push(['bad','Tur günü değil (normal günü: '+s.offDay+')']); if(s.noteInfo&&s.noteInfo.length) tags.push(['first','Not: '+s.noteInfo.join(', ')]); else { if(s.deadline!=null) tags.push(['first','En geç '+clock(s.deadline)]); if(s.open!=null) tags.push(['first','Açılış '+clock(s.open)]); } if(s.svcMin!=null) tags.push(['','Durak süresi '+s.svcMin+' dk']); if(s.noteIgnored&&s.noteIgnored.length) tags.push(['','Ödeme notu: planlamada yok sayıldı']); if(s.altAddr) tags.push(['first','Teslim adresi nottan: '+s.pk+' '+s.city]); if(s.fixed && s.include) tags.push(['','Sabit tur']);
-    if(s.geo==='yok') tags.push(['bad','Konum yok']); else if(s.geo==='manuel') tags.push(['','Manuel konum']); else if(s.geo==='şehir') tags.push(['bad','Şehir merkezi (adres bulunamadı)']); else if(s.geo==='PK') tags.push(['first','Posta kodu merkezi (adres bulunamadı)']); else if(s.geo==='sokak') tags.push(['first','Ev numarası bulunamadı, konumu kontrol edin']); else if(s.geo==='kayıt') tags.push(['','Kayıtlı konum']);
+    if(s.geo==='yok') tags.push(['bad','Konum yok']); else if(s.geo==='manuel') tags.push(['','Manuel konum']); else if(s.geo==='şehir') tags.push(['bad','Şehir merkezi (adres bulunamadı)']); else if(s.geo==='PK') tags.push(['first','Posta kodu merkezi (adres bulunamadı)']); else if(s.geo==='sokak') tags.push(['first','Ev numarası bulunamadı, konumu kontrol edin']); else if(s.geo==='şüpheli') tags.push(['bad','Adres tam eşleşmedi, konumu kontrol edin']); else if(s.geo==='kayıt') tags.push(['','Kayıtlı konum']);
     tags.forEach(([c,t])=>{ const sp=document.createElement('span'); sp.className='tag '+c; sp.textContent=t; stt.appendChild(sp); stt.append(' '); });
     const cb=tr.querySelector('#inc'+i); cb.checked=s.include; cb.onchange=()=>{ s.include=cb.checked; renderStops(); };
     const ll=tr.querySelector('#ll'+i); if(s.lat!=null) ll.value=`${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`;
@@ -498,7 +498,7 @@ async function photon(params){
       if(params.countrycodes && f.properties && f.properties.countrycode && f.properties.countrycode.toLowerCase()!==String(params.countrycodes).toLowerCase()) return null;
       const pr=f.properties||{};
       // house=false: servis sokağı buldu ama ev numarasını bulamadı (nokta sokak ortasında olabilir)
-      return {lat:f.geometry.coordinates[1], lng:f.geometry.coordinates[0], house: pr.type? (pr.type==='house' || !!pr.housenumber) : undefined}; } }catch(e){}
+      return {lat:f.geometry.coordinates[1], lng:f.geometry.coordinates[0], house: pr.type? (pr.type==='house' || !!pr.housenumber) : undefined, props:pr}; } }catch(e){}
   geoState.down=true; throw new Error('GEO_DOWN');
 }
 async function geocodeStop(s, offline){
@@ -523,10 +523,10 @@ async function geocodeStop(s, offline){
   // 19.11.2026: önbellek sürümü v2 (adres temizliği + posta kodu kontrolü; eski hatalı konumlar yeniden aranır)
   const key=[s.cc,pk,N(city),N(s.street)].join('|');
   // Kendi adres sunucumuzda ev numarası bilgisi olmayan eski 'adres' kayıtları bayat sayılır (işaret alabilmeleri için yeniden aranır)
-  if(geo[key] && !(SV.geocode && geo[key].level==='adres' && geo[key].house===undefined)) return geo[key];
+  if(geo[key] && !(SV.geocode && geo[key].level==='adres' && (geo[key].house===undefined || geo[key].m===undefined))) return geo[key];
   const city0=city.split(/\s*[\/,]\s*/)[0].trim()||city;           // "Köln/Mülheim", "Köln / Ehrenfeld" → "Köln"
   const tries=[];
-  for(const st of streetVariants(s.street)) tries.push([{street:st,postalcode:pk,city:city0,countrycodes:s.cc},'adres'],[{street:st,city:city0,countrycodes:s.cc},'adres'],[{q:`${st}, ${pk} ${city}`},'adres']);
+  for(const st of streetVariants(s.street)) tries.push([{street:st,postalcode:pk,city:city0,countrycodes:s.cc},'adres'],[{street:st,city:city0,countrycodes:s.cc},'adres'],[{q:`${st}, ${pk} ${city}`,countrycodes:s.cc},'adres']);
   tries.push([{postalcode:pk,city,countrycodes:s.cc},'PK'],[{q:`${pk} ${city}`,countrycodes:s.cc},'PK'],[{postalcode:pk,countrycodes:s.cc},'PK']);
   if(pk4!==pk) tries.push([{postalcode:pk4,countrycodes:s.cc},'PK']);
   tries.push([{city,countrycodes:s.cc},'şehir'],[{q:`${pk} ${city}`},'PK'],[{q:city},'şehir']); // son çare: ülke kodu yanlış girilmiş olabilir
@@ -534,13 +534,21 @@ async function geocodeStop(s, offline){
   if(offline) return ptHit;
   const pkKey=['pkc',s.cc,pk].join('|'), maxKm=s.cc==='de'?12:20;
   const pcOf=async()=>{ if(ptHit) return ptHit; if(geo[pkKey]===undefined){ geo[pkKey]=(await nominatim({postalcode:pk,countrycodes:s.cc}))||null; } return geo[pkKey]; };
-  let streetHit=null; const keep=r=>{ geo[key]=r; LS.set('tp_geo',geo); return r; };
+  let streetHit=null, weakHit=null; const keep=r=>{ geo[key]=r; LS.set('tp_geo',geo); return r; };
   for(const [p,level] of tries){
-    if(level!=='adres' && streetHit) return keep(streetHit);   // sokak ortası, posta kodu merkezinden iyidir
+    if(level!=='adres' && (streetHit||weakHit)) return keep(streetHit||weakHit);   // sokak ortası, posta kodu merkezinden iyidir
     if(ptHit && level!=='adres') break; const r=await nominatim(p);
     if(r){ if(level==='adres'){ const pc=await pcOf(); if(pc && Core.hav(r,pc)>maxKm) continue;
+        // sokak adı ya da yer (PK/şehir) uyuşmuyorsa başka bir yer bulunmuş olabilir: diğer yazımlar denenir, en son işaretli kullanılır
+        if(r.props){ const mt=Core.addrMatch({street:p.street||s.street, pk, city}, r.props, s.cc); r.m=mt.street&&mt.place;
+          if(r.m && PT && s.cc==='de'){ const po=Core.pkOutside(r, pk, PT); if(po && po.out) r.m=false; }   // posta kodu bölgesinin dışına düştü
+          if(!r.m){ delete r.props;
+            // uyuşmayan sonuç 12 km'ye kadar uzakta olabilir; posta kodu merkezinin hatası 1-3 km ile sınırlı → varsa o kullanılır, işaret kalır
+            if(!weakHit) weakHit= ptHit? {lat:ptHit.lat, lng:ptHit.lng, level:'şüpheli', house:false, m:false} : Object.assign(r,{level:'şüpheli'}); continue; } }
+        delete r.props;
         if(r.house===false){ if(!streetHit){ r.level='sokak'; streetHit=r; } continue; } }
-      r.level=level; return keep(r); } }
+      delete r.props; r.level=level; return keep(r); } }
+  if(!streetHit && weakHit) streetHit=weakHit;
   if(streetHit) return keep(streetHit);
   return ptHit;
 }
@@ -551,6 +559,7 @@ function streetVariants(st){ st=String(st||'').trim(); if(!st) return [];
   const m=a.match(/^(.*?[A-Za-zÄÖÜäöüß]{3,})\s+(str|straße|strasse)\b\.?\s*(.*)$/i);
   if(m){ out.push(`${m[1]}str. ${m[3]}`.trim(), `${m[1]} Str. ${m[3]}`.trim()); }
   const m2=a.match(/^(.*?[a-zäöüß])str\.?\s*(\d.*)$/); if(m2) out.push(`${m2[1]}straße ${m2[2]}`);
+  const m3=a.match(/^(.*?[a-zäöüß]er)str(?:\.|aße|asse)?\s*(\d.*)$/i); if(m3) out.push(`${m3[1]} Straße ${m3[2]}`);   // "Hagenauerstr. 57" → "Hagenauer Straße 57"
   // "82-86", "12/14", "12 a" → ilk numara (servis aralığı tanımıyor)
   for(const v of [...out]){ const r=v.replace(/(\d+)\s*(?:[-–\/]\s*\d+[a-zA-Z]?|\s+[a-zA-Z]\b)\s*$/,'$1'); if(r!==v) out.push(r); }
   return [...new Set(out.filter(Boolean))]; }
@@ -610,7 +619,7 @@ async function runPlan(){
     for(let i=0;i<need.length;i++){
       const s=need[i]; status(`Adresler bulunuyor: ${i+1}/${need.length} · ${s.name}`, 5+i/Math.max(1,need.length)*50);
       let r=null; try{ r=await geocodeStop(s, geoState.down); }catch(e){ if(e.message!=='GEO_DOWN') throw e; r=await geocodeStop(s, true); }
-      if(r){ s.lat=r.lat; s.lng=r.lng; s.geo = r.level==='şehir'?'şehir': r.level==='kayıt'?'kayıt': r.level==='PK'?'PK': r.level==='sokak'?'sokak':'ok'; } else { s.lat=s.lng=undefined; s.geo='yok'; }
+      if(r){ s.lat=r.lat; s.lng=r.lng; s.geo = r.level==='şehir'?'şehir': r.level==='kayıt'?'kayıt': r.level==='PK'?'PK': r.level==='sokak'?'sokak': r.level==='şüpheli'?'şüpheli':'ok'; } else { s.lat=s.lng=undefined; s.geo='yok'; }
     }
     if(geoState.down){ const n=todo.filter(s=>s.geo==='yok').length; warn.push(t_('Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı.')+(n?' '+f_('{0} yeni adres bulunamadı (durak listesinde koordinat girin).',n):'')); }
     // 3) depo ataması
@@ -902,7 +911,7 @@ function renderPlan(){
 }
 
 // Emin olunamayan konum: ev numarası yok, posta kodu ya da şehir merkezi
-const geoFlag=p=>(p.members||[p]).some(x=>['sokak','PK','şehir'].includes(x.geo));
+const geoFlag=p=>(p.members||[p]).some(x=>['sokak','şüpheli','PK','şehir'].includes(x.geo));
 // Durak iğnesi sürüklenince konum firma genelinde kaydedilir (tp_manual sunucuda saklanır); sonraki planlarda da kullanılır
 function pinDrag(mk, members){
   mk.on('dragend',()=>{ const {lat,lng}=mk.getLatLng(); const keys=new Set(members.map(x=>x.key)), prev=[];
@@ -1124,7 +1133,7 @@ function demoState(day){
     const lat=+(la+(rnd()-0.5)*0.016).toFixed(5), lng=+(ln+(rnd()-0.5)*0.024).toFixed(5);
     const r={cust:String(9000+k), name:`${DEMO_NAMES[k%DEMO_NAMES.length]} ${k}`, street:`Musterstraße ${k}`, pk, city, country:'Deutschland', tur:tourOf(ln)};
     customers[custKey(r)]=r; orders.push({k:custKey(r), kg:Math.round(60+rnd()*540)});
-    geoAdd[['de',pk,N(city),N(r.street)].join('|')]={lat,lng,level:'adres',house:true}; }
+    geoAdd[['de',pk,N(city),N(r.street)].join('|')]={lat,lng,level:'adres',house:true,m:true}; }
   geoAdd['depot|'+N(DEMO_DEPOT)]={lat:50.9790,lng:6.8890,level:'adres'};
   return { tp_demo:true, tp_setup_done:'demo', tp_src:'manual',
     tp_depots:[{key:'LAGER KÖLN',code:'LK',addr:DEMO_DEPOT,plan:true}],

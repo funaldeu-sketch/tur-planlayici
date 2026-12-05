@@ -489,6 +489,38 @@ function kgReport(stops, K){
     if(m) m.add.forEach(k=>{ if(k in c) c[k]+=kg; }); });
   return K.rows.map(([k,label])=>[String(label==null?k:label), c[k]||0]);
 }
-return {kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,gridToRows,groupStops,hav,solve};
+// Adres servisinin bulduğu yer, aranan adresle uyuşuyor mu? (sokak adı + posta kodu ya da şehir)
+// "Hagenauerstr." = "Hagenauer Straße", "Bahnhof Str." = "Bahnhofstraße"; yazım ve boşluk farkı sayılmaz
+const umlaut=s=>String(s||'').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue');
+const ABBR=t=>t.replace(/\bst\.?(?=[\s-])/g,'sankt').replace(/\bdr\.?(?=[\s-])/g,'doktor').replace(/\bprof\.?(?=[\s-])/g,'professor');
+// Sokak türü (Straße, Weg, Platz…) ayrı tutulur: Bahnhofstraße ≠ Bahnhofsplatz
+const TYPES=['strasse','str','weg','platz','allee','ring','damm','gasse','ufer','chaussee','pfad','steig','markt','wall','graben','hof','berg','feld'];
+function streetParts(s){ let t=ABBR(umlaut(s)).replace(/\d.*$/,'').trim();
+  t=t.replace(/str\.(?=\s|$)/g,'strasse').replace(/str(?=\s|$)/g,'strasse');
+  const flat=t.replace(/[^a-z]/g,''); let type='';
+  for(const ty of TYPES){ if(flat.endsWith(ty) && flat.length>ty.length+2){ type= ty==='str'?'strasse':ty; break; } }
+  let base=type? flat.slice(0,flat.length-type.length) : flat; base=base.replace(/s$/,'');   // Bahnhofs- = Bahnhof-
+  return {base, type}; }
+function streetKey(s){ const p=streetParts(s); return p.base+(p.type?'|'+p.type:''); }
+const PREFIX=/^(bad|sankt|neu|bergisch|alt|gross|klein|hohen|nieder|ober|unter|markt|stadt)$/;
+function placeKey(s){ const w=ABBR(umlaut(s)).split(/[\s\/,(]+/).map(x=>x.replace(/[^a-z-]/g,'')).filter(Boolean);
+  if(!w.length) return ''; const f=w[0].split('-')[0]; return (PREFIX.test(f) && (w[1]||w[0].includes('-'))) ? w.slice(0,2).join('').replace(/-/g,'') : f; }
+function addrMatch(want, got, cc){
+  const A=streetParts(want.street), B=streetParts(got.street||got.name);
+  const street=!B.base ? true : !A.base ? false : ((A.base===B.base || (A.base.length>=5 && B.base.length>=5 && (A.base.includes(B.base)||B.base.includes(A.base)))) && (!A.type || !B.type || A.type===B.type));
+  const nl=(cc||'')==='nl' || /^\d{4}[A-Z]{0,2}$/.test(String(want.pk||'').replace(/\s/g,'').toUpperCase());
+  const norm=v=>{ const x=String(v||'').replace(/\s/g,'').toUpperCase(); return nl? x.slice(0,4) : x; };
+  const pa=norm(want.pk), pb=norm(got.postcode);
+  const ca=placeKey(want.city), cands=[got.city,got.locality,got.district,got.county].map(placeKey).filter(Boolean);
+  const place=(!!pa && !!pb && pa===pb) || (!!ca && cands.some(c=>c===ca||(c.length>=5&&ca.length>=5&&(c.startsWith(ca)||ca.startsWith(c)))));
+  return {street, place: (pb || cands.length) ? place : true}; }
+// Bulunan nokta posta kodu bölgesinin dışında mı? Bölge sınırı yok, posta kodu merkezleri var:
+// nokta kendi PK merkezine 3 km'den uzak ve başka bir PK merkezine 2,5 kat daha yakınsa dışarıda sayılır (kırsal büyük PK'larda yanlış alarm vermez)
+function pkOutside(pt, pk, table){
+  const own=table && table[pk]; if(!own) return null;
+  const d0=hav(pt,{lat:own[0],lng:own[1]}); if(d0<=3) return {out:false, km:d0};
+  let dn=Infinity, near=null; for(const k in table){ if(k===pk) continue; const e=table[k]; if(Math.abs(e[0]-pt.lat)>0.3) continue; const d=hav(pt,{lat:e[0],lng:e[1]}); if(d<dn){ dn=d; near=k; } }
+  return {out: d0>2.5*dn, km:d0, near, nearKm:dn}; }
+return {addrMatch,pkOutside,streetKey,kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,gridToRows,groupStops,hav,solve};
 })();
 if(typeof module!=='undefined') module.exports=Core;
