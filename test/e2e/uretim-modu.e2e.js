@@ -27,9 +27,11 @@ const mock = http.createServer((req, res) => {
 
 (async () => {
   await new Promise(r => mock.listen(MOCK, r));
-  const hadPlz = fs.existsSync(PLZ);
+  const hadPlz = fs.existsSync(PLZ), oldPlz = hadPlz && fs.readFileSync(PLZ);   // test kendi tablosunu yazar, sonra eskisini geri koyar
   fs.mkdirSync(path.dirname(PLZ), { recursive: true });
-  if (!hadPlz) fs.writeFileSync(PLZ, JSON.stringify({ 50667: [50.9384, 6.9513, 'Köln'], 50668: [50.9500, 6.9600, 'Köln'], 53111: [50.7374, 7.0982, 'Bonn'] }));
+  const restore = () => { if (hadPlz) fs.writeFileSync(PLZ, oldPlz); else if (fs.existsSync(PLZ)) fs.unlinkSync(PLZ); };
+  process.on('exit', restore);   // sunucu açılmazsa da eski tablo geri gelir
+  fs.writeFileSync(PLZ, JSON.stringify({ 50667: [50.9384, 6.9513, 'Köln'], 50668: [50.9500, 6.9600, 'Köln'], 53111: [50.7374, 7.0982, 'Bonn'] }));
   const bad = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pm-')), 'bozuk.pmtiles');
   fs.writeFileSync(bad, 'bu bir harita dosyası değil');
   const app = spawn(process.execPath, ['server/index.js'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'],
@@ -66,6 +68,5 @@ const mock = http.createServer((req, res) => {
     console.log('ÜRETİM MODU E2E: tamam');
   } finally {
     await br.close(); app.kill(); mock.close();
-    if (!hadPlz) fs.unlinkSync(PLZ);
   }
 })().catch(e => { console.error(e); process.exit(1); });

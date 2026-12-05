@@ -28,9 +28,11 @@ paketler(){
 
 # Kalıcı küçük takas alanı (4 GB): bellek anlık dolarsa servisler kapanmak yerine yavaşlar
 kalici_takas(){
-  [ -f /swapfile ] && return 0
-  fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
-  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  swapon --show | grep -q '^/swapfile ' && return 0
+  # fstab'a yalnız takas gerçekten açıldıysa yazılır (yarım kalan dosya açılışta sorun çıkarmasın)
+  if fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile; then
+    grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  else echo "UYARI: kalıcı takas açılamadı, devam ediliyor"; rm -f /swapfile; fi
 }
 # Veri hazırlığı sırasında geçici takas (20 GB'tan az bellekte); bitince kapatılır
 TAKAS=0
@@ -100,6 +102,9 @@ adres(){
   local ulkeler=${PHOTON_ULKELER:-${PHOTON_ULKE:-de}} yeni="$VERI/photon-yeni" jar
   kalici_takas
   log "Adres sunucusu (Photon) verisi: $ulkeler"
+  # Yeni veritabanı eskisinin yanında hazırlanır; indirilen dökümler + yeni veritabanı + geçici takas için yer gerekir
+  local bos; bos=$(df -BG --output=avail "$VERI" | tail -1 | tr -dc 0-9)
+  [ "${bos:-0}" -ge 50 ] || { echo "Diskte $bos GB boş; adres verisi için en az 50 GB gerekir"; exit 1; }
   command -v pbzip2 >/dev/null || apt-get install -y pbzip2
   command -v zstd >/dev/null || apt-get install -y zstd
   rm -rf "$yeni"; mkdir -p "$yeni"
