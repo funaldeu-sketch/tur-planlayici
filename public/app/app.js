@@ -494,7 +494,10 @@ async function photon(params){
   if(SV.strict && !SV.geocode) return null;
   const q=params.q || [params.street, [params.postalcode, params.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const u=new URL(SV.geocode? '/api/geocode' : 'https://photon.komoot.io/api/', location.href); u.searchParams.set('q',q); u.searchParams.set('limit','1'); u.searchParams.set('lang','de');
-  try{ const r=await fetch(u); if(r.status>=400 && r.status<500 && r.status!==429) return null;   // bu sorgu reddedildi; servis çalışıyor
+  let res; try{ res=await fetch(u); }catch(e){}
+  if(res){ failIfExpired(res);                                   // deneme süresi doldu: plan durur, mesaj gösterilir
+    if(res.status===401){ location.href='/giris'; const e=new Error(t_('Oturum sona erdi, yeniden giriş yapın.')); e.expired=true; throw e; } }
+  try{ const r=res; if(!r) throw 0; if(r.status>=400 && r.status<500 && r.status!==429) return null;   // bu sorgu reddedildi; servis çalışıyor
     if(r.ok){ const j=await r.json(); const f=j.features&&j.features[0]; if(!f) return null;
       if(params.countrycodes && f.properties && f.properties.countrycode && f.properties.countrycode.toLowerCase()!==String(params.countrycodes).toLowerCase()) return null;
       const pr=f.properties||{};
@@ -568,7 +571,7 @@ function streetVariants(st){ st=String(st||'').trim(); if(!st) return [];
 async function geocodeAddr(addr){
   const key='depot|'+N(addr); if(geo[key]) return geo[key];
   let r=null; try{ r=await nominatim({q:addr});
-  if(!r){ const m=addr.match(/(\d{4,5})\s*([A-Za-zÄÖÜäöüß .-]+)/); if(m) r=await nominatim({q:m[1]+' '+m[2]}); } }catch(e){ r=null; }
+  if(!r){ const m=addr.match(/(\d{4,5})\s*([A-Za-zÄÖÜäöüß .-]+)/); if(m) r=await nominatim({q:m[1]+' '+m[2]}); } }catch(e){ if(e.expired) throw e; r=null; }
   // adres sunucusu yoksa ya da bulamazsa: posta kodu tablosundaki merkez
   if(!r){ const m=addr.match(/\b(\d{4}(?:\s?[A-Za-z]{2})?|\d{5})\b/); const cc=m&&(Core.cc((addr.split(',').pop()||'').trim())||Core.guessCc(m[1])||'de');
     const T=m? await loadPlz(cc) : null; const e=T&&T[cc==='nl'? m[1].replace(/\s+/g,'').slice(0,4) : m[1].replace(/\s+/g,'')]; if(e) return {lat:e[0],lng:e[1]}; }   // yaklaşık konum; önbelleğe alınmaz, adres sunucusu gelince düzelir
