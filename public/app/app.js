@@ -494,7 +494,8 @@ async function photon(params){
   if(SV.strict && !SV.geocode) return null;
   const q=params.q || [params.street, [params.postalcode, params.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const u=new URL(SV.geocode? '/api/geocode' : 'https://photon.komoot.io/api/', location.href); u.searchParams.set('q',q); u.searchParams.set('limit','1'); u.searchParams.set('lang','de');
-  try{ const r=await fetch(u); if(r.ok){ const j=await r.json(); const f=j.features&&j.features[0]; if(!f) return null;
+  try{ const r=await fetch(u); if(r.status>=400 && r.status<500 && r.status!==429) return null;   // bu sorgu reddedildi; servis çalışıyor
+    if(r.ok){ const j=await r.json(); const f=j.features&&j.features[0]; if(!f) return null;
       if(params.countrycodes && f.properties && f.properties.countrycode && f.properties.countrycode.toLowerCase()!==String(params.countrycodes).toLowerCase()) return null;
       const pr=f.properties||{};
       // house=false: servis sokağı buldu ama ev numarasını bulamadı (nokta sokak ortasında olabilir)
@@ -541,7 +542,7 @@ async function geocodeStop(s, offline){
     if(r){ if(level==='adres'){ const pc=await pcOf(); if(pc && Core.hav(r,pc)>maxKm) continue;
         // sokak adı ya da yer (PK/şehir) uyuşmuyorsa başka bir yer bulunmuş olabilir: diğer yazımlar denenir, en son işaretli kullanılır
         if(r.props){ const mt=Core.addrMatch({street:p.street||s.street, pk, city}, r.props, s.cc); r.m=mt.street&&mt.place;
-          let po=null; if(r.m && PT && s.cc==='de'){ const x=Core.pkOutside(r, pk, PT); if(x && x.out){ po=x; r.m=false; } }   // posta kodu bölgesinin dışına düştü
+          let po=null; if(r.m && !mt.pkExact && PT && s.cc==='de'){ const x=Core.pkOutside(r, pk, PT); if(x && x.out){ po=x; r.m=false; } }   // posta kodu bölgesinin dışına düştü
           if(!r.m){ delete r.props;
             // uyuşmayan sonuç 12 km'ye kadar uzakta olabilir; posta kodu merkezinin hatası 1-3 km ile sınırlı → varsa o kullanılır, işaret kalır
             // yer (PK/şehir) tutuyor ama sokak farklıysa servis noktası genelde doğru bölgede: o kullanılır. Yer tutmuyorsa ya da bölge dışıysa posta kodu merkezi

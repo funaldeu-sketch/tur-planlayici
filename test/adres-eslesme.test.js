@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const C = require('../public/app/core.js');
 
 test('sokak adı yazım farkları aynı sayılır, farklı sokak ve başka yer yakalanır', () => {
-  const m = (w, g) => C.addrMatch(w, g);
+  const m = (w, g) => { const r = C.addrMatch(w, g); return { street: r.street, place: r.place }; };
   assert.deepStrictEqual(m({ street: 'Hagenauerstr. 57', pk: '47137', city: 'Duisburg' }, { street: 'Hagenauer Straße', postcode: '47137', city: 'Duisburg' }), { street: true, place: true });
   assert.deepStrictEqual(m({ street: 'Bahnhof Str.43-45', pk: '58095', city: 'Hagen' }, { street: 'Bahnhofstraße', postcode: '58095', city: 'Hagen' }), { street: true, place: true });
   assert.strictEqual(m({ street: 'Bahnhof Str. 11', pk: '53773', city: 'Hennef (Sieg)' }, { street: 'Bahnhofstraße', postcode: '53111', city: 'Hennef' }).place, true, 'şehir tutarsa PK farkı sorun değil');
@@ -39,4 +39,9 @@ test('ev/iş yeri sonucunun adı sokak sayılmaz', () => {
   assert.strictEqual(C.addrMatch({ street: 'Hauptstr. 10', pk: '55288', city: 'Armsheim' }, { type: 'house', name: 'Bäckerei Schmidt', postcode: '55288', city: 'Armsheim' }).street, true, 'sokak alanı yoksa sınanamaz');
   assert.strictEqual(C.addrMatch({ street: 'Hauptstr. 10', pk: '55288', city: 'Armsheim' }, { type: 'street', name: 'Bahnweg', postcode: '55288', city: 'Armsheim' }).street, false);
   assert.strictEqual(C.addrMatch({ street: 'Hauptstr. 10', pk: '55288', city: 'Armsheim' }, { osm_key: 'highway', name: 'Hauptstraße', postcode: '55288' }).street, true);
+});
+
+test('posta kodu birebir tutuyorsa pkExact', () => {
+  assert.strictEqual(C.addrMatch({ street: 'A 1', pk: '47179', city: 'Duisburg' }, { street: 'A', postcode: '47179', city: 'Duisburg' }).pkExact, true);
+  assert.strictEqual(C.addrMatch({ street: 'A 1', pk: '47179', city: 'Duisburg' }, { street: 'A', postcode: '47178', city: 'Duisburg' }).pkExact, false);
 });
