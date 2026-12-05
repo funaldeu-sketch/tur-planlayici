@@ -8,6 +8,8 @@
 #   sudo bash deploy/kurulum.sh zamanla    # günlük yedek + aylık otomatik veri güncellemesi (her ayın ilk pazarı 01:30)
 # Gerekenler: alan adının A kaydı bu sunucuyu göstermeli; 80 ve 443 portları açık olmalı.
 set -euo pipefail
+# cron altında PATH kısa (/usr/bin:/bin); pmtiles /usr/local/bin'de
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH
 cd "$(dirname "$0")"
 [ -f .env ] || { echo ".env yok: cp .env.example .env ve doldurun"; exit 1; }
 set -a; . ./.env; set +a
@@ -205,7 +207,7 @@ case "$ADIM" in
   devam) adres; yedek_zamanla; baslat ;;   # yarıda kalan kurulum: rota, harita ve posta kodu hazırsa yalnız adres verisi ve başlatma
   adres) adres; baslat ;;
   harita) harita; baslat ;;
-  veri-devam) harita; plz; adres; baslat ;;
-  zamanla) yedek_zamanla; guncelleme_zamanla ;;   # 'veri' rota adımından sonra (haritada) yarıda kaldıysa: rota yeniden hazırlanmaz
+  veri-devam) harita; plz; adres; baslat ;;   # 'veri' rota adımından sonra (haritada) yarıda kaldıysa: rota yeniden hazırlanmaz
+  zamanla) yedek_zamanla; guncelleme_zamanla ;;
   *) echo "Bilinmeyen adım: $ADIM"; exit 1 ;;
 esac
