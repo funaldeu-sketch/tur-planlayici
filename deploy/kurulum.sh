@@ -4,6 +4,7 @@
 #   sudo bash deploy/kurulum.sh            # her şey
 #   sudo bash deploy/kurulum.sh veri       # yalnız harita/rota/posta kodu verisini yeniler (ayda bir yeterli)
 #   sudo bash deploy/kurulum.sh devam      # adres adımında yarıda kaldıysa: adres verisi + yedek + başlatma
+#   sudo bash deploy/kurulum.sh veri-devam # 'veri' haritada yarıda kaldıysa: harita + posta kodu + adres + başlatma
 # Gerekenler: alan adının A kaydı bu sunucuyu göstermeli; 80 ve 443 portları açık olmalı.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -68,8 +69,9 @@ rota(){
 harita(){
   log "Harita dosyası (Protomaps, OpenStreetMap) bölge için kesiliyor"
   # go-pmtiles sürümü ve dosya adı: https://github.com/protomaps/go-pmtiles/releases
-  local v=1.22.3 arch; arch=$(uname -m | sed 's/aarch64/arm64/')
-  if ! [ -x /usr/local/bin/pmtiles ]; then
+  # 1.22.3 ağ kesintisinde çöküyordu (nil pointer panic); 1.30.2 hatayı düzgün döndürür
+  local v=1.30.2 arch; arch=$(uname -m | sed 's/aarch64/arm64/')
+  if ! /usr/local/bin/pmtiles version 2>/dev/null | grep -q "$v"; then
     curl -fL -o /tmp/pmtiles.tgz "https://github.com/protomaps/go-pmtiles/releases/download/v$v/go-pmtiles_${v}_Linux_${arch}.tar.gz"
     tar -xzf /tmp/pmtiles.tgz -C /usr/local/bin pmtiles; rm /tmp/pmtiles.tgz
   fi
@@ -80,8 +82,16 @@ harita(){
     if curl -fsI "https://build.protomaps.com/$gun.pmtiles" >/dev/null; then break; fi; gun=""
   done
   [ -n "$gun" ] || { echo "Son 7 günde harita yayını bulunamadı; eski harita dosyası korunuyor"; return 0; }
-  pmtiles extract "https://build.protomaps.com/$gun.pmtiles" "$VERI/harita/yeni.pmtiles" --bbox="$HARITA_SINIR" --maxzoom=15
-  mv "$VERI/harita/yeni.pmtiles" "$VERI/harita/harita.pmtiles"
+  # ~10 GB indirme: kesinti olursa 3 kez denenir; yine olmazsa eski harita korunur, kurulum devam eder
+  local deneme
+  for deneme in 1 2 3; do
+    rm -f "$VERI/harita/yeni.pmtiles"
+    if pmtiles extract "https://build.protomaps.com/$gun.pmtiles" "$VERI/harita/yeni.pmtiles" --bbox="$HARITA_SINIR" --maxzoom=15; then
+      mv "$VERI/harita/yeni.pmtiles" "$VERI/harita/harita.pmtiles"; return 0; fi
+    echo "Harita indirme kesildi (deneme $deneme/3)"; sleep 30
+  done
+  rm -f "$VERI/harita/yeni.pmtiles"
+  echo "UYARI: harita güncellenemedi, eski harita dosyası korunuyor. Sonra tekrar: bash kurulum.sh harita"
 }
 
 plz(){
@@ -180,5 +190,7 @@ case "$ADIM" in
   veri)  rota; harita; plz; adres; baslat ;;
   devam) adres; yedek_zamanla; baslat ;;   # yarıda kalan kurulum: rota, harita ve posta kodu hazırsa yalnız adres verisi ve başlatma
   adres) adres; baslat ;;
+  harita) harita; baslat ;;
+  veri-devam) harita; plz; adres; baslat ;;   # 'veri' rota adımından sonra (haritada) yarıda kaldıysa: rota yeniden hazırlanmaz
   *) echo "Bilinmeyen adım: $ADIM"; exit 1 ;;
 esac
