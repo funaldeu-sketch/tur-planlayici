@@ -465,7 +465,7 @@ function renderStops(){
     if(s.unknown) tags.push(['first','Tur listede yok']);
     if(s.issues&&s.issues.length) tags.push(['bad','Adres: '+s.issues.map(x=>x.text).join(', ')]);
     if(s.reason) tags.push(['ex',s.reason]); if(s.first) tags.push(['first','İlk durak']); if(s.offDay) tags.push(['bad','Tur günü değil (normal günü: '+s.offDay+')']); if(s.noteInfo&&s.noteInfo.length) tags.push(['first','Not: '+s.noteInfo.join(', ')]); else { if(s.deadline!=null) tags.push(['first','En geç '+clock(s.deadline)]); if(s.open!=null) tags.push(['first','Açılış '+clock(s.open)]); } if(s.svcMin!=null) tags.push(['','Durak süresi '+s.svcMin+' dk']); if(s.noteIgnored&&s.noteIgnored.length) tags.push(['','Ödeme notu: planlamada yok sayıldı']); if(s.altAddr) tags.push(['first','Teslim adresi nottan: '+s.pk+' '+s.city]); if(s.fixed && s.include) tags.push(['','Sabit tur']);
-    if(s.geo==='yok') tags.push(['bad','Konum yok']); else if(s.geo==='manuel') tags.push(['','Manuel konum']); else if(s.geo==='şehir') tags.push(['bad','Şehir merkezi (adres bulunamadı)']); else if(s.geo==='PK') tags.push(['first','Posta kodu merkezi (adres bulunamadı)']); else if(s.geo==='kayıt') tags.push(['','Kayıtlı konum']);
+    if(s.geo==='yok') tags.push(['bad','Konum yok']); else if(s.geo==='manuel') tags.push(['','Manuel konum']); else if(s.geo==='şehir') tags.push(['bad','Şehir merkezi (adres bulunamadı)']); else if(s.geo==='PK') tags.push(['first','Posta kodu merkezi (adres bulunamadı)']); else if(s.geo==='sokak') tags.push(['first','Ev numarası bulunamadı, konumu kontrol edin']); else if(s.geo==='kayıt') tags.push(['','Kayıtlı konum']);
     tags.forEach(([c,t])=>{ const sp=document.createElement('span'); sp.className='tag '+c; sp.textContent=t; stt.appendChild(sp); stt.append(' '); });
     const cb=tr.querySelector('#inc'+i); cb.checked=s.include; cb.onchange=()=>{ s.include=cb.checked; renderStops(); };
     const ll=tr.querySelector('#ll'+i); if(s.lat!=null) ll.value=`${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`;
@@ -496,7 +496,9 @@ async function photon(params){
   const u=new URL(SV.geocode? '/api/geocode' : 'https://photon.komoot.io/api/', location.href); u.searchParams.set('q',q); u.searchParams.set('limit','1'); u.searchParams.set('lang','de');
   try{ const r=await fetch(u); if(r.ok){ const j=await r.json(); const f=j.features&&j.features[0]; if(!f) return null;
       if(params.countrycodes && f.properties && f.properties.countrycode && f.properties.countrycode.toLowerCase()!==String(params.countrycodes).toLowerCase()) return null;
-      return {lat:f.geometry.coordinates[1], lng:f.geometry.coordinates[0]}; } }catch(e){}
+      const pr=f.properties||{};
+      // house=false: servis sokağı buldu ama ev numarasını bulamadı (nokta sokak ortasında olabilir)
+      return {lat:f.geometry.coordinates[1], lng:f.geometry.coordinates[0], house: pr.type? (pr.type==='house' || !!pr.housenumber) : undefined}; } }catch(e){}
   geoState.down=true; throw new Error('GEO_DOWN');
 }
 async function geocodeStop(s, offline){
@@ -520,7 +522,8 @@ async function geocodeStop(s, offline){
   if(ptHit && !String(s.street||'').trim()) return ptHit;
   // 19.11.2026: önbellek sürümü v2 (adres temizliği + posta kodu kontrolü; eski hatalı konumlar yeniden aranır)
   const key=[s.cc,pk,N(city),N(s.street)].join('|');
-  if(geo[key]) return geo[key];
+  // Kendi adres sunucumuzda ev numarası bilgisi olmayan eski 'adres' kayıtları bayat sayılır (işaret alabilmeleri için yeniden aranır)
+  if(geo[key] && !(SV.geocode && geo[key].level==='adres' && geo[key].house===undefined)) return geo[key];
   const city0=city.split(/\s*[\/,]\s*/)[0].trim()||city;           // "Köln/Mülheim", "Köln / Ehrenfeld" → "Köln"
   const tries=[];
   for(const st of streetVariants(s.street)) tries.push([{street:st,postalcode:pk,city:city0,countrycodes:s.cc},'adres'],[{street:st,city:city0,countrycodes:s.cc},'adres'],[{q:`${st}, ${pk} ${city}`},'adres']);
@@ -531,8 +534,14 @@ async function geocodeStop(s, offline){
   if(offline) return ptHit;
   const pkKey=['pkc',s.cc,pk].join('|'), maxKm=s.cc==='de'?12:20;
   const pcOf=async()=>{ if(ptHit) return ptHit; if(geo[pkKey]===undefined){ geo[pkKey]=(await nominatim({postalcode:pk,countrycodes:s.cc}))||null; } return geo[pkKey]; };
-  for(const [p,level] of tries){ if(ptHit && level!=='adres') break; const r=await nominatim(p);
-    if(r){ if(level==='adres'){ const pc=await pcOf(); if(pc && Core.hav(r,pc)>maxKm) continue; } r.level=level; geo[key]=r; LS.set('tp_geo',geo); return r; } }
+  let streetHit=null; const keep=r=>{ geo[key]=r; LS.set('tp_geo',geo); return r; };
+  for(const [p,level] of tries){
+    if(level!=='adres' && streetHit) return keep(streetHit);   // sokak ortası, posta kodu merkezinden iyidir
+    if(ptHit && level!=='adres') break; const r=await nominatim(p);
+    if(r){ if(level==='adres'){ const pc=await pcOf(); if(pc && Core.hav(r,pc)>maxKm) continue;
+        if(r.house===false){ if(!streetHit){ r.level='sokak'; streetHit=r; } continue; } }
+      r.level=level; return keep(r); } }
+  if(streetHit) return keep(streetHit);
   return ptHit;
 }
 // CRM'deki düzensiz yazımlar: "Friedens str.116" → "Friedensstr. 116" / "Friedens Str. 116", "Schiller Str.28" → "Schiller Str. 28"
@@ -542,6 +551,8 @@ function streetVariants(st){ st=String(st||'').trim(); if(!st) return [];
   const m=a.match(/^(.*?[A-Za-zÄÖÜäöüß]{3,})\s+(str|straße|strasse)\b\.?\s*(.*)$/i);
   if(m){ out.push(`${m[1]}str. ${m[3]}`.trim(), `${m[1]} Str. ${m[3]}`.trim()); }
   const m2=a.match(/^(.*?[a-zäöüß])str\.?\s*(\d.*)$/); if(m2) out.push(`${m2[1]}straße ${m2[2]}`);
+  // "82-86", "12/14", "12 a" → ilk numara (servis aralığı tanımıyor)
+  for(const v of [...out]){ const r=v.replace(/(\d+)\s*(?:[-–\/]\s*\d+[a-zA-Z]?|\s+[a-zA-Z]\b)\s*$/,'$1'); if(r!==v) out.push(r); }
   return [...new Set(out.filter(Boolean))]; }
 async function geocodeAddr(addr){
   const key='depot|'+N(addr); if(geo[key]) return geo[key];
@@ -599,7 +610,7 @@ async function runPlan(){
     for(let i=0;i<need.length;i++){
       const s=need[i]; status(`Adresler bulunuyor: ${i+1}/${need.length} · ${s.name}`, 5+i/Math.max(1,need.length)*50);
       let r=null; try{ r=await geocodeStop(s, geoState.down); }catch(e){ if(e.message!=='GEO_DOWN') throw e; r=await geocodeStop(s, true); }
-      if(r){ s.lat=r.lat; s.lng=r.lng; s.geo = r.level==='şehir'?'şehir': r.level==='kayıt'?'kayıt': r.level==='PK'?'PK':'ok'; } else { s.lat=s.lng=undefined; s.geo='yok'; }
+      if(r){ s.lat=r.lat; s.lng=r.lng; s.geo = r.level==='şehir'?'şehir': r.level==='kayıt'?'kayıt': r.level==='PK'?'PK': r.level==='sokak'?'sokak':'ok'; } else { s.lat=s.lng=undefined; s.geo='yok'; }
     }
     if(geoState.down){ const n=todo.filter(s=>s.geo==='yok').length; warn.push(t_('Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı.')+(n?' '+f_('{0} yeni adres bulunamadı (durak listesinde koordinat girin).',n):'')); }
     // 3) depo ataması
@@ -890,6 +901,19 @@ function renderPlan(){
   });
 }
 
+// Emin olunamayan konum: ev numarası yok, posta kodu ya da şehir merkezi
+const geoFlag=p=>(p.members||[p]).some(x=>['sokak','PK','şehir'].includes(x.geo));
+// Durak iğnesi sürüklenince konum firma genelinde kaydedilir (tp_manual sunucuda saklanır); sonraki planlarda da kullanılır
+function pinDrag(mk, members){
+  mk.on('dragend',()=>{ const {lat,lng}=mk.getLatLng(); const keys=new Set(members.map(x=>x.key)), prev=[];
+    stops.forEach(s=>{ if(keys.has(s.key)){ prev.push([s,{lat:s.lat,lng:s.lng,geo:s.geo},manual[s.key]]); s.lat=lat; s.lng=lng; s.geo='manuel'; manual[s.key]={lat,lng}; } });
+    LS.set('tp_manual',manual); renderStops();
+    status(f_('{0}: yeni konum kaydedildi. Rotayı güncellemek için yeniden planlayın.', members[0].name), null, 'ok');
+    const u=document.createElement('button'); u.type='button'; u.className='btn sm'; u.style.marginLeft='8px'; u.textContent=t_('Geri al');
+    u.onclick=()=>{ prev.forEach(([s,o,m])=>{ Object.assign(s,o); if(m) manual[s.key]=m; else delete manual[s.key]; });
+      LS.set('tp_manual',manual); renderStops(); drawMap(); status(t_('Konum değişikliği geri alındı.'), null, 'ok'); };
+    $('statusText').appendChild(u); });
+  return mk; }
 function drawMap(){
   if(typeof L==='undefined'){ $('map').innerHTML='<div class="empty" style="border:0">Harita yüklenemedi (internet bağlantısı gerekli).</div>'; return; }
   if(!map){ map=L.map('map',{scrollWheelZoom:true}).setView([51.0,8.5],6);
@@ -906,12 +930,13 @@ function drawMap(){
         const line=r.geom || [[d.lat,d.lng],...r.stops.map(k=>[g.pts[k].lat,g.pts[k].lng]),[d.lat,d.lng]];
         L.polyline(line,{color:c,weight:4,opacity:.85,dashArray:r.geom?null:'6 6'}).addTo(layer).bindTooltip(`Tur ${esc(r.label)}`);
         r.stops.forEach((k,j)=>{ const p=g.pts[k]; b.push([p.lat,p.lng]);
-          L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:`<div class="pin" style="background:${c}">${j+1}</div>`,iconSize:[22,22],iconAnchor:[11,11]})})
+          pinDrag(L.marker([p.lat,p.lng],{draggable:true,icon:L.divIcon({className:'',html:`<div class="pin${geoFlag(p)?' warn':''}" style="background:${c}">${j+1}</div>`,iconSize:[22,22],iconAnchor:[11,11]})}), p.members||[p])
             .addTo(layer).bindTooltip(`Tur ${esc(r.label)} · ${j+1}. durak<br>${esc(p.name)}<br>${esc(p.pk+' '+p.city)} · ${fmt(p.kg,1)} kg`); });
       });
     });
   } else {
-    stops.filter(s=>s.include && s.lat!=null).forEach(s=>{ b.push([s.lat,s.lng]); L.circleMarker([s.lat,s.lng],{radius:6,color:'#5d6b78'}).addTo(layer).bindTooltip(esc(s.name)); });
+    stops.filter(s=>s.include && s.lat!=null).forEach(s=>{ b.push([s.lat,s.lng]);
+      pinDrag(L.marker([s.lat,s.lng],{draggable:true,icon:L.divIcon({className:'',html:`<div class="pin dot${geoFlag(s)?' warn':''}"></div>`,iconSize:[14,14],iconAnchor:[7,7]})}),[s]).addTo(layer).bindTooltip(esc(s.name)); });
   }
   depots.filter(d=>d.pos).forEach(d=>{ b.push([d.pos.lat,d.pos.lng]);
     L.marker([d.pos.lat,d.pos.lng],{icon:L.divIcon({className:'',html:`<div class="pin depot-pin" style="${d.plan?'':'opacity:.45'}"></div>`,iconSize:[20,20],iconAnchor:[10,10]}),zIndexOffset:1000}).addTo(layer).bindTooltip(esc(d.key)+' depo'+(d.plan?'':' (planlanmıyor)')); });
@@ -1099,7 +1124,7 @@ function demoState(day){
     const lat=+(la+(rnd()-0.5)*0.016).toFixed(5), lng=+(ln+(rnd()-0.5)*0.024).toFixed(5);
     const r={cust:String(9000+k), name:`${DEMO_NAMES[k%DEMO_NAMES.length]} ${k}`, street:`Musterstraße ${k}`, pk, city, country:'Deutschland', tur:tourOf(ln)};
     customers[custKey(r)]=r; orders.push({k:custKey(r), kg:Math.round(60+rnd()*540)});
-    geoAdd[['de',pk,N(city),N(r.street)].join('|')]={lat,lng,level:'adres'}; }
+    geoAdd[['de',pk,N(city),N(r.street)].join('|')]={lat,lng,level:'adres',house:true}; }
   geoAdd['depot|'+N(DEMO_DEPOT)]={lat:50.9790,lng:6.8890,level:'adres'};
   return { tp_demo:true, tp_setup_done:'demo', tp_src:'manual',
     tp_depots:[{key:'LAGER KÖLN',code:'LK',addr:DEMO_DEPOT,plan:true}],

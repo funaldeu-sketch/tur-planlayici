@@ -26,6 +26,7 @@ function streetVariants(st) { st = String(st || '').trim(); if (!st) return [];
   const m = a.match(/^(.*?[A-Za-zÄÖÜäöüß]{3,})\s+(str|straße|strasse)\b\.?\s*(.*)$/i);
   if (m) out.push(`${m[1]}str. ${m[3]}`.trim(), `${m[1]} Str. ${m[3]}`.trim());
   const m2 = a.match(/^(.*?[a-zäöüß])str\.?\s*(\d.*)$/); if (m2) out.push(`${m2[1]}straße ${m2[2]}`);
+  for (const v of [...out]) { const r = v.replace(/(\d+)\s*(?:[-–\/]\s*\d+[a-zA-Z]?|\s+[a-zA-Z]\b)\s*$/, '$1'); if (r !== v) out.push(r); }
   return [...new Set(out.filter(Boolean))]; }
 
 const cache = new Map();
@@ -40,7 +41,7 @@ async function photon(p) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json(); const f = j.features && j.features[0];
     if (f && !(p.countrycodes && f.properties && f.properties.countrycode && f.properties.countrycode.toLowerCase() !== String(p.countrycodes).toLowerCase()))
-      res = { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
+      { const pr = f.properties || {}; res = { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], house: pr.type ? (pr.type === 'house' || !!pr.housenumber) : undefined }; }
   } catch (e) { down++; }
   cache.set(key, res); return res;
 }
@@ -62,10 +63,15 @@ async function geocode(s) {
   tries.push([{ city, countrycodes: cc }, 'şehir'], [{ q: `${pk} ${city}` }, 'PK'], [{ q: city }, 'şehir']);
   const maxKm = cc === 'de' ? 12 : 20; let pc;
   const pcOf = async () => { if (ptHit) return ptHit; if (pc === undefined) pc = await photon({ postalcode: pk, countrycodes: cc }); return pc; };
-  for (const [p, level] of tries) { if (ptHit && level !== 'adres') break;
-    const r = await photon(p);
-    if (r) { if (level === 'adres') { const c = await pcOf(); if (c && Core.hav(r, c) > maxKm) continue; } r.level = level; return r; } }
-  return ptHit;
+  let streetHit = null;
+  for (const [p, level] of tries) {
+    if (level !== 'adres' && streetHit) return streetHit;
+    if (ptHit && level !== 'adres') break;
+    const r0 = await photon(p); const r = r0 && { ...r0 };
+    if (r) { if (level === 'adres') { const c = await pcOf(); if (c && Core.hav(r, c) > maxKm) continue;
+        if (r.house === false) { if (!streetHit) { r.level = 'sokak'; streetHit = r; } continue; } }
+      r.level = level; return r; } }
+  return streetHit || ptHit;
 }
 
 const BANDS = [[0.05, '≤50 m (doğru bina)'], [0.25, '50-250 m (doğru sokak)'], [1, '250 m-1 km'], [5, '1-5 km'], [Infinity, '5 km üstü']];
@@ -91,6 +97,14 @@ const BANDS = [[0.05, '≤50 m (doğru bina)'], [0.25, '50-250 m (doğru sokak)'
     console.log('  bulunma şekli: ' + Object.entries(lv).map(([k, v]) => `${k} ${v}`).join(', '));
     const d = g.filter(o => o.km != null).map(o => o.km * 1000).sort((a, b) => a - b);
     if (d.length) console.log(`  sapma: ortanca ${Math.round(d[d.length >> 1])} m, %90'ı ${Math.round(d[Math.floor(d.length * 0.9)])} m altında`);
+  }
+  // Uygulamada "kontrol et" işareti alanlar: sokak (ev no yok), PK, şehir. Asıl risk: işaretsiz ve uzak sonuç
+  const FLAG = ['sokak', 'PK', 'şehir', 'yok'];
+  for (const cc of ['de', ...new Set(out.map(o => o.cc).filter(c => c !== 'de'))]) {
+    const g = out.filter(o => o.cc === cc); if (!g.length) continue;
+    const fl = g.filter(o => FLAG.includes(o.level)), far = g.filter(o => o.km != null && o.km > 1), farOk = far.filter(o => !FLAG.includes(o.level));
+    const near = g.filter(o => o.km != null && o.km <= 0.25).length;
+    console.log(`\n${cc.toUpperCase()}: 250 m içinde ${pct(near, g.length).trim()} · "kontrol et" işaretli ${fl.length} (${pct(fl.length, g.length).trim()}) · 1 km+ sapan ${far.length}, bunlardan işaretsiz ${farOk.length} (${pct(farOk.length, g.length).trim()})`);
   }
   const worst = out.filter(o => o.km != null && o.km > 1).sort((a, b) => b.km - a.km).slice(0, 15);
   if (worst.length) { console.log('\nEn uzak 15 (yalnız posta kodu ve şehir):'); worst.forEach(o => console.log(`  ${o.cc} ${o.pk} ${o.c}: ${o.km.toFixed(1)} km (${o.level})`)); }
