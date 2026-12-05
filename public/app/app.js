@@ -522,7 +522,8 @@ async function geocodeStop(s, offline){
   if(ptHit && !String(s.street||'').trim()) return ptHit;
   // 19.11.2026: önbellek sürümü v2 (adres temizliği + posta kodu kontrolü; eski hatalı konumlar yeniden aranır)
   const key=[s.cc,pk,N(city),N(s.street)].join('|');
-  if(geo[key]) return geo[key];
+  // Kendi adres sunucumuzda ev numarası bilgisi olmayan eski 'adres' kayıtları bayat sayılır (işaret alabilmeleri için yeniden aranır)
+  if(geo[key] && !(SV.geocode && geo[key].level==='adres' && geo[key].house===undefined)) return geo[key];
   const city0=city.split(/\s*[\/,]\s*/)[0].trim()||city;           // "Köln/Mülheim", "Köln / Ehrenfeld" → "Köln"
   const tries=[];
   for(const st of streetVariants(s.street)) tries.push([{street:st,postalcode:pk,city:city0,countrycodes:s.cc},'adres'],[{street:st,city:city0,countrycodes:s.cc},'adres'],[{q:`${st}, ${pk} ${city}`},'adres']);
@@ -904,10 +905,14 @@ function renderPlan(){
 const geoFlag=p=>(p.members||[p]).some(x=>['sokak','PK','şehir'].includes(x.geo));
 // Durak iğnesi sürüklenince konum firma genelinde kaydedilir (tp_manual sunucuda saklanır); sonraki planlarda da kullanılır
 function pinDrag(mk, members){
-  mk.on('dragend',()=>{ const {lat,lng}=mk.getLatLng(); const keys=new Set(members.map(x=>x.key));
-    stops.forEach(s=>{ if(keys.has(s.key)){ s.lat=lat; s.lng=lng; s.geo='manuel'; manual[s.key]={lat,lng}; } });
+  mk.on('dragend',()=>{ const {lat,lng}=mk.getLatLng(); const keys=new Set(members.map(x=>x.key)), prev=[];
+    stops.forEach(s=>{ if(keys.has(s.key)){ prev.push([s,{lat:s.lat,lng:s.lng,geo:s.geo},manual[s.key]]); s.lat=lat; s.lng=lng; s.geo='manuel'; manual[s.key]={lat,lng}; } });
     LS.set('tp_manual',manual); renderStops();
-    status(f_('{0}: yeni konum kaydedildi. Rotayı güncellemek için yeniden planlayın.', members[0].name), null, 'ok'); });
+    status(f_('{0}: yeni konum kaydedildi. Rotayı güncellemek için yeniden planlayın.', members[0].name), null, 'ok');
+    const u=document.createElement('button'); u.type='button'; u.className='btn sm'; u.style.marginLeft='8px'; u.textContent=t_('Geri al');
+    u.onclick=()=>{ prev.forEach(([s,o,m])=>{ Object.assign(s,o); if(m) manual[s.key]=m; else delete manual[s.key]; });
+      LS.set('tp_manual',manual); renderStops(); drawMap(); status(t_('Konum değişikliği geri alındı.'), null, 'ok'); };
+    $('statusText').appendChild(u); });
   return mk; }
 function drawMap(){
   if(typeof L==='undefined'){ $('map').innerHTML='<div class="empty" style="border:0">Harita yüklenemedi (internet bağlantısı gerekli).</div>'; return; }
@@ -1119,7 +1124,7 @@ function demoState(day){
     const lat=+(la+(rnd()-0.5)*0.016).toFixed(5), lng=+(ln+(rnd()-0.5)*0.024).toFixed(5);
     const r={cust:String(9000+k), name:`${DEMO_NAMES[k%DEMO_NAMES.length]} ${k}`, street:`Musterstraße ${k}`, pk, city, country:'Deutschland', tur:tourOf(ln)};
     customers[custKey(r)]=r; orders.push({k:custKey(r), kg:Math.round(60+rnd()*540)});
-    geoAdd[['de',pk,N(city),N(r.street)].join('|')]={lat,lng,level:'adres'}; }
+    geoAdd[['de',pk,N(city),N(r.street)].join('|')]={lat,lng,level:'adres',house:true}; }
   geoAdd['depot|'+N(DEMO_DEPOT)]={lat:50.9790,lng:6.8890,level:'adres'};
   return { tp_demo:true, tp_setup_done:'demo', tp_src:'manual',
     tp_depots:[{key:'LAGER KÖLN',code:'LK',addr:DEMO_DEPOT,plan:true}],

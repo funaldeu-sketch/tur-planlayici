@@ -36,13 +36,15 @@ const mock = http.createServer((req, res) => {
 
 (async () => {
   const hadPlz = fs.existsSync(PLZ), oldPlz = hadPlz && fs.readFileSync(PLZ);
+  const restore = () => { if (hadPlz) fs.writeFileSync(PLZ, oldPlz); else if (fs.existsSync(PLZ)) fs.unlinkSync(PLZ); };
+  let app, br;
+  try {
   fs.mkdirSync(path.dirname(PLZ), { recursive: true }); fs.writeFileSync(PLZ, JSON.stringify(demoPlz));
   await new Promise(r => mock.listen(MOCK, r));
-  const app = spawn(process.execPath, ['server/index.js'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'],
+  app = spawn(process.execPath, ['server/index.js'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'],
     env: { ...process.env, NODE_ENV: 'production', PORT: String(APP), OSRM_URL: `http://localhost:${MOCK}`, GEOCODER_URL: `http://localhost:${MOCK}/`, PMTILES_FILE: '' } });
   await new Promise((ok, no) => { app.stdout.on('data', d => /çalışıyor/.test(d) && ok()); setTimeout(() => no(new Error('sunucu açılmadı')), 15000); });
-  const br = await chromium.launch();
-  try {
+  br = await chromium.launch();
     const p = await (await br.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const H = { 'X-Requested-With': 'app' };
@@ -76,7 +78,26 @@ const mock = http.createServer((req, res) => {
     const rows = await p.locator('#stopRows').innerText();
     assert.strictEqual((rows.match(/Manuel konum|Manuell/g) || []).length, 1, 'sürüklenen durak elle konumlu görünmeli');
     assert.ok(!/Ev numarası bulunamadı|Hausnummer nicht gefunden/.test(rows), 'düzeltilen durakta işaret kalmamalı');
+    // geri al: önceki konum ve işaret geri gelir
+    const pin2 = p.locator('#map .pin.dot').first(); const b2 = await pin2.boundingBox();
+    const before = await p.evaluate(() => JSON.stringify(window.__BOOT.state.tp_manual || {}));
+    await p.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2); await p.mouse.down(); await p.mouse.move(b2.x + 50, b2.y + 30, { steps: 6 }); await p.mouse.up();
+    await p.waitForTimeout(300);
+    await p.click('#statusText button'); await p.waitForTimeout(1200);
+    assert.match(await p.locator('#status').innerText(), /geri alındı|rückgängig gemacht/);
+    await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+    assert.strictEqual(await p.evaluate(() => JSON.stringify(window.__BOOT.state.tp_manual || {})), before, 'geri alınan konum sunucuda da eski hâline dönmeli');
+
+    // eski önbellek kaydı (ev no bilgisi yok) yeniden aranır
+    const n0 = queries.length;
+    const g = (await p.evaluate(() => window.__BOOT.state)).tp_geo; const stale = {};
+    for (const [k, v] of Object.entries(g)) stale[k] = k.startsWith('depot|') ? v : { lat: v.lat, lng: v.lng, level: v.level };
+    await p.request.put(B + '/api/state', { headers: H, data: { tp_geo: stale, tp_manual: null } });
+    await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+    await p.click('#planBtn'); await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 }); await p.waitForTimeout(600);
+    assert.ok(queries.length > n0, 'eski önbellek kayıtları yeniden aranmalı');
+    assert.strictEqual(await p.locator('#map .pin.warn').count(), 1, 'yeniden aramada işaret gelmeli');
     assert.deepStrictEqual(errs, []);
     console.log('ADRES KONTROL E2E: tamam');
-  } finally { await br.close(); app.kill(); mock.close(); if (hadPlz) fs.writeFileSync(PLZ, oldPlz); else fs.unlinkSync(PLZ); }
+  } finally { if (br) await br.close(); if (app) app.kill(); mock.close(); restore(); }
 })().catch(e => { console.error(e); process.exit(1); });
