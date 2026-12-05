@@ -541,10 +541,11 @@ async function geocodeStop(s, offline){
     if(r){ if(level==='adres'){ const pc=await pcOf(); if(pc && Core.hav(r,pc)>maxKm) continue;
         // sokak adı ya da yer (PK/şehir) uyuşmuyorsa başka bir yer bulunmuş olabilir: diğer yazımlar denenir, en son işaretli kullanılır
         if(r.props){ const mt=Core.addrMatch({street:p.street||s.street, pk, city}, r.props, s.cc); r.m=mt.street&&mt.place;
-          if(r.m && PT && s.cc==='de'){ const po=Core.pkOutside(r, pk, PT); if(po && po.out) r.m=false; }   // posta kodu bölgesinin dışına düştü
+          let po=null; if(r.m && PT && s.cc==='de'){ const x=Core.pkOutside(r, pk, PT); if(x && x.out){ po=x; r.m=false; } }   // posta kodu bölgesinin dışına düştü
           if(!r.m){ delete r.props;
             // uyuşmayan sonuç 12 km'ye kadar uzakta olabilir; posta kodu merkezinin hatası 1-3 km ile sınırlı → varsa o kullanılır, işaret kalır
-            if(!weakHit) weakHit= ptHit? {lat:ptHit.lat, lng:ptHit.lng, level:'şüpheli', house:false, m:false} : Object.assign(r,{level:'şüpheli'}); continue; } }
+            // yer (PK/şehir) tutuyor ama sokak farklıysa servis noktası genelde doğru bölgede: o kullanılır. Yer tutmuyorsa ya da bölge dışıysa posta kodu merkezi
+            if(!weakHit) weakHit= (ptHit && !(mt.place && !po)) ? {lat:ptHit.lat, lng:ptHit.lng, level:'şüpheli', house:false, m:false} : Object.assign(r,{level:'şüpheli'}); continue; } }
         delete r.props;
         if(r.house===false){ if(!streetHit){ r.level='sokak'; streetHit=r; } continue; } }
       delete r.props; r.level=level; return keep(r); } }
