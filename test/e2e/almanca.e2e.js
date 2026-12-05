@@ -24,7 +24,7 @@ const mock = http.createServer((req, res) => {
 });
 
 // Türkçe metin belirtisi: Türkçeye özgü harfler ya da sık Türkçe sözcükler
-const TR = /[ğışİŞĞ]|\b(ve|ile|için|bir|yok|var|sipariş|müşteri|durak|araç|şoför|tur(lar)?|depo|kaydet|sil|ekle|bugün|saat|gün|yapıştır|dosya|sa|dk|toplam|deposu)\b/i;
+const TR = /[ğışİŞĞ]|\b(ve|ile|için|bir|yok|var|sipariş|müşteri|durak|araç|şoför|tur(lar)?|depo|kaydet|sil|ekle|bugün|saat|gün|yapıştır|dosya|dk|toplam|deposu)\b|\d\s*sa\b/i;   // "sa" yalnız sayıdan sonra (saat kısaltması); "Sa., 5. Dezember" cumartesi
 // Almanca/özel ad olarak geçen, Türkçe sayılmayacak metinler
 const OK = [/^(Market [AB]|AHMET|KÖLN|K AB 1|Köln|Bonn|Hohe Str\. 1|Markt 2|Industriestr\. 1.*|Deutschland|Almanca GmbH|TR|DE)$/];
 
