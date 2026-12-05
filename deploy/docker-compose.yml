@@ -1,4 +1,4 @@
-# Tur Planlayıcı: tek sunucuda tüm servisler (Almanya).
+# Tur Planlayıcı: tek sunucuda tüm servisler (Almanya + Benelux).
 # Kurulum ve veri hazırlığı: deploy/kurulum.sh. Ayarlar: deploy/.env (örnek: .env.example).
 name: tur
 
@@ -47,7 +47,8 @@ services:
     logging: *kayit
     image: ghcr.io/project-osrm/osrm-backend:v5.27.1
     restart: unless-stopped
-    command: osrm-routed --algorithm mld --max-table-size 1000 /data/bolge.osrm
+    # --mmap: veri belleğe kopyalanmaz, diskten eşlenir (8 GB sunucuda Almanya + Benelux sığsın diye)
+    command: osrm-routed --algorithm mld --mmap --max-table-size 1000 /data/bolge.osrm
     volumes:
       - ${VERI:-/srv/tur}/osrm:/data:ro
     networks: [ic]

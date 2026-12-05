@@ -9,15 +9,15 @@ ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık
 | `app` | Uygulama (Node.js) | — |
 | `db` | PostgreSQL 16, firma ve kullanıcı verisi | — |
 | `osrm` | Yol mesafesi, süre ve rota | OpenStreetMap (Geofabrik), ODbL |
-| `photon` | Adres → koordinat (`PHOTON_ULKE`: de, nl, be, lu, at; varsayılan Almanya. Veri GraphHopper ülke dökümünden, program sürümü dökümle uyumlu seçilir) | OpenStreetMap (GraphHopper Photon verisi), ODbL |
+| `photon` | Adres → koordinat (`PHOTON_ULKELER`, ör. "de nl be lu". Tek ülkede GraphHopper'ın hazır veritabanı açılır; birden çok ülkede her ülkenin JSON dökümü tek veritabanına aktarılır, Almanya ile 1-3 saat. Dökümü olmayan ülke, şu an Lüksemburg, posta kodu tablosuna düşer) | OpenStreetMap (GraphHopper Photon verisi), ODbL |
 | `caddy` | HTTPS (Let's Encrypt), sıkıştırma | — |
 | Harita dosyası | Harita görüntüsü (Protomaps, `app` üzerinden) | OpenStreetMap, ODbL |
 | Posta kodu tablosu | Posta kodu → koordinat, şehir kontrolü | GeoNames, CC BY 4.0 |
 
 ## Önerilen sunucu
 
-- **Pilot:** yalnız Almanya (`BOLGELER` varsayılanı) için 8 GB bellekli, en az 80 GB diskli bir sunucu (ör. netcup VPS 1000: 4 çekirdek x86, 8 GB, 128 GB, Nürnberg; Arm işlemci denenmedi). Rota verisinin hazırlığında betik geçici takas alanı açar (daha yavaş ama tek seferlik).
-- **Almanya + komşu ülkeler:** 16 GB bellek, en az 160 GB disk.
+- **Pilot:** Almanya + Benelux (`BOLGELER` varsayılanı) için 8 GB bellekli, en az 80 GB diskli bir sunucu (ör. netcup VPS 1000: 4 çekirdek x86, 8 GB, 128 GB, Nürnberg; Arm işlemci denenmedi). Veri hazırlığında betik 16 GB geçici takas alanı açar (daha yavaş ama tek seferlik); ayrıca 4 GB kalıcı takas kurar. Rota servisi `--mmap` ile çalışır: veri belleğe kopyalanmaz, diskten eşlenir.
+- **Avusturya ve diğer komşular da eklenirse:** 16 GB bellek, en az 160 GB disk.
 - Sunucu sağlayıcının panelinden sonradan büyütülebilir. Sağlayıcıyla AVV (Art. 28 DSGVO) kapatılmalı; sağlayıcı değişirse `public/legal/datenschutz.html` ve `docs/AVV-Entwurf.md` güncellenmeli.
 
 ## Kurulum

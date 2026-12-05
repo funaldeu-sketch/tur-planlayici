@@ -493,13 +493,14 @@ const geoState={nomDown:false, down:false};
 async function photon(params){
   if(SV.strict && !SV.geocode) return null;
   const q=params.q || [params.street, [params.postalcode, params.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-  const u=new URL(SV.geocode? '/api/geocode' : 'https://photon.komoot.io/api/', location.href); u.searchParams.set('q',q); u.searchParams.set('limit','1'); u.searchParams.set('lang','de');
+  const u=new URL(SV.geocode? '/api/geocode' : 'https://photon.komoot.io/api/', location.href); u.searchParams.set('q',q); u.searchParams.set('limit',params.countrycodes?'5':'1'); u.searchParams.set('lang','de');
   let res; try{ res=await fetch(u); }catch(e){}
   if(res){ failIfExpired(res);                                   // deneme süresi doldu: plan durur, mesaj gösterilir
     if(res.status===401){ location.href='/giris'; const e=new Error(t_('Oturum sona erdi, yeniden giriş yapın.')); e.expired=true; throw e; } }
   try{ const r=res; if(!r) throw 0; if(r.status>=400 && r.status<500 && r.status!==429) return null;   // bu sorgu reddedildi; servis çalışıyor
-    if(r.ok){ const j=await r.json(); const f=j.features&&j.features[0]; if(!f) return null;
-      if(params.countrycodes && f.properties && f.properties.countrycode && f.properties.countrycode.toLowerCase()!==String(params.countrycodes).toLowerCase()) return null;
+    if(r.ok){ const j=await r.json(); const cc=String(params.countrycodes||'').toLowerCase();
+      // Sunucuda birden çok ülke var: istenen ülkedeki ilk sonuç alınır (ör. aynı sokak adı DE ve NL'de)
+      const f=(j.features||[]).find(x=>!cc || !(x.properties&&x.properties.countrycode) || x.properties.countrycode.toLowerCase()===cc); if(!f) return null;
       const pr=f.properties||{};
       // house=false: servis sokağı buldu ama ev numarasını bulamadı (nokta sokak ortasında olabilir)
       return {lat:f.geometry.coordinates[1], lng:f.geometry.coordinates[0], house: pr.type? (pr.type==='house' || !!pr.housenumber) : undefined, props:pr}; } }catch(e){}

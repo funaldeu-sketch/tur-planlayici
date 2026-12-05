@@ -71,7 +71,9 @@ router.get('/api/geocode', auth.requireUser(true), requireActive, rateLimit, (re
   if (!GEOCODER_URL) return res.status(503).json({ error: 'Adres servisi ayarlı değil' });
   const text = String(req.query.q || '').slice(0, 300).trim();
   if (!text) return res.status(400).json({ error: 'Adres boş' });
-  const q = new URLSearchParams({ q: text, limit: '1', lang: 'de' });
+  // Birden çok ülkenin verisi tek sunucuda: uygulama ülkeye uyan sonucu seçebilsin diye en çok 5 sonuç
+  const limit = Math.min(5, Math.max(1, parseInt(req.query.limit, 10) || 1));
+  const q = new URLSearchParams({ q: text, limit: String(limit), lang: 'de' });
   forward(res, `${GEOCODER_URL}/api?${q}`, 15000);
 });
 
