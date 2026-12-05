@@ -34,3 +34,9 @@ test('kısaltmalar, NL posta kodu harfleri, şehir önekleri ve sokak türü', (
   assert.strictEqual(m({ street: 'X 1', pk: '51465', city: 'Bergisch Gladbach' }, { postcode: '51469', city: 'Bergisch Gladbach' }).place, true);
   assert.strictEqual(m({ street: 'X 1', pk: '47137', city: 'Duisburg-Meiderich/Beeck' }, { postcode: '47138', city: 'Duisburg' }).place, true);
 });
+
+test('ev/iş yeri sonucunun adı sokak sayılmaz', () => {
+  assert.strictEqual(C.addrMatch({ street: 'Hauptstr. 10', pk: '55288', city: 'Armsheim' }, { type: 'house', name: 'Bäckerei Schmidt', postcode: '55288', city: 'Armsheim' }).street, true, 'sokak alanı yoksa sınanamaz');
+  assert.strictEqual(C.addrMatch({ street: 'Hauptstr. 10', pk: '55288', city: 'Armsheim' }, { type: 'street', name: 'Bahnweg', postcode: '55288', city: 'Armsheim' }).street, false);
+  assert.strictEqual(C.addrMatch({ street: 'Hauptstr. 10', pk: '55288', city: 'Armsheim' }, { osm_key: 'highway', name: 'Hauptstraße', postcode: '55288' }).street, true);
+});

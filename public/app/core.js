@@ -506,7 +506,8 @@ const PREFIX=/^(bad|sankt|neu|bergisch|alt|gross|klein|hohen|nieder|ober|unter|m
 function placeKey(s){ const w=ABBR(umlaut(s)).split(/[\s\/,(]+/).map(x=>x.replace(/[^a-z-]/g,'')).filter(Boolean);
   if(!w.length) return ''; const f=w[0].split('-')[0]; return (PREFIX.test(f) && (w[1]||w[0].includes('-'))) ? w.slice(0,2).join('').replace(/-/g,'') : f; }
 function addrMatch(want, got, cc){
-  const A=streetParts(want.street), B=streetParts(got.street||got.name);
+  // Ev/iş yeri sonuçlarında 'name' firma ya da bina adıdır, sokak değil: sokak yalnız 'street' alanından ya da sokak sonucunun adından okunur
+  const A=streetParts(want.street), B=streetParts(got.street || (got.type==='street' || got.osm_key==='highway' ? got.name : ''));
   const street=!B.base ? true : !A.base ? false : ((A.base===B.base || (A.base.length>=5 && B.base.length>=5 && (A.base.includes(B.base)||B.base.includes(A.base)))) && (!A.type || !B.type || A.type===B.type));
   const nl=(cc||'')==='nl' || /^\d{4}[A-Z]{0,2}$/.test(String(want.pk||'').replace(/\s/g,'').toUpperCase());
   const norm=v=>{ const x=String(v||'').replace(/\s/g,'').toUpperCase(); return nl? x.slice(0,4) : x; };
