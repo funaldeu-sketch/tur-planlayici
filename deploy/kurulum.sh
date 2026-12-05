@@ -18,14 +18,29 @@ log(){ printf '\n== %s\n' "$*"; }
 paketler(){
   log "Sistem paketleri ve Docker"
   apt-get update -y
-  apt-get install -y ca-certificates curl rsync age osmium-tool pbzip2 unattended-upgrades ufw
+  apt-get install -y ca-certificates curl rsync age osmium-tool pbzip2 zstd unattended-upgrades ufw
   if ! command -v docker >/dev/null; then curl -fsSL https://get.docker.com | sh; fi
   ufw allow OpenSSH; ufw allow 80/tcp; ufw allow 443/tcp; ufw --force enable
   mkdir -p "$VERI"/{postgres,osrm,harita,plz,photon,caddy,yedek}
   chown 1000:1000 "$VERI/plz"   # uygulama imajındaki node kullanıcısı
+  kalici_takas
 }
 
+# Kalıcı küçük takas alanı (4 GB): bellek anlık dolarsa servisler kapanmak yerine yavaşlar
+kalici_takas(){
+  [ -f /swapfile ] && return 0
+  fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+}
+# Veri hazırlığı sırasında geçici takas (20 GB'tan az bellekte); bitince kapatılır
+TAKAS=0
+takas_ac(){ if [ "$(awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo)" -lt 20 ] && ! swapon --show | grep -q gecici-takas; then
+  fallocate -l 16G /gecici-takas && chmod 600 /gecici-takas && mkswap /gecici-takas && swapon /gecici-takas && TAKAS=1; fi; }
+takas_kapat(){ if [ "$TAKAS" = 1 ]; then swapoff /gecici-takas && rm -f /gecici-takas; TAKAS=0; fi; }
+trap takas_kapat EXIT   # betik yarıda kalsa da geçici takas kapatılır
+
 rota(){
+  kalici_takas
   log "Rota verisi (OpenStreetMap, Geofabrik) indiriliyor ve OSRM için hazırlanıyor"
   # Yeni veri ayrı klasörde hazırlanır; çalışan rota servisi bu sırada eski veriyle çalışmaya devam eder
   local yeni="$VERI/osrm-yeni" tmp="$VERI/osrm-yeni/kaynak"; rm -rf "$yeni"; mkdir -p "$tmp"; local dosyalar=()
@@ -37,14 +52,12 @@ rota(){
   rm -rf "$tmp"
   local img=ghcr.io/project-osrm/osrm-backend:v5.27.1
   # Almanya + komşular için hazırlık ~12-16 GB bellek ister; 20 GB'tan az bellekte geçici takas (swap) açılır
-  local takas=0
-  if [ "$(awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo)" -lt 20 ] && ! swapon --show | grep -q osrm-swap; then
-    fallocate -l 16G /osrm-swap && chmod 600 /osrm-swap && mkswap /osrm-swap && swapon /osrm-swap && takas=1; fi
+  takas_ac
   docker run --rm -v "$yeni:/data" $img osrm-extract -p /opt/car.lua /data/bolge.osm.pbf
   docker run --rm -v "$yeni:/data" $img osrm-partition /data/bolge.osrm
   docker run --rm -v "$yeni:/data" $img osrm-customize /data/bolge.osrm
   rm -f "$yeni/bolge.osm.pbf"
-  if [ "$takas" = 1 ]; then swapoff /osrm-swap && rm -f /osrm-swap; fi
+  takas_kapat
   # Değiştir: servis yeniden başlatılınca yeni veriyi okur
   rm -rf "$VERI/osrm-eski"; [ -d "$VERI/osrm" ] && mv "$VERI/osrm" "$VERI/osrm-eski"
   mv "$yeni" "$VERI/osrm"
@@ -74,28 +87,71 @@ plz(){
   docker compose run --rm --no-deps app node scripts/build-plz.js $PLZ_ULKELER
 }
 
+ulke_klasoru(){ case "$1" in de) echo germany;; nl) echo netherlands;; be) echo belgium;; lu) echo luxembourg;; at) echo austria;; *) echo "$1";; esac; }
+
+# Döküm sürümüyle uyumlu en yeni Photon programı (ör. 1.0 → photon-1.0.x.jar); etiket yoksa en yeni sürüm
+photon_jar(){
+  local desen='[0-9]*\.[0-9]*'; [ -n "$1" ] && desen="${1//./\\.}"
+  curl -fsL "https://api.github.com/repos/komoot/photon/releases?per_page=30" | grep -o "https://[^\"]*/photon-$desen\.[0-9]*\.jar" | head -1 || true
+}
+
 adres(){
-  local u=${PHOTON_ULKE:-de} ad
-  log "Adres sunucusu (Photon) verisi: $u"
-  case "$u" in de) ad=germany;; nl) ad=netherlands;; be) ad=belgium;; lu) ad=luxembourg;; at) ad=austria;; *) ad="$u";; esac
+  # PHOTON_ULKELER="de nl be lu" (eski ayar PHOTON_ULKE=de da geçerli)
+  local ulkeler=${PHOTON_ULKELER:-${PHOTON_ULKE:-de}} yeni="$VERI/photon-yeni" jar
+  kalici_takas
+  log "Adres sunucusu (Photon) verisi: $ulkeler"
   command -v pbzip2 >/dev/null || apt-get install -y pbzip2
-  # GraphHopper ülke dökümleri: https://download1.graphhopper.com/public/europe/<ülke>/ (dosya adı sürüm etiketi taşır, ör. ...-1.0-latest.tar.bz2)
-  local taban="https://download1.graphhopper.com/public/europe/$ad/" dosya etiket jar yeni="$VERI/photon-yeni"
-  # Sürüm etiketli döküm (ör. -1.0-latest) varsa en yenisi seçilir; etiketsiz eski döküme yalnız o yoksa düşülür
-  local liste; liste=$(curl -fsL "$taban" | grep -o "photon-db-[A-Za-z0-9_.-]*-latest\.tar\.bz2" | sort -u || true)
-  dosya=$(grep -E -- "-[0-9]+\.[0-9]+-latest\.tar\.bz2$" <<<"$liste" | sort -V | tail -1 || true)
-  [ -n "$dosya" ] || dosya=$(tail -1 <<<"$liste")
-  [ -n "$dosya" ] || { echo "Photon verisi bulunamadı: $taban (PHOTON_ULKE=$u)"; exit 1; }
-  etiket=$(sed -nE 's/.*-([0-9]+\.[0-9]+)-latest.*/\1/p' <<<"$dosya")
-  # Döküm sürümüyle uyumlu en yeni Photon (ör. 1.0 dökümü → photon-1.0.x.jar); etiket yoksa en yeni sürüm
-  local desen='[0-9]*\.[0-9]*'; [ -n "$etiket" ] && desen="${etiket//./\\.}"
-  jar=$(curl -fsL "https://api.github.com/repos/komoot/photon/releases?per_page=30" | grep -o "https://[^\"]*/photon-$desen\.[0-9]*\.jar" | head -1 || true)
-  [ -n "$jar" ] || { echo "Photon $etiket.x sürümü GitHub'da bulunamadı"; exit 1; }
-  echo "Veri: $taban$dosya"; echo "Program: $jar"
+  command -v zstd >/dev/null || apt-get install -y zstd
   rm -rf "$yeni"; mkdir -p "$yeni"
-  curl -fL -o "$yeni/photon.jar" "$jar"
-  curl -fL "$taban$dosya" | pbzip2 -cd | tar -x -C "$yeni"
-  [ -d "$yeni/photon_data" ] || { echo "Döküm beklenen photon_data klasörünü içermiyor"; exit 1; }
+  set -- $ulkeler
+  if [ $# = 1 ]; then
+    # Tek ülke: GraphHopper'ın hazır veritabanı açılır (en hızlısı)
+    local ad taban dosya etiket liste; ad=$(ulke_klasoru "$1"); taban="https://download1.graphhopper.com/public/europe/$ad/"
+    # Sürüm etiketli döküm (ör. -1.0-latest) varsa en yenisi seçilir; etiketsiz eski döküme yalnız o yoksa düşülür
+    liste=$(curl -fsL "$taban" | grep -o "photon-db-[A-Za-z0-9_.-]*-latest\.tar\.bz2" | sort -u || true)
+    dosya=$(grep -E -- "-[0-9]+\.[0-9]+-latest\.tar\.bz2$" <<<"$liste" | sort -V | tail -1 || true)
+    [ -n "$dosya" ] || dosya=$(tail -1 <<<"$liste")
+    [ -n "$dosya" ] || { echo "Photon verisi bulunamadı: $taban"; exit 1; }
+    etiket=$(sed -nE 's/.*-([0-9]+\.[0-9]+)-latest.*/\1/p' <<<"$dosya")
+    jar=$(photon_jar "$etiket"); [ -n "$jar" ] || { echo "Photon $etiket.x sürümü GitHub'da bulunamadı"; exit 1; }
+    echo "Veri: $taban$dosya"; echo "Program: $jar"
+    curl -fL -o "$yeni/photon.jar" "$jar"
+    curl -fL "$taban$dosya" | pbzip2 -cd | tar -x -C "$yeni"
+  else
+    # Birden çok ülke: her ülkenin JSON dökümü indirilir ve tek veritabanına aktarılır (tek Photon, tek bellek payı)
+    local u ad taban liste dosya e etiket="" dokumler=() kaynak="$yeni/kaynak" atlanan=""
+    mkdir -p "$kaynak"
+    for u in "$@"; do
+      ad=$(ulke_klasoru "$u"); taban="https://download1.graphhopper.com/public/europe/$ad/"
+      liste=$(curl -fsL "$taban" | grep -o "photon-dump-[A-Za-z0-9_.-]*-[0-9]*\.[0-9]*-latest\.jsonl\.zst" | sort -uV || true)
+      if [ -n "$etiket" ]; then dosya=$(grep -F -- "-$etiket-latest.jsonl.zst" <<<"$liste" | tail -1 || true); else dosya=$(tail -1 <<<"$liste"); fi
+      if [ -z "$dosya" ]; then echo "UYARI: $u için adres dökümü yok ($taban); bu ülkenin adresleri posta kodu tablosuyla yaklaşık bulunur"; atlanan="$atlanan $u"; continue; fi
+      e=$(sed -nE 's/.*-([0-9]+\.[0-9]+)-latest.*/\1/p' <<<"$dosya"); [ -n "$etiket" ] || etiket=$e
+      echo "Veri: $taban$dosya"
+      curl -fL --retry 3 -o "$kaynak/$u.jsonl.zst" "$taban$dosya"
+      # Bozuk indirme sessizce eksik veri üretmesin: md5 karşılaştırılır
+      if curl -fsL -o "$kaynak/$u.md5" "$taban$dosya.md5"; then
+        [ "$(awk '{print $1}' "$kaynak/$u.md5")" = "$(md5sum "$kaynak/$u.jsonl.zst" | awk '{print $1}')" ] || { echo "$u dökümü bozuk indi (md5 tutmuyor); tekrar çalıştırın"; exit 1; }
+      fi
+      local bas; bas=$(zstd -dc "$kaynak/$u.jsonl.zst" 2>/dev/null | head -1 || true)
+      grep -q '"NominatimDumpFile"' <<<"$bas" || { echo "$u dökümünün başlığı beklenen biçimde değil"; exit 1; }
+      dokumler+=("$kaynak/$u.jsonl.zst")
+    done
+    [ ${#dokumler[@]} -gt 0 ] || { echo "Hiçbir ülke için adres dökümü bulunamadı"; exit 1; }
+    jar=$(photon_jar "$etiket"); [ -n "$jar" ] || { echo "Photon $etiket.x sürümü GitHub'da bulunamadı"; exit 1; }
+    echo "Program: $jar"; curl -fL -o "$yeni/photon.jar" "$jar"
+    log "Adres verisi tek veritabanına aktarılıyor (Almanya ile birlikte 1-3 saat sürebilir; çalışan adres servisi bu sırada eski veriyle devam eder)"
+    takas_ac
+    # Dosyalar art arda verilir; ilk dosyanın dışındakilerin başlık satırı atlanır (bir akışta tek başlık olmalı)
+    local ilk=1 f
+    for f in "${dokumler[@]}"; do if [ $ilk = 1 ]; then zstd -dc "$f"; ilk=0; else zstd -dc "$f" | tail -n +2; fi; done \
+      | docker run --rm -i -v "$yeni:/photon" -w /photon eclipse-temurin:21-jre \
+          java -Xmx3g -jar /photon/photon.jar import -import-file - -data-dir /photon -languages de,en,fr,nl
+    takas_kapat
+    rm -rf "$kaynak"
+    [ -z "$atlanan" ] || echo "Adres verisi olmayan ülkeler:$atlanan"
+  fi
+  [ -d "$yeni/photon_data" ] || { echo "Adres veritabanı (photon_data) oluşmadı"; exit 1; }
   rm -rf "$VERI/photon-eski"; [ -d "$VERI/photon" ] && mv "$VERI/photon" "$VERI/photon-eski"
   mv "$yeni" "$VERI/photon"
 }

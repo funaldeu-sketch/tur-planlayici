@@ -38,13 +38,14 @@ async function photon(p) {
   if (cache.has(key)) return cache.get(key);
   let res = null;
   try {
-    const u = `${GEO}/api?${new URLSearchParams({ q, limit: '1', lang: 'de' })}`;
+    const u = `${GEO}/api?${new URLSearchParams({ q, limit: p.countrycodes ? '5' : '1', lang: 'de' })}`;
     let r; try { r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (r.status >= 500 || r.status === 429) throw new Error(); }
     catch (e) { await new Promise(ok => setTimeout(ok, 1500)); r = await fetch(u, { signal: AbortSignal.timeout(15000) }); }   // bir kez yeniden dene
     if (r.status >= 400 && r.status < 500 && r.status !== 429) { rejected[r.status] = (rejected[r.status] || 0) + 1; cache.set(key, null); return null; }   // sorgu reddedildi, servis çalışıyor (uygulama da böyle davranır)
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json(); const f = j.features && j.features[0];
-    if (f && !(p.countrycodes && f.properties && f.properties.countrycode && f.properties.countrycode.toLowerCase() !== String(p.countrycodes).toLowerCase()))
+    const j = await r.json(); const cc = String(p.countrycodes || '').toLowerCase();
+    const f = (j.features || []).find(x => !cc || !(x.properties && x.properties.countrycode) || x.properties.countrycode.toLowerCase() === cc);   // uygulamayla aynı: istenen ülkedeki ilk sonuç
+    if (f)
       { const pr = f.properties || {}; res = { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], house: pr.type ? (pr.type === 'house' || !!pr.housenumber) : undefined, props: pr }; }
   } catch (e) { down++; downWhy[e.message || e.name] = (downWhy[e.message || e.name] || 0) + 1; }
   cache.set(key, res); return res;

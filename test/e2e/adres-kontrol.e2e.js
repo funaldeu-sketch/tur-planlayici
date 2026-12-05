@@ -14,7 +14,7 @@ const src = fs.readFileSync(path.join(ROOT, 'public', 'app', 'app.js'), 'utf8');
 const demoPlz = {}; for (const m of src.match(/const DEMO_PLZ=\[[\s\S]*?\]\];/)[0].matchAll(/\['(\d{5})','([^']+)',([\d.]+),([\d.]+)\]/g)) demoPlz[m[1]] = [+m[3], +m[4], m[2]];
 demoPlz['50829'] = [50.979, 6.889, 'Köln'];
 
-const queries = [];
+const queries = [], limits = [];
 const STREET_ONLY = /Muster\s?str(?:aße|\.)\s*3(?!\d)/i;   // 3 numaralı müşteri: servis yalnız sokağı bulur
 const WRONG_PLACE = /Muster\s?str(?:aße|\.)\s*5(?!\d)/i;   // 5 numaralı müşteri: servis aynı adlı sokağı başka posta kodunda bulur
 const FLAGS = /Ev numarası bulunamadı|Hausnummer nicht gefunden|Adres tam eşleşmedi|Adresse nicht eindeutig/g;
@@ -27,13 +27,16 @@ const mock = http.createServer((req, res) => {
   if (m) { const legs = pts.slice(1).map((p, i) => ({ distance: d(pts[i], p), duration: d(pts[i], p) / 12.5 }));
     return res.end(JSON.stringify({ code: 'Ok', routes: [{ geometry: { type: 'LineString', coordinates: pts }, legs, distance: legs.reduce((a, l) => a + l.distance, 0), duration: legs.reduce((a, l) => a + l.duration, 0) }] })); }
   if (req.url.startsWith('/api?')) {
-    const q = new URL(req.url, 'http://x').searchParams.get('q'); queries.push(q);
+    const sp = new URL(req.url, 'http://x').searchParams, q = sp.get('q'), limit = +sp.get('limit'); queries.push(q); limits.push(limit);
     const pk = (q.match(/\b(\d{5})\b/) || [])[1], c = demoPlz[pk] || [50.94, 6.95];
     const street = STREET_ONLY.test(q), wrong = WRONG_PLACE.test(q);
     const props = street ? { countrycode: 'DE', type: 'street', name: 'Musterstraße' }
       : wrong ? { countrycode: 'DE', type: 'house', housenumber: '5', street: 'Musterstraße', postcode: '99999', city: 'Anderswo' }
       : { countrycode: 'DE', type: 'house', housenumber: '1', street: 'Musterstraße', postcode: pk, city: c[2] || 'Köln' };
-    return res.end(JSON.stringify({ features: [{ geometry: { coordinates: [c[1] + 0.002, c[0] + 0.001] }, properties: props }] }));
+    const hit = { geometry: { coordinates: [c[1] + 0.002, c[0] + 0.001] }, properties: props };
+    // Sunucuda birden çok ülke var: başka ülkedeki aynı adlı yer önde gelse de uygulama Almanya'dakini seçmeli
+    const decoy = { geometry: { coordinates: [5.1, 52.1] }, properties: { countrycode: 'NL', type: 'house', housenumber: '1', street: 'Musterstraat', postcode: '3500 AA', city: 'Utrecht' } };
+    return res.end(JSON.stringify({ features: limit > 1 ? [decoy, hit] : [hit] }));
   }
   res.statusCode = 404; res.end('{}');
 });
@@ -65,6 +68,7 @@ const mock = http.createServer((req, res) => {
     await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 });
     await p.waitForTimeout(800);
     assert.ok(queries.length >= 30, 'adresler servisten aranmalı: ' + queries.length);
+    assert.ok(limits.includes(5), 'ülke kodlu aramada sunucu 5 sonuç istemeli (birden çok ülke verisi)');
     const flagged = await p.locator('#stopRows').innerText();
     assert.strictEqual((flagged.match(/Ev numarası bulunamadı|Hausnummer nicht gefunden/g) || []).length, 1, 'ev no bulunamayan tek durak işaretli olmalı');
     assert.strictEqual((flagged.match(/Adres tam eşleşmedi|Adresse nicht eindeutig/g) || []).length, 1, 'başka yerde bulunan durak işaretli olmalı');
