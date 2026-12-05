@@ -5,6 +5,7 @@
 #   sudo bash deploy/kurulum.sh veri       # yalnız harita/rota/posta kodu verisini yeniler (ayda bir yeterli)
 #   sudo bash deploy/kurulum.sh devam      # adres adımında yarıda kaldıysa: adres verisi + yedek + başlatma
 #   sudo bash deploy/kurulum.sh veri-devam # 'veri' haritada yarıda kaldıysa: harita + posta kodu + adres + başlatma
+#   sudo bash deploy/kurulum.sh zamanla    # günlük yedek + aylık otomatik veri güncellemesi (her ayın ilk pazarı 01:30)
 # Gerekenler: alan adının A kaydı bu sunucuyu göstermeli; 80 ve 443 portları açık olmalı.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -14,7 +15,10 @@ set -a; . ./.env; set +a
 [[ "${VERI_ANAHTARI:-}" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "VERI_ANAHTARI 64 hex karakter olmalı: openssl rand -hex 32"; exit 1; }
 VERI=${VERI:-/srv/tur}
 ADIM=${1:-hepsi}
-log(){ printf '\n== %s\n' "$*"; }
+log(){ printf '\n== %s  [%s]\n' "$*" "$(date '+%F %T')"; }
+# Aynı anda tek kurulum/güncelleme (ör. aylık otomatik güncelleme elle başlatılan bir kurulumla çakışmasın)
+exec 9>/run/tur-kurulum.lock
+flock -n 9 || { echo "Başka bir kurulum ya da veri güncellemesi sürüyor; bitince tekrar deneyin."; exit 1; }
 
 paketler(){
   log "Sistem paketleri ve Docker"
@@ -177,6 +181,16 @@ yedek_zamanla(){
   echo "15 3 * * * root $yol >> /var/log/tur-yedek.log 2>&1" > /etc/cron.d/tur-yedek
 }
 
+# Aylık veri güncellemesi: yol, adres ve harita verisi OpenStreetMap'ten yenilenir.
+# Yeni veri eskisinin yanında hazırlanır; servisler bu sırada eski veriyle çalışır, sonda birkaç dakikalık yeniden başlatma olur.
+# Her ayın ilk pazarı 01:30 (cron'da gün ve hafta günü "ya da" sayıldığı için pazar kontrolü komutta).
+guncelleme_zamanla(){
+  log "Aylık otomatik veri güncellemesi (her ayın ilk pazarı 01:30)"
+  local yol; yol="$(pwd)/kurulum.sh"
+  echo "30 1 1-7 * * root [ \"\$(date +\%u)\" = 7 ] && bash $yol veri >> /var/log/tur-guncelleme.log 2>&1" > /etc/cron.d/tur-guncelleme
+  printf '%s\n' '/var/log/tur-guncelleme.log /var/log/tur-yedek.log {' '  monthly' '  rotate 6' '  compress' '  missingok' '  notifempty' '}' > /etc/logrotate.d/tur
+}
+
 baslat(){
   log "Servisler başlatılıyor"
   docker compose up -d --build
@@ -186,11 +200,12 @@ baslat(){
 }
 
 case "$ADIM" in
-  hepsi) paketler; docker compose build app; rota; harita; plz; adres; yedek_zamanla; baslat ;;
+  hepsi) paketler; docker compose build app; rota; harita; plz; adres; yedek_zamanla; guncelleme_zamanla; baslat ;;
   veri)  rota; harita; plz; adres; baslat ;;
   devam) adres; yedek_zamanla; baslat ;;   # yarıda kalan kurulum: rota, harita ve posta kodu hazırsa yalnız adres verisi ve başlatma
   adres) adres; baslat ;;
   harita) harita; baslat ;;
-  veri-devam) harita; plz; adres; baslat ;;   # 'veri' rota adımından sonra (haritada) yarıda kaldıysa: rota yeniden hazırlanmaz
+  veri-devam) harita; plz; adres; baslat ;;
+  zamanla) yedek_zamanla; guncelleme_zamanla ;;   # 'veri' rota adımından sonra (haritada) yarıda kaldıysa: rota yeniden hazırlanmaz
   *) echo "Bilinmeyen adım: $ADIM"; exit 1 ;;
 esac

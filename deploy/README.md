@@ -34,7 +34,7 @@ ya da bulamazsa posta kodu tablosuna düşer (adres yaklaşık olur) veya açık
 3. `https://ALAN_ADI/` tanıtım sitesini (Almanca) açar; ilk firma hesabı `https://ALAN_ADI/kayit` adresinden açılır. Ürün adı `.env`'de `MARKA_ADI`.
 
 Güncelleme: `git pull && cd deploy && docker compose up -d --build`.
-Harita, rota ve posta kodu verisini yenileme (ayda bir yeterli): `sudo bash deploy/kurulum.sh veri`.
+Harita, rota, adres ve posta kodu verisi her ayın ilk pazarı 01:30'da kendiliğinden yenilenir (`/etc/cron.d/tur-guncelleme`, kayıt `/var/log/tur-guncelleme.log`). Kurulum bunu ayarlar; eski kurulumlarda bir kez `sudo bash deploy/kurulum.sh zamanla`. Elle yenileme: `sudo bash deploy/kurulum.sh veri`. Aynı anda iki kurulum çalışmaz (kilit).
 
 ## Firmaya özel profil
 
