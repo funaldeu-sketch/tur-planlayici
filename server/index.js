@@ -99,7 +99,8 @@ app.post('/api/giris', sameApp, async (req, res, next) => {
 });
 
 /* Planlayıcı: firma profili ve kayıtlı ayarlar sayfaya gömülür */
-const APP_HTML = fs.readFileSync(path.join(PUB, 'app', 'index.html'), 'utf8');
+// şablon statik klasörün DIŞINDA: ham (Türkçe kaynak) hali hiçbir URL'den sunulamaz, yalnız /uygulama çevirip gönderir
+const APP_HTML = fs.readFileSync(path.join(__dirname, 'views', 'app.html'), 'utf8');
 const APP_HTML_DE = arayuz.sayfa(APP_HTML, 'de'), APP_HTML_TR = arayuz.sayfa(APP_HTML, 'tr');
 const safeJson = o => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
@@ -181,8 +182,6 @@ app.put('/api/state', auth.requireUser(true), sameApp, async (req, res, next) =>
 });
 
 /* Statik dosyalar (planlayıcı kodu, stil, giriş sayfası stili). Firma verisi içermez. */
-// şablon yalnız /uygulama üzerinden (sunucuda çevrilmiş) gönderilir; ham dosya asla
-app.get(/^\/app\/(index\.html)?$/i, (req, res) => res.status(404).type('text').send('Seite nicht gefunden'));
 app.use('/app', express.static(path.join(PUB, 'app'), { index: false, maxAge: '1h' }));
 app.use('/static', express.static(path.join(PUB, 'static'), { maxAge: '1h' }));
 
@@ -200,7 +199,7 @@ app.use((req, res) => res.status(404).type('text').send('Seite nicht gefunden'))
 app.use((err, req, res, _next) => {
   console.error(err);
   if (req.path.startsWith('/api/')) return res.status(500).json({ error: 'Sunucu hatası' });
-  res.status(500).type('text').send('Sunucu hatası');
+  res.status(500).type('text').send('Serverfehler');
 });
 
 const PORT = +process.env.PORT || 3000;

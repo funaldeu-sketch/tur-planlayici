@@ -119,6 +119,8 @@ async function untranslated(p) {
     await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 });
     await p.waitForTimeout(600);
     note('plan', await untranslated(p));
+    { const at = await p.locator('.leaflet-control-attribution').innerText(); assert.ok(!/Leaflet/.test(at), 'harita atfı: ' + at);
+      assert.strictEqual(await p.locator('.leaflet-control-attribution svg, .leaflet-attribution-flag').count(), 0, 'Leaflet bayrağı olmamalı'); }
     const tours = await p.locator('#tours').innerText();
     assert.ok(/Market A/.test(tours) && /Tour/.test(tours), tours.slice(0, 300));
     // dosya modu: sorunlu veri → veri kontrolü kutusu, sonra sütun eşleştirme ekranı
@@ -152,11 +154,14 @@ async function untranslated(p) {
         const html = src.replace(/<script[\s\S]*?<\/script>/g, '');
         assert.ok(!KAYNAK_TR.test(html), u + ': sayfa kaynağında Türkçe metin: ' + (html.match(KAYNAK_TR) || [])[0]);
       }
-      for (const u of ['/app/index.html', '/app/', '/app/INDEX.HTML', '/app/index.html?x=1', '/gibtesnicht']) {
+      for (const u of ['/app/index.html', '/app/', '/app/INDEX.HTML', '/app/index.html?x=1', '/app//index.html', '/app/./index.html', '/app/%69ndex.html', '/app/index%2ehtml', '/app/../app/index.html', '/gibtesnicht']) {
         const r = await tp.request.get(B + u); assert.strictEqual(r.status(), 404, u); assert.ok(!/Sayfa|Tur Planlayıcı/.test(await r.text()), u);
       }
       { const r = await tp.request.post(B + '/api/giris', { headers: H, data: { email: 'yok' + Date.now() + '@ornek.de', password: 'falsch12345' } });
         const e = (await r.json()).error; assert.ok(e && !/[çğışÇĞİŞ]|hatalı|şifre/i.test(e), 'API hata metni Almanca olmalı: ' + e); }
+      for (const u of ['/impressum', '/datenschutz', '/agb', '/', '/giris', '/kayit']) {
+        const t = await (await tp.request.get(B + u)).text(); assert.ok(!/Planlayıcı|[ğışİŞ]/.test(t.replace(/<script[\s\S]*?<\/script>/g, '')), u + ': Türkçe iz');
+      }
       // yalnız sunucudaki bayrak açar, kapatınca yine Almanca
       await db.query('UPDATE users SET ui_tr=true WHERE email=$1', [demail]);
       await tp.goto(B + '/uygulama'); await tp.waitForTimeout(400);

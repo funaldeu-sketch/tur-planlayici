@@ -15,7 +15,7 @@ const DEFAULTS = {};
 function render(file) {
   const html = fs.readFileSync(path.join(DIR, file), 'utf8');
   return html.replace(/\{\{([A-Z]+)\}\}/g, (_, k) => {
-    const v = process.env['YASAL_' + k] || DEFAULTS[k];
+    const v = k === 'MARKA' ? ((process.env.MARKA_ADI || '').trim() || 'Tourenfix') : process.env['YASAL_' + k] || DEFAULTS[k];
     return v ? esc(v).replace(/\\n/g, '<br>') : `<mark class="fehlt">[fehlt: ${k}]</mark>`;
   });
 }

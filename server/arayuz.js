@@ -1,5 +1,5 @@
 /*
-  Uygulama sayfasının (public/app/index.html) dili.
+  Uygulama sayfasının (server/views/app.html) dili.
   Arayüz her zaman Almancadır. HTML tarayıcıya gitmeden önce sunucuda çevrilir; böylece sayfa kaynağında
   da Türkçe metin görünmez. Türkçe yalnız sunucuda bilerek açılmış hesaplarda (users.ui_tr) kullanılır.
 */
