@@ -66,7 +66,10 @@ $('wscToday').addEventListener('change',()=>{ if(!plan) return; if($('wscToday')
   const k={}; Object.keys(wscDays).sort().slice(-30).forEach(d=>k[d]=1); wscDays=k; LS.set('tp_wsc',wscDays); renderReport(); });
 /* ---------- tur listesi ---------- */
 const DE_UI=(window.I18N&&I18N.lang)==='de';
-const DEFAULT_TOURS=P.toursText||(DE_UI?'TOUR\tDEPOT\tFEST':'TUR\tDEPO\tSABİT');
+const TOURS_HEAD_TR='TUR\tDEPO\tSABİT', TOURS_HEAD_DE='TOUR\tDEPOT\tFEST';
+// Almanca arayüzde Türkçe başlık satırı (eski profil/kayıt) gösterilmez; ayrıştırıcı ikisini de tanır
+const deHead=t=>DE_UI&&typeof t==='string'&&t.split('\n')[0].trim()===TOURS_HEAD_TR? TOURS_HEAD_DE+t.slice(t.indexOf('\n')<0?t.length:t.indexOf('\n')) : t;
+const DEFAULT_TOURS=deHead(P.toursText||(DE_UI?TOURS_HEAD_DE:TOURS_HEAD_TR));
 /* Haftalık tur günleri: tur gününde olmayan müşteri uyarılır, istenirse plandan çıkarılır. */
 const DEFAULT_WEEK=P.weekText||'';
 const WEEK_DAYS={pazar:0,pazartesi:1,sali:2,carsamba:3,persembe:4,cuma:5,cumartesi:6};
@@ -115,7 +118,7 @@ function remindCheck(rows){ const box=$('remindBox'); const iso=$('date').value;
     lb.append(cb,' ',e.name+(e.label?' — '+e.label:''),' '); const sp=document.createElement('span'); sp.className='hint'; sp.textContent=cb.checked?'(arandı / bu hafta yok)':'(arandı / bu hafta yok işaretle)'; lb.append(sp); box.appendChild(lb); });
 }
 let lastRows=null;
-let tourText=LS.get('tp_tours2',null)||DEFAULT_TOURS;
+let tourText=deHead(LS.get('tp_tours2',null))||DEFAULT_TOURS;
 let  tourMap=Core.parseTours(tourText), fixedSet=Core.parseFixed(tourText);
 function setTours(t){ tourText=t; tourMap=Core.parseTours(t); fixedSet=Core.parseFixed(t); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; if(stops.length) readOrders(true); }
 $('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length;
