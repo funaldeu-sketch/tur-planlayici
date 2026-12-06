@@ -241,7 +241,7 @@ footer a{color:inherit}
 .side .man-table td:nth-child(3) input{width:100%}
 .tours>:not(.tour){grid-column:1/-1}
 .tour-head .veh{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#ayarlar-kurallar .field{flex:1 1 170px}
+#einstellungen-regeln .field{flex:1 1 170px}
 @media (max-width:600px){.topbar .acct{margin-left:auto}.views a{padding:8px 10px}}
 @media (max-width:440px){.brand span{display:none}}
 @media (max-width:980px){body[data-plan] .mapcol{order:-1}}

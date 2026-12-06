@@ -103,10 +103,10 @@ async function untranslated(p) {
     assert.strictEqual(await p.evaluate(() => window.I18N.lang), 'de');
     note('planlayici', await untranslated(p));
     // ayarlar ayrı görünümde: orada da çevrilmemiş metin kalmamalı
-    await p.evaluate(() => { location.hash = 'ayarlar'; }); await p.waitForTimeout(300);
+    await p.evaluate(() => { location.hash = 'einstellungen'; }); await p.waitForTimeout(300);
     assert.ok(await p.locator('#viewSettings').isVisible() && !(await p.locator('#viewPlan').isVisible()), 'Ayarlar görünümü açılmalı');
     note('ayarlar', await untranslated(p));
-    await p.evaluate(() => { location.hash = 'planlama'; }); await p.waitForTimeout(300);
+    await p.evaluate(() => { location.hash = 'planung'; }); await p.waitForTimeout(300);
     // birleşik mesajlarda bir kalıbın {0}'ı önceki cümleleri yutmamalı
     const bir = await p.evaluate(() => [
       I18N.t('8 satır okundu (elle giriş) → 8 müşteri. Planlanacak: 8 durak, 800 kg. 8 durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).'),
