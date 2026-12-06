@@ -72,6 +72,10 @@ function gridToRows(grid, saved){
 }
 /* Posta kodu biçimleri (ülkeye göre) */
 const PK_RE={de:/^\d{5}$/,at:/^\d{4}$/,ch:/^\d{4}$/,li:/^\d{4}$/,nl:/^\d{4}\s?[a-z]{2}$|^\d{4}$/i,be:/^\d{4}$/,lu:/^(l-?)?\d{4}$/i,dk:/^\d{4}$/,no:/^\d{4}$/,fr:/^\d{5}$/,it:/^\d{5}$/,es:/^\d{5}$/,pl:/^\d{2}-?\d{3}$/,cz:/^\d{3}\s?\d{2}$/,se:/^\d{3}\s?\d{2}$/};
+// Kullanıcıya gösterilen ülke adı (kaynak Türkçe; arayüz sözlüğü Almancaya çevirir) ve örnek posta kodu
+const COUNTRY_TR={de:'Almanya',nl:'Hollanda',fr:'Fransa',be:'Belçika',at:'Avusturya',ch:'İsviçre',no:'Norveç',dk:'Danimarka',lu:'Lüksemburg',pl:'Polonya',it:'İtalya',cz:'Çekya',se:'İsveç',es:'İspanya'};
+const PK_EX={de:'50667',at:'1010',ch:'8001',li:'9490',nl:'1234 AB',be:'1000',lu:'L-1234',dk:'2100',no:'0150',fr:'75001',it:'00118',es:'28001',pl:'00-950',cz:'110 00',se:'111 22'};
+const ccName=c=>COUNTRY_TR[c]||String(c||'').toUpperCase();
 function guessCc(pk){ const p=String(pk||'').trim(); if(/^\d{5}$/.test(p)) return 'de'; if(/^\d{4}\s?[A-Za-z]{2}$/.test(p)) return 'nl'; return null; }
 /* Durağın adres verisini kontrol eder. plz: isteğe bağlı posta kodu tablosu {cc:{pk:[lat,lng,"Yer|Yer2"]}} */
 function checkStop(s, plz){
@@ -82,15 +86,15 @@ function checkStop(s, plz){
   const pkC=pk.replace(/\s+/g,'');
   if(!s.ccKnown){ const g=guessCc(pkC); out.push({code:'country', text: String(s.country||'').trim()? `Ülke tanınmadı: "${s.country}"` : 'Ülke boş', guess:g}); }
   if(!pk) out.push({code:'pk', text:'Posta kodu boş'});
-  else if(PK_RE[s.cc] && !PK_RE[s.cc].test(pkC)) { const g=guessCc(pkC); out.push({code:'pk', text:`Posta kodu ${s.cc.toUpperCase()} biçimine uymuyor: "${pk}"`+(g&&g!==s.cc?`. ${g.toUpperCase()} posta koduna benziyor, ülkeyi kontrol edin.`:''), hint:g&&g!==s.cc?g:null}); }
+  else if(PK_RE[s.cc] && !PK_RE[s.cc].test(pkC)) { const g=guessCc(pkC); out.push({code:'pk', text:`Posta kodu "${pk}" geçersiz (${ccName(s.cc)}, örnek: ${PK_EX[s.cc]})`+(g&&g!==s.cc?`. Daha çok ${ccName(g)} posta koduna benziyor, ülkeyi kontrol edin.`:''), hint:g&&g!==s.cc?g:null}); }
   if(!city) out.push({code:'city', text:'Şehir boş'});
   const T=plz && plz[s.cc];
   if(T && pk && (!PK_RE[s.cc] || PK_RE[s.cc].test(pkC))){
     const key=s.cc==='nl'? pk.replace(/\s+/g,'').slice(0,4) : pk.replace(/\s+/g,'');
     const e=T[key];
-    if(!e) out.push({code:'pk', text:`Posta kodu ${key} ${s.cc.toUpperCase()} listesinde yok`});
+    if(!e) out.push({code:'pk', text:`Posta kodu ${key} mevcut değil (${ccName(s.cc)})`});
     else if(city){ const places=String(e[2]||'').split('|').map(normPlace).filter(Boolean), c=normPlace(city.split(/\s*[\/,(-]\s*/)[0]);
-      if(places.length && c.length>=3 && !places.some(p=>p.includes(c)||c.includes(p))) out.push({code:'city', text:`Posta kodu ${key} "${city}" ile uyuşmuyor (listede: ${String(e[2]).split('|').slice(0,2).join(', ')})`}); }
+      if(places.length && c.length>=3 && !places.some(p=>p.includes(c)||c.includes(p))) out.push({code:'city', text:`Posta kodu ${key} "${city}" şehrine ait değil, şuraya ait: ${String(e[2]).split('|').slice(0,2).join(', ')}`}); }
   }
   return out;
 }

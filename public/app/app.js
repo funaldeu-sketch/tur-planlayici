@@ -49,6 +49,7 @@ const st=LS.get('tp_settings',{});
 if(st.depart) $('depart').value=st.depart; if(st.v>=5){ if(st.drivePct!=null) $('drivePct').value=st.drivePct; } if(st.v>=5){ if(st.svc!=null) $('svc').value=st.svc; if(st.svcKg!=null) $('svcKg').value=st.svcKg; } if(st.v>=3 && st.v<6 && String(st.bigTh)==='3500') st.bigTh='2800'; // kullanıcı kararı: 2,8 t ve üstü büyük araç
   if(st.v>=3){ if(st.maxH) $('maxH').value=st.maxH; if(st.maxHFar) $('maxHFar').value=st.maxHFar; ['openT','bigTh','gapBig','gapSmall','goal','tourPen'].forEach(k=>{ if(st[k]!=null && st[k]!=='') $(k).value=st[k]; }); }
 if(st.mode) document.querySelector(`input[name=mode][value=${st.mode}]`).checked=true;
+if(st.mode && st.mode!=='auto') $('erpBox').open=true;  // ERP turlarıyla çalışan firmada bu bölüm açık gelir
 if(st.exZero===false) $('exZero').checked=false;
 $('date').value=new Date().toISOString().slice(0,10);
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
@@ -471,7 +472,7 @@ function renderStops(){
   tb.closest('table').classList.toggle('no-erp', !stops.some(s=>String(s.tur||'').trim()));
   stops.forEach((s,i)=>{
     const tr=document.createElement('tr'); if(!s.include) tr.className='off';
-    tr.innerHTML=`<td><input type="checkbox" id="inc${i}"></td><td><div class="nm"></div><div class="hint nt"></div></td><td class="loc"></td><td class="tr hint"></td><td class="dp mono"></td><td class="num">${fmt(s.kg,1)}</td><td class="stt"></td><td><input class="ll" id="ll${i}" placeholder="enlem, boylam"></td>`;
+    tr.innerHTML=`<td><input type="checkbox" id="inc${i}"></td><td><div class="nm"></div><div class="hint nt"></div></td><td class="loc"></td><td class="tr hint"></td><td class="dp mono"></td><td class="num">${fmt(s.kg,1)}</td><td class="stt"></td><td class="geo-cell"><button type="button" class="btn sm show-pin"></button><details class="ll-box"><summary>Koordinat</summary><input class="ll" id="ll${i}" placeholder="enlem, boylam"></details></td>`;
     tr.querySelector('.nm').textContent=s.name; tr.querySelector('.nt').textContent=s.notes.join(' · '); ['.nm','.nt','.loc','.tr'].forEach(q=>tr.querySelector(q).setAttribute('data-noi18n',''));
     tr.querySelector('.loc').textContent=`${s.pk} ${s.city}${s.cc!=='de'?' ('+s.cc.toUpperCase()+')':''}`;
     tr.querySelector('.tr').textContent=s.tur;
@@ -485,6 +486,8 @@ function renderStops(){
     tags.forEach(([c,t])=>{ const sp=document.createElement('span'); sp.className='tag '+c; sp.textContent=t; stt.appendChild(sp); stt.append(' '); });
     const cb=tr.querySelector('#inc'+i); cb.checked=s.include; cb.onchange=()=>{ s.include=cb.checked; renderStops(); if(!busy) $('planBtn').disabled=!planReady(); };
     const ll=tr.querySelector('#ll'+i); if(s.lat!=null) ll.value=`${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`;
+    const sp=tr.querySelector('.show-pin'); if(s.lat==null && s.geo!=='yok') sp.hidden=true;  // henüz adres aranmadı (planlarken bulunur)
+    sp.textContent= s.lat!=null? t_('Haritada göster') : t_('Haritada yerini seç'); sp.onclick=()=>focusStop(s);
     ll.onchange=()=>{ const m=ll.value.match(/(-?\d+[.,]\d+)\s*[,; ]\s*(-?\d+[.,]\d+)/); if(!m){ if(!ll.value.trim()){ delete manual[s.key]; LS.set('tp_manual',manual); s.lat=s.lng=undefined; s.geo=''; } return; }
       s.lat=parseFloat(m[1].replace(',','.')); s.lng=parseFloat(m[2].replace(',','.')); s.geo='manuel'; manual[s.key]={lat:s.lat,lng:s.lng}; LS.set('tp_manual',manual); renderStops(); };
     tb.appendChild(tr);
@@ -805,18 +808,26 @@ function driverText(r){
   return t;
 }
 /* şoför listesi: yazdırılabilir sayfa (tarayıcının yazdır penceresinden PDF de kaydedilir) */
-function printTour(r){
+/* şoför listesi (A4 yatay): tek tur ya da tüm turlar, her tur ayrı sayfada */
+function tourSheet(r){
   const v=vehOf(r), e=etas(r), d=plan.date? plan.date.split('-').reverse().join('.') : '', NA=t_('ATANMADI');
   const rows=r.stops.map((k,j)=>{ const p=r.g.pts[k];
-    return `<tr><td>${j+1}</td><td>${esc(fc(e.arr[j]))}</td><td><b>${esc(p.name)}</b>${p.cust?` <small>${esc(p.cust)}</small>`:''}</td><td>${esc([p.street,`${p.pk} ${p.city}`].filter(Boolean).join(', '))}${p.cc!=='de'?' ('+esc(p.cc.toUpperCase())+')':''}</td><td class="n">${esc(fmt(p.kg,1))}</td><td>${esc(p.belge.join(', '))}</td><td>${esc(p.notes.join(' / '))}</td><td class="ok"></td></tr>`; }).join('');
+    return `<tr><td>${j+1}</td><td>${esc(fc(e.arr[j]))}${p.deadline!=null?`<br><small>${esc(f_('en geç {0}',clock(p.deadline)))}</small>`:''}</td><td><b>${esc(p.name)}</b>${p.cust?` <small>${esc(p.cust)}</small>`:''}</td><td>${esc([p.street,`${p.pk} ${p.city}`].filter(Boolean).join(', '))}${p.cc!=='de'?' ('+esc(p.cc.toUpperCase())+')':''}</td><td class="n">${esc(fmt(p.kg,1))}</td><td>${esc(p.belge.join(', '))}</td><td>${esc(p.notes.join(' / '))}</td><td class="ok"></td></tr>`; }).join('');
   const H=[t_('Sıra'),t_('Varış'),t_('Müşteri'),t_('Adres'),'kg',t_('Belge'),t_('Not'),'✓'];
-  const html=`<!doctype html><html lang="${document.documentElement.lang}"><head><meta charset="utf-8"><title>${esc(f_('Tur {0}',r.label))} · ${esc(d)}</title>
-<style>body{font:12px/1.4 "IBM Plex Sans",Arial,sans-serif;color:#111;margin:16mm 12mm}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:5px 6px;text-align:left;vertical-align:top}th{background:#eee}td.n{text-align:right;white-space:nowrap}td.ok{width:28px}small{color:#555}@page{size:A4 landscape;margin:10mm}</style></head>
-<body><h1>${esc(f_('Tur {0}',r.label))} · ${esc(d)}</h1><p>${esc(f_('Araç: {0} · Şoför: {1}', v?v.plate:NA, r.driver||NA))} · ${esc(f_('Çıkış: {0} {1} depo', fc(e.dep), r.g.depot.key))} · ${esc(f_('Dönüş: ~{0} · {1} km · {2} kg', fc(e.back), fmt(r.km), fmt(r.kg)))}</p>
-${routeProblem(r)?`<p style="color:#b3361f;font-weight:600">${esc(f_('Dikkat: {0}', routeProblem(r)))}</p>`:''}<table><thead><tr>${H.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></body></html>`;
+  return `<section><h1>${esc(tourTitle(r))} · ${esc(d)}</h1><p>${esc(f_('Araç: {0} · Şoför: {1}', v?v.plate:NA, r.driver||NA))} · ${esc(f_('Çıkış: {0} {1} depo', fc(e.dep), r.g.depot.key))} · ${esc(f_('Dönüş: ~{0} · {1} km · {2} kg', fc(e.back), fmt(r.km), fmt(r.kg)))}</p>
+${routeProblem(r)?`<p class="warn">${esc(f_('Dikkat: {0}', routeProblem(r)))}</p>`:''}<table><thead><tr>${H.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></section>`;
+}
+function printTours(rs){
+  if(!rs.length) return;
+  const d=plan.date? plan.date.split('-').reverse().join('.') : '';
+  const title=rs.length===1? `${tourTitle(rs[0])} · ${d}` : `${t_('Şoför listeleri')} · ${d}`;
+  const html=`<!doctype html><html lang="${document.documentElement.lang}"><head><meta charset="utf-8"><title>${esc(title)}</title>
+<style>body{font:12px/1.4 "IBM Plex Sans",Arial,sans-serif;color:#111;margin:16mm 12mm}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 10px}p.warn{color:#b3361f;font-weight:600}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:5px 6px;text-align:left;vertical-align:top}th{background:#eee}td.n{text-align:right;white-space:nowrap}td.ok{width:28px}small{color:#555}section+section{break-before:page;page-break-before:always}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:10mm}</style></head>
+<body>${rs.map(tourSheet).join('')}</body></html>`;
   const w=window.open('','_blank'); if(!w){ status(t_('Yazdırma penceresi açılamadı. Tarayıcının açılır pencere engelini bu site için kapatın.'),null,'err'); return; }
   w.document.open(); w.document.write(html); w.document.close(); w.focus(); setTimeout(()=>{ try{ w.print(); }catch(e){} },300);
 }
+function printTour(r){ printTours([r]); }
 /* "Rotaları hesapla" yalnız planlanacak sipariş varken (ya da yapıştırılmış ama henüz okunmamış tablo) */
 function planReady(){ return stops.some(s=>s.include) || (src!=='manual' && (!!lastGrid || !!$('orderText').value.trim())) || (src==='manual' && manItems().length>0); }
 /* turda kapasite / süre sorunu: üst durum çubuğu ve şoför listesi için */
@@ -938,7 +949,7 @@ $('seqBtn').onclick=async()=>{
 function renderPlan(){
   try{ renderReport(); }catch(e){}
   const wrap=$('tours'), R=allRoutes(), has=R.length>0;
-  $('xlsxBtn').disabled=!has; $('copyAllBtn').disabled=!has; $('seqBtn').disabled=!has; $('summary').hidden=!has;
+  $('xlsxBtn').disabled=!has; $('copyAllBtn').disabled=!has; $('printAllBtn').disabled=!has; $('seqBtn').disabled=!has; $('seqBtn').hidden=!has; $('summary').hidden=!has;
   if(!busy) $('planBtn').disabled=!planReady();
   try{ demoHint(has); }catch(e){}
   if(has) savePlan();
@@ -969,7 +980,7 @@ function renderPlan(){
         tr.draggable=true; tr.dataset.k=k;
         tr.innerHTML=`<td class="seq" title="Sürükleyip başka tura ya da bu turda başka sıraya bırakın">⠿ ${j+1}</td><td class="mono" style="${isLate?'color:var(--danger);font-weight:600':''}">${fc(e.arr[j])}${p.deadline!=null?`<div class="hint">en geç ${clock(p.deadline)}</div>`:''}${p.open!=null?`<div class="hint">açılış ${clock(p.open)}</div>`:''}</td><td><div class="nm"></div><div class="note"></div></td><td class="loc"></td><td class="hint tr"></td><td class="num">${fmt(p.kg,1)}</td><td class="mono hint">${esc(p.belge.join(', '))}</td><td><select class="mv"></select></td>`;
         moveSelect(tr.querySelector('.mv'), g, r, k); dragRow(tr, g, r, k);
-        tr.querySelector('.nm').textContent=p.name; tr.querySelector('.nm').setAttribute('data-noi18n',''); tr.querySelector('.loc').setAttribute('data-noi18n',''); { const nt=tr.querySelector('.note'); nt.textContent=p.notes.join(' / '); nt.setAttribute('data-noi18n',''); if(p.noteInfo&&p.noteInfo.length){ const i=document.createElement('span'); i.textContent=' → '+p.noteInfo.map(t_).join(', '); nt.after(i); } }
+        tr.querySelector('.nm').textContent=p.name; tr.querySelector('.nm').setAttribute('data-noi18n',''); tr.querySelector('.loc').setAttribute('data-noi18n',''); { const nt=tr.querySelector('.note'); nt.textContent=p.notes.join(' / '); nt.setAttribute('data-noi18n',''); const ni=(p.noteInfo||[]).filter(x=>!isTimeInfo(x)); if(ni.length){ const i=document.createElement('span'); i.textContent=' → '+ni.map(t_).join(', '); nt.after(i); } }
         { const c=tr.querySelector('.tr'); c.textContent=''; const a=document.createElement('span'); a.textContent=p.tur; a.setAttribute('data-noi18n',''); c.appendChild(a); if(p.autoDepo) c.appendChild(document.createTextNode(' '+t_('(en yakın depo)'))); }
         tr.querySelector('.loc').textContent=`${p.pk} ${p.city}${p.cc!=='de'?' ('+p.cc.toUpperCase()+')':''}`; tb.appendChild(tr); });
       const act=el.querySelector('.actions');
@@ -997,6 +1008,7 @@ function renderPlan(){
 const geoFlag=p=>(p.members||[p]).some(x=>['sokak','şüpheli','PK','şehir'].includes(x.geo));
 // Durak iğnesi sürüklenince konum firma genelinde kaydedilir (tp_manual sunucuda saklanır); sonraki planlarda da kullanılır
 function pinDrag(mk, members){
+  members.forEach(x=>pinByKey.set(x.key,mk));
   mk.on('dragend',()=>{ const {lat,lng}=mk.getLatLng(); const keys=new Set(members.map(x=>x.key)), prev=[];
     stops.forEach(s=>{ if(keys.has(s.key)){ prev.push([s,{lat:s.lat,lng:s.lng,geo:s.geo},manual[s.key]]); s.lat=lat; s.lng=lng; s.geo='manuel'; manual[s.key]={lat,lng}; } });
     LS.set('tp_manual',manual); renderStops();
@@ -1006,6 +1018,24 @@ function pinDrag(mk, members){
       LS.set('tp_manual',manual); renderStops(); drawMap(); status(t_('Konum değişikliği geri alındı.'), null, 'ok'); };
     $('statusText').appendChild(u); });
   return mk; }
+/* teslim saati notu tur kartında saat sütununda zaten görünüyor; not satırında tekrar yazılmaz */
+const isTimeInfo=x=>/ arası$|'dan sonra$|^en geç /.test(String(x));
+/* durak listesinden haritaya: konumu olan durağın iğnesine yakınlaş; konumu olmayan için haritaya tıklayarak yer seç */
+let pinByKey=new Map(), pickStop=null;
+function focusStop(s){
+  if(!map) drawMap(); if(!map) return;
+  const mc=$('map'); mc.scrollIntoView({behavior:'smooth',block:'center'});
+  if(s.lat!=null){ pickStop=null; mc.classList.remove('picking');
+    map.setView([s.lat,s.lng],Math.max(map.getZoom(),16));
+    const mk=pinByKey.get(s.key);
+    if(mk){ mk.openTooltip(); const el=mk.getElement(); if(el){ el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); } }
+    status(f_('{0}: iğne yanlış yerdeyse doğru yere sürükleyin. Program bu konumu o müşteri için hatırlar.', s.name), null, 'ok');
+  } else { pickStop=s; mc.classList.add('picking');
+    status(f_('{0}: haritada doğru yere tıklayın. Program bu konumu o müşteri için hatırlar.', s.name), null, 'warn'); }
+}
+function pickAt(e){ const s=pickStop; if(!s) return; pickStop=null; $('map').classList.remove('picking');
+  const {lat,lng}=e.latlng; stops.forEach(x=>{ if(x.key===s.key){ x.lat=lat; x.lng=lng; x.geo='manuel'; } }); manual[s.key]={lat,lng}; LS.set('tp_manual',manual);
+  renderStops(); drawMap(); status(f_('{0}: yeni konum kaydedildi. Rotayı güncellemek için yeniden planlayın.', s.name), null, 'ok'); }
 function drawMap(){
   if(typeof L==='undefined'){ $('map').innerHTML='<div class="empty" style="border:0">Harita yüklenemedi (internet bağlantısı gerekli).</div>'; return; }
   if(!map){ map=L.map('map',{scrollWheelZoom:true}).setView([51.0,8.5],6); map.attributionControl.setPrefix(false);
@@ -1014,8 +1044,8 @@ function drawMap(){
     if(SV.tiles && window.protomapsL) protomapsL.leafletLayer({url:SV.tiles, flavor:'light', lang:'de', attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Protomaps'}).addTo(map);
     else if(SV.strict) map.attributionControl.addAttribution('Harita dosyası yüklenmedi');
     else L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Tiles &copy; Esri'}).addTo(map);
-    layer=L.layerGroup().addTo(map); }
-  layer.clearLayers(); const b=[];
+    layer=L.layerGroup().addTo(map); map.on('click',pickAt); }
+  layer.clearLayers(); pinByKey=new Map(); const b=[];
   if(plan && allRoutes().length){
     plan.groups.forEach(g=>{ const d=g.dp; b.push([d.lat,d.lng]);
       g.routes.forEach(r=>{ const c=r.color;
@@ -1107,9 +1137,10 @@ function kgRows(){
 }
 function kgRowsGeneric(){
   const per=new Map(depots.map(d=>[d.key,0])); let top=0,selbst=0,sped=0,other=0;
+  const planDep=new Map(); if(plan) plan.groups.forEach(g=>g.routes.forEach(r=>r.stops.forEach(k=>{ const p=g.pts[k]; (p.members||[p]).forEach(m=>planDep.set(m.key,g.depot.key)); })));
   stops.forEach(s=>{ const tn=N((s.turs&&s.turs[0])||s.tur||''), kg=s.kg||0; top+=kg;
     if(/abholung|selbst/.test(tn)) selbst+=kg; else if(/^sp/.test(tn) || N(s.depo)==='spedition') sped+=kg;
-    else { const d=depotByKey(s.depo); if(d) per.set(d.key,per.get(d.key)+kg); else other+=kg; } });
+    else { const d=depotByKey(s.depo)||depotByKey(planDep.get(s.key)); if(d) per.set(d.key,per.get(d.key)+kg); else other+=kg; } });
   const iso=$('date').value, d=iso? iso.split('-').reverse().join('.') : '';
   const out=[[t_('TOPLAM'),top],...[...per.entries()].map(([k,v])=>[f_('{0} DEPO',k),v])];
   if(other) out.push([t_('DEPOSU BELİRSİZ'),other]); out.push([t_('MÜŞTERİ KENDİSİ ALIYOR'),selbst],[t_('SPEDİSYON'),sped]);
@@ -1134,7 +1165,8 @@ function renderReport(){
     let mi=-1,mv=0; ct.raw.forEach((r,i)=>{ if(r.perKg>mv){ mv=r.perKg; mi=i; } }); if(mi>=0 && ct.raw.length>1) cEl.querySelectorAll('tbody tr')[mi].lastChild.classList.add('rep-red'); }
   $('repKg').innerHTML='<tbody></tbody>'; const kb=$('repKg').querySelector('tbody');
   kr.forEach(([d,a,b],i)=>{ const t=document.createElement('tr'); t.innerHTML='<td class="mono"></td><td></td><td class="kg"></td>'; t.children[0].textContent=d; t.children[1].textContent=a; t.children[2].textContent=fmt(b)+' KG';
-    if(i===1){ t.children[2].classList.add('rep-red'); t.children[2].style.fontSize='1.25em'; } if(i===0) t.children[2].style.color='var(--ok)'; if(i===5) t.children[2].style.color='var(--accent-ink)';
+    if(FT.kgReport){ if(i===1){ t.children[2].classList.add('rep-red'); t.children[2].style.fontSize='1.25em'; } if(i===0) t.children[2].style.color='var(--ok)'; if(i===5) t.children[2].style.color='var(--accent-ink)'; }  // firmanın eski rapor biçimi
+    else { if(i===0) t.style.fontWeight='600'; if(a===t_('DEPOSU BELİRSİZ')) t.children[2].classList.add('rep-red'); }
     kb.appendChild(t); });
 }
 const tsv=rows=>rows.map(r=>r.join('\t')).join('\n');
@@ -1171,6 +1203,7 @@ $('repXlsx').onclick=()=>{
   XLSX.writeFile(wb,`${DE_UI?'tagesbericht':'gunluk-rapor'}-${$('date').value||(DE_UI?'tag':'gun')}.xlsx`);
 };
 
+$('printAllBtn').onclick=()=>{ if(plan) printTours(allRoutes()); };
 $('copyAllBtn').onclick=()=>{ if(plan) copy(allRoutes().map(driverText).join('\n-----------------\n'),$('copyAllBtn')); };
 $('xlsxBtn').onclick=()=>{
   if(!plan||typeof XLSX==='undefined') return;
