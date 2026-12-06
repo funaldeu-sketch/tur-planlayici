@@ -8,6 +8,7 @@ const legal = require('./legal');
 const site = require('./site');
 const hanware = require('./hanware');
 const abonelik = require('./abonelik');
+const arayuz = require('./arayuz');
 const vorlage = require('./vorlage');
 
 const PUB = path.join(__dirname, '..', 'public');
@@ -90,6 +91,7 @@ app.post('/api/giris', sameApp, async (req, res, next) => {
 
 /* Planlayıcı: firma profili ve kayıtlı ayarlar sayfaya gömülür */
 const APP_HTML = fs.readFileSync(path.join(PUB, 'app', 'index.html'), 'utf8');
+const APP_HTML_DE = arayuz.sayfa(APP_HTML, 'de'), APP_HTML_TR = arayuz.sayfa(APP_HTML, 'tr');
 const safeJson = o => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
 app.get('/hesap', auth.requireUser(false), (_req, res) => { res.set('Cache-Control', 'no-store'); res.type('html').send(site.konto('hesap')); });
@@ -108,15 +110,7 @@ app.get('/api/disa-aktar', auth.requireUser(true), async (req, res, next) => {
 /* Abonelik durumu (hesap sayfası için) */
 app.get('/api/abonelik', auth.requireUser(true), (req, res) => { res.set('Cache-Control', 'no-store').json(req.user.account); });
 
-/* Arayüz dili */
-app.put('/api/dil', sameApp, auth.requireUser(true), async (req, res, next) => {
-  try {
-    const l = req.body && req.body.lang;
-    if (!['tr', 'de'].includes(l)) return res.status(400).json({ error: 'Geçersiz dil.' });
-    await pool.query('UPDATE users SET lang=$1 WHERE id=$2', [l, req.user.id]);
-    res.json({ ok: true });
-  } catch (e) { next(e); }
-});
+/* Arayüz dili: kullanıcı seçemez (dil seçici yok); Türkçe yalnız sunucuda scripts/turkce-arayuz.js ile açılır */
 
 /* Hesap silme: sahip silerse firma ve tüm verisi (ON DELETE CASCADE), değilse yalnız kendi kullanıcısı */
 app.post('/api/hesap-sil', sameApp, auth.requireUser(true), async (req, res, next) => {
@@ -141,15 +135,15 @@ app.get('/uygulama', auth.requireUser(false), async (req, res, next) => {
     st.rows.forEach(r => { state[r.key] = r.value; });
     const boot = {
       company: { name: c.rows[0].name },
-      user: { email: req.user.email, role: req.user.role, lang: req.user.lang || null },
+      user: { email: req.user.email, role: req.user.role },
       account: req.user.account,
       profile: c.rows[0].profile || {},
       state,
       services: services.info(),
     };
     res.set('Cache-Control', 'no-store');
-    if (req.user.lang) res.cookie('dil', req.user.lang, { path: '/', maxAge: 31536000000, sameSite: 'lax' });
-    res.type('html').send(APP_HTML.replace('/*BOOT*/null', () => safeJson(boot)));
+    const html = req.user.ui_tr ? APP_HTML_TR : APP_HTML_DE;
+    res.type('html').send(html.replace('/*BOOT*/null', () => safeJson(boot)));
   } catch (e) { next(e); }
 });
 

@@ -5,7 +5,7 @@ const B=process.env.BASE_URL||'http://localhost:3000';
   const br=await chromium.launch(); const ctx=await br.newContext(); const p=await ctx.newPage();
   const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{ if(m.type()==='error') errs.push('console: '+m.text()); });
   const email='test'+Date.now()+'@ornek.de';
-  const r=await p.request.post(B+'/api/kayit',{data:{company:'Test GmbH',email,password:'sifre123456',agb:true},headers:{'X-Requested-With':'app'}});
+  const r=await p.request.post(B+'/api/kayit',{data:{company:'Test GmbH',email,password:'sifre123456',agb:true},headers:{'X-Requested-With':'app'}}); await require('./_turkce')(email);
   console.log('kayit',r.status());
   await p.goto(B+'/uygulama'); await p.waitForTimeout(800);
   const later=p.locator('.wiz-later'); if(await later.count()) await later.click();

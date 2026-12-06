@@ -55,6 +55,15 @@ docker compose exec app node scripts/paket.js kisi@firma.de pilot      # süresi
 docker compose exec app node scripts/paket.js kisi@firma.de deneme 14  # denemeyi 14 gün uzat
 ```
 
+## Arayüz dili
+
+Uygulama herkese Almanca açılır; dil seçici yoktur. Çerez, tarayıcı dili ya da adres çubuğu dili değiştiremez ve sayfa HTML'i sunucuda Almancaya çevrilerek gönderilir. Türkçe arayüz yalnız sunucudan, kullanıcı bazında açılır (varsayılan kapalı):
+
+```bash
+docker compose exec app node scripts/turkce-arayuz.js kisi@firma.de ac
+docker compose exec app node scripts/turkce-arayuz.js kisi@firma.de kapat
+```
+
 ## Yedek
 
 `deploy/yedek.sh` her gece 03:15'te veritabanını `VERI/yedek` klasörüne alır, dökümün tam olduğunu doğrular ve 14 gün saklar. `.env`'de `YEDEK_HEDEF` verilirse (ör. bir SFTP depolama alanı) oraya da kopyalar; bu sağlayıcı da `public/legal/datenschutz.html` ve `docs/AVV-Entwurf.md` alt işleyici listesine eklenmelidir; uzaktaki dosyalar hiç silinmez ya da değiştirilmez. `YEDEK_AGE_ALICI` verilirse uzak kopya `age` ile şifrelenir (gizli anahtar sunucuda tutulmaz). Geri yükleme komutları betiğin başında yazılı.

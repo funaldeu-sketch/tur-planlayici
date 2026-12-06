@@ -58,7 +58,7 @@ const start = (port, env) => new Promise((ok, no) => {
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     const H = { 'X-Requested-With': 'app' };
     const email = 'hw' + Date.now() + '@ornek.de';
-    assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Hanware Test GmbH', email, password: 'sifre123456', agb: true }, headers: H })).status(), 200);
+    assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Hanware Test GmbH', email, password: 'sifre123456', agb: true }, headers: H })).status(), 200); await require('./_turkce')(email);
     // deneme paketinde ERP sekmesi gizli; API bağlantısı Pro'da
     await p.goto(B + '/uygulama'); await p.waitForTimeout(400);
     assert.ok(await p.locator('#srcHanware').isHidden(), 'deneme paketinde Hanware sekmesi görünmemeli');

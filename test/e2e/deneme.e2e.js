@@ -50,7 +50,7 @@ const mock = http.createServer((req, res) => {
     const agbHtml = await agbPage.text(); assert.match(agbHtml, /ausschließlich an Unternehmer/); assert.match(agbHtml, /14 Tage/);
     const email = 'deneme' + Date.now() + '@ornek.de';
     const r = await fetch(B + '/api/kayit', { method: 'POST', headers: H, body: JSON.stringify({ company: 'Deneme GmbH', email, password: 'sifre123456', agb: true }) });
-    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.status, 200); await require('./_turkce')(email);
     const cookie = r.headers.get('set-cookie').split(';')[0];
     const req = (u, o = {}) => fetch(B + u, { ...o, headers: { cookie, ...H, ...(o.headers || {}) } });
     const urow = (await pool.query('SELECT company_id, agb_accepted_at, agb_version FROM users WHERE email=$1', [email])).rows[0];
