@@ -10,7 +10,7 @@ const { spawn } = require('child_process');
 
 const MOCK = 3901, APP = 3902, B = `http://localhost:${APP}`;
 const seen = [];
-const mock = http.createServer((req, res) => {
+const mock = http.createServer({ maxHeaderSize: 64 * 1024 }, (req, res) => {   // OSRM uzun adresleri kabul eder
   seen.push(req.url);
   res.setHeader('content-type', 'application/json');
   if (req.url.startsWith('/table/')) return res.end(JSON.stringify({ code: 'Ok', durations: [[0, 1], [1, 0]], distances: [[0, 5], [5, 0]] }));
@@ -48,6 +48,11 @@ const mock = http.createServer((req, res) => {
     assert.ok(seen.some(u => u === '/table/v1/driving/6.95,50.94;7.1,50.73?annotations=distance%2Cduration'), 'izinsiz parametre gitmemeli: ' + seen.join(' '));
     assert.strictEqual((await get('/api/osrm/route/v1/driving/6.95,50.94;7.1,50.73?overview=simplified&geometries=geojson')).status, 200);
     assert.strictEqual((await get('/api/osrm/table/v1/driving/x;../../etc')).status, 400);
+    // 1000 duraklı gün (üst sınır): ~17 KB'lık adres uygulamadan geçmeli (Node varsayılanı 16 KB → 431)
+    const bin = Array.from({ length: 1000 }, (_, i) => `${(6.9 + i / 10000).toFixed(5)},${(50.9 + i / 10000).toFixed(5)}`).join(';');
+    const big = await get('/api/osrm/table/v1/driving/' + bin + '?annotations=distance,duration');
+    assert.strictEqual(big.status, 200, '1000 duraklı tablo: ' + big.status);
+    assert.ok(seen.some(u => u.split(';').length === 1000), '1000 nokta OSRM\'e ulaşmalı');
     assert.strictEqual((await get('/api/osrm/nearest/v1/driving/6.95,50.94')).status, 404);
     assert.strictEqual((await get('/api/osrm/table/v1/driving/6.95,95.5;7.1,50.73')).status, 400, 'enlem aralık dışı');
     assert.strictEqual((await get('/api/osrm/table/v1/driving/190.0,50.9;7.1,50.73')).status, 400, 'boylam aralık dışı');
