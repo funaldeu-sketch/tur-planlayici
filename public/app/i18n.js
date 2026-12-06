@@ -45,6 +45,7 @@
     'Teslim tarihi': 'Lieferdatum', 'Rotaları hesapla': 'Routen berechnen', 'Sıralamaları yap': 'Reihenfolgen optimieren',
     'Turların içeriğine ve araçlarına dokunmadan sadece durak sıralarını yeniden yapar': 'Optimiert nur die Reihenfolge der Stopps, ohne Touren oder Fahrzeuge zu ändern',
     'Kopyalandı': 'Kopiert', 'Kapat': 'Schließen', 'Ekle': 'Hinzufügen', 'Dil': 'Sprache',
+    'bugün yok': 'heute nicht da', 'bu araçta yetkisiz': 'für dieses Fahrzeug nicht berechtigt',
     // sayfa düzeni (Planlama / Ayarlar)
     'Planlama': 'Planung', 'Ayarlar': 'Einstellungen', 'Bölümler': 'Bereiche', 'Hesap menüsü': 'Kontomenü',
     'Tur oluşturma': 'Tourenbildung', 'Diğer ayarlar': 'Weitere Einstellungen', 'Günün siparişleri': 'Aufträge des Tages',
@@ -295,6 +296,7 @@
     ['{0} aynı saatlerde Tur {1} için de seçili.', '{0} ist zur selben Zeit auch für Tour {1} eingeteilt.'], ['2. sefer: şoförün günü {0} oluyor (10 saati aşıyor).', '2. Fahrt: Der Arbeitstag des Fahrers wird {0} (über 10 Stunden).'],
     ['{0}, araç listesinde {1} için yetkili görünmüyor.', '{0} ist laut Fahrzeugliste für {1} nicht berechtigt.'], ['Tur süresi {0} saati aşıyor (uzak tur sınırı).', 'Tourdauer überschreitet {0} Stunden (Grenze Ferntour).'], ['Tur süresi {0} saati aşıyor.', 'Tourdauer überschreitet {0} Stunden.'],
     ['{0} deposunda bu tur için boş araç veya uygun şoför kalmadı.', 'Im Depot {0} ist kein freies Fahrzeug oder passender Fahrer für diese Tour übrig.'],
+    ['Adresler bulunuyor: {0}/{1} · {2}', 'Adressen werden gesucht: {0}/{1} · {2}'], ['Not: {0}', 'Hinweis: {0}'],
     ['{0}: boş kalan araçlar {1}', '{0}: freie Fahrzeuge {1}'], [' · boşta şoförler {0}', ' · freie Fahrer {0}'],
     ['Drive\'a kaydedildi: {0} satır ({1}).', 'In Drive gespeichert: {0} Zeilen ({1}).'], ['Bu tarihin eski {0} satırı değiştirildi.', '{0} alte Zeilen dieses Datums wurden ersetzt.'],
     ['Drive kaydı reddedildi: {0}. Anahtarın Apps Script\'teki ile aynı olduğunu kontrol edin.', 'Drive hat das Speichern abgelehnt: {0}. Prüfen Sie, ob der Schlüssel mit dem im Apps Script übereinstimmt.'], ['Drive\'a bağlanılamadı: {0}', 'Keine Verbindung zu Drive: {0}'],

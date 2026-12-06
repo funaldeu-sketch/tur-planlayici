@@ -74,7 +74,7 @@
     } else {
       const keys = depotKeys(), nV = data.fleet.filter(v => v.plate.trim()).length;
       const drv = new Set(); data.fleet.forEach(v => v.drivers.split(/[\s,;\/]+/).filter(Boolean).forEach(d => drv.add(norm(d))));
-      body.innerHTML = `<p>Kurulum tamam: <b>${keys.length} depo</b>, <b>${nV} araç</b>, <b>${drv.size} şoför</b>.</p>
+      body.innerHTML = `<p>${esc(I18N.f('Kurulum tamam: {0} depo, {1} araç, {2} şoför.', keys.length, nV, drv.size))}</p>
         <p>Sonraki adım, günün siparişlerini yüklemek. ERP'nizden günün sipariş ya da irsaliye listesini Excel/CSV olarak indirip "Dosya yükle" ile seçin ya da ekrandan kopyalayıp yapıştırın. Program şu sütunları tanır:</p>
         <p class="hint">Müşteri no, Müşteri adı, Ülke, Posta kodu, Şehir, Sokak (varsa), Tur (varsa), Ağırlık, Belge no, Not (teslim saati notları okunur).</p>
         <p class="hint">Her şeyi sonra Ayarlar'dan değiştirebilirsiniz.</p>`;

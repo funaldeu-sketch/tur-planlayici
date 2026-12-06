@@ -20,6 +20,11 @@
   addEventListener('hashchange', show);
   show();
 
+  // plan varken dar ekranda harita siparişlerin üstüne çıkar (telefonda uzun listenin altında kalmasın)
+  const sum = $('summary');
+  if (sum) { const mark = () => { document.body.toggleAttribute('data-plan', !sum.hidden); };
+    new MutationObserver(mark).observe(sum, { attributes: true, attributeFilter: ['hidden'] }); mark(); }
+
   // hesap menüsü: baş harfler, dışarı tıklayınca kapanır
   const acct = document.querySelector('details.acct');
   const name = ($('companyName') && $('companyName').textContent.trim()) || ($('userEmail') && $('userEmail').textContent.trim()) || '';
