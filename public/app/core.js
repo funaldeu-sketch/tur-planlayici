@@ -406,8 +406,8 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
   const va=assignVehicles(fin.map(r=>load(r.stops)),veh,avail), dm=matchDrivers(va.filter(v=>v>=0),veh,avail)||{};
   return fin.map((r,j)=>({...r, v:va[j], driver:va[j]>=0?(dm[va[j]]||''):'', km:len(r.stops), h:hrs(r.stops), kg:load(r.stops)})).sort((a,b)=>(b.fixed-a.fixed)||(b.km-a.km));
 }
-function parseFixed(text){ const f=new Set(); splitText(text).forEach(r=>{ if(r[0] && r[2] && /^(x|evet|sabit|ja|1|✓)/i.test(r[2].trim()) && !/^tur$/i.test(r[0].trim())) f.add(norm(r[0])); }); return f; }
-function parseTours(text){ const m={}; splitText(text).forEach(r=>{ if(!r[0]||!r[1]||/^tur$/i.test(r[0].trim())) return; m[norm(r[0])]=r[1].trim().toUpperCase(); }); return m; }
+function parseFixed(text){ const f=new Set(); splitText(text).forEach(r=>{ if(r[0] && r[2] && /^(x|evet|sabit|ja|fest|1|✓)/i.test(r[2].trim()) && !/^(tur|tour)$/i.test(r[0].trim())) f.add(norm(r[0])); }); return f; }
+function parseTours(text){ const m={}; splitText(text).forEach(r=>{ if(!r[0]||!r[1]||/^(tur|tour)$/i.test(r[0].trim())) return; m[norm(r[0])]=r[1].trim().toUpperCase(); }); return m; }
 /* Gerçek çıkış saatlerine göre teslim saati kaçan durakları düzelt: önce tur içi sıra, sonra daha uygun tura taşıma */
 function repair({routes,pts,T,D,veh,svcH,openH,maxH,maxHFar}){
   const lim=r=>r.some(q=>pts[q]&&pts[q].far)? Math.max(maxH,maxHFar||maxH) : maxH;

@@ -60,7 +60,7 @@ const mock = http.createServer((req, res) => {
     // yeni kayıt: 14 gün deneme
     const a = await (await req('/api/abonelik')).json();
     assert.strictEqual(a.plan, 'deneme'); assert.strictEqual(a.active, true); assert.strictEqual(a.daysLeft, 14);
-    const html = await (await req('/uygulama')).text();
+    const html = await (await req('/planer')).text();
     assert.match(html, /"account":\{"plan":"deneme","active":true/);
     assert.strictEqual((await req('/api/geocode?q=Köln')).status, 200);
     assert.strictEqual((await req('/api/osrm/table/v1/driving/6.9,50.9;7.0,51.0')).status, 200);
@@ -73,7 +73,7 @@ const mock = http.createServer((req, res) => {
     assert.strictEqual((await req('/api/hanware/belege?datum=2026-12-01')).status, 402);
     assert.strictEqual((await req('/api/state', { method: 'PUT', body: JSON.stringify({ tp_x: 1 }) })).status, 200, 'ayarlar kaydedilebilmeli');
     assert.strictEqual((await req('/api/disa-aktar')).status, 200, 'veriler indirilebilmeli');
-    assert.strictEqual((await req('/uygulama')).status, 200);
+    assert.strictEqual((await req('/planer')).status, 200);
     assert.strictEqual((await (await req('/api/abonelik')).json()).active, false);
 
     // arayüz atlatılsa da (HTML'de active:true) sunucu 402 verir, planlama tahmini mesafeye düşmeden durur
@@ -90,8 +90,8 @@ const mock = http.createServer((req, res) => {
       const ctx = await br.newContext(); const [cn, cv] = cookie.split('=');
       await ctx.addCookies([{ name: cn, value: cv, url: B }]);
       const p = await ctx.newPage();
-      await p.route(B + '/uygulama', async rt => { const r = await rt.fetch(); const body = (await r.text()).replace('"active":false', '"active":true'); await rt.fulfill({ response: r, body }); });
-      await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+      await p.route(B + '/planer', async rt => { const r = await rt.fetch(); const body = (await r.text()).replace('"active":false', '"active":true'); await rt.fulfill({ response: r, body }); });
+      await p.goto(B + '/planer'); await p.waitForTimeout(600);
       assert.ok(await p.locator('#trialBar').isHidden() || !/doldu/.test(await p.locator('#trialBar').innerText()), 'test: arayüz atlatılmış olmalı');
       await p.evaluate(() => document.getElementById('manPlan').click()); await p.waitForTimeout(300);
       await p.evaluate(() => document.getElementById('planBtn').click());

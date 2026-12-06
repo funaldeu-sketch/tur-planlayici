@@ -60,7 +60,7 @@ const start = (port, env) => new Promise((ok, no) => {
     const email = 'hw' + Date.now() + '@ornek.de';
     assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Hanware Test GmbH', email, password: 'sifre123456', agb: true }, headers: H })).status(), 200); await require('./_turkce')(email);
     // deneme paketinde ERP sekmesi gizli; API bağlantısı Pro'da
-    await p.goto(B + '/uygulama'); await p.waitForTimeout(400);
+    await p.goto(B + '/planer'); await p.waitForTimeout(400);
     assert.ok(await p.locator('#srcHanware').isHidden(), 'deneme paketinde Hanware sekmesi görünmemeli');
     // sunucu da paketi denetler: arayüz atlatılsa bile kurma ve belge çekme kapalı
     const blocked = await p.request.put(B + '/api/hanware', { headers: H, data: { baseUrl: `http://localhost:${HW}/HanwareBusinessApi`, username: USER, password: PASS } });
@@ -71,7 +71,7 @@ const start = (port, env) => new Promise((ok, no) => {
     await p.request.put(B + '/api/state', { headers: H, data: { tp_setup_done: true,
       tp_depots: [{ key: 'KÖLN', code: 'KÖ', addr: 'Industriestr. 1, 50667 Köln', plan: true }],
       tp_fleet3: [{ depo: 'KÖLN', plate: 'K AB 1', cap: 7500, drivers: ['AHMET'], on: true }] } });
-    await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+    await p.goto(B + '/planer'); await p.waitForTimeout(600);
     await p.click('#srcHanware'); await p.waitForTimeout(300);
     assert.ok(await p.isVisible('#hwForm'), 'kurulum formu görünmeli');
     // yanlış şifre: kaydedilmez

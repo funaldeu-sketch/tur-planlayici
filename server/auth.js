@@ -67,7 +67,7 @@ function requireUser(api) {
   return (req, res, next) => {
     if (req.user) return next();
     if (api) return res.status(401).json({ error: 'Oturum yok' });
-    res.redirect('/giris');
+    res.redirect('/anmelden');
   };
 }
 

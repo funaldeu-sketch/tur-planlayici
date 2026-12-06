@@ -38,7 +38,7 @@ const mock = http.createServer((req, res) => {
     const cookie = r.headers.get('set-cookie').split(';')[0];
     const get = (u, h = {}) => fetch(B + u, { headers: { cookie, ...h } });
 
-    const html = await (await get('/uygulama')).text();
+    const html = await (await get('/planer')).text();
     const boot = JSON.parse(html.match(/window\.__BOOT=(\{.*?\});\s*<\/script>|__BOOT\s*=\s*(\{.*\})/s).slice(1).find(Boolean));
     assert.deepStrictEqual(boot.services, { strict: false, route: true, geocode: true, tiles: '/harita/harita.pmtiles' });
     assert.ok(!/googleapis|cdnjs/.test(html), 'dış CDN kalmamalı');
@@ -70,7 +70,7 @@ const mock = http.createServer((req, res) => {
     assert.ok(imp.includes('Hauptstr. 1<br>50667 Köln'));
     assert.ok(imp.includes('[fehlt: USTID]'));
     const ds = await fetch(B + '/datenschutz'); assert.strictEqual(ds.status, 200); assert.ok((await ds.text()).includes('netcup GmbH'));
-    assert.ok((await (await fetch(B + '/giris')).text()).includes('href="/impressum"'));
+    assert.ok((await (await fetch(B + '/anmelden')).text()).includes('href="/impressum"'));
     console.log('SERVİSLER E2E: tamam');
   } finally { app.kill(); mock.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -45,7 +45,7 @@ demoPlz['50829'] = [50.979, 6.889, 'Köln'];
     assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Demo Test GmbH', email: 'demo' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }, headers: H })).status(), 200);
 
     // ilk giriş: sihirbaz ve örnek veri düğmesi
-    await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+    await p.goto(B + '/planer'); await p.waitForTimeout(600);
     assert.ok(await p.locator('.wiz [data-demo]').isVisible(), 'örnek veri düğmesi görünmeli');
     assert.match(await p.locator('.wiz-demo').innerText(), /Erst ausprobieren\?/);
     await Promise.all([p.waitForNavigation(), p.click('.wiz [data-demo]')]);
@@ -77,7 +77,7 @@ demoPlz['50829'] = [50.979, 6.889, 'Köln'];
     const own = { tp_customers: { 7: { cust: '7', name: 'Eigener Kunde', street: 'Weg 7', pk: '50667', city: 'Köln', country: 'Deutschland', tur: '' } },
       tp_fleet3: [{ depo: '', plate: 'K OWN 1', cap: 3000, drivers: ['X'], on: true }], tp_geo: { 'x|y': { lat: 1, lng: 2 } } };
     assert.strictEqual((await p.request.put(B + '/api/state', { headers: H, data: own })).status(), 200);
-    await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+    await p.goto(B + '/planer'); await p.waitForTimeout(600);
     assert.ok(await p.locator('.wiz-back').isVisible(), 'depo yok: sihirbaz açılmalı');
     assert.strictEqual(await p.locator('.wiz [data-demo]').count(), 0, 'dolu hesapta örnek veri düğmesi olmamalı');
     await Promise.all([p.waitForNavigation(), p.evaluate(() => window.loadDemo())]); await p.waitForTimeout(600);

@@ -144,7 +144,7 @@
     const body = { tp_depots: depots, tp_fleet3: fleet, tp_settings: settings, tp_setup_done: new Date().toISOString() };
     if (!ST.tp_absent) body.tp_absent = [];
     const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'app' }, body: JSON.stringify(body) });
-    if (res.status === 401) { location.href = '/giris'; return; }
+    if (res.status === 401) { location.href = '/anmelden'; return; }
     if (!res.ok) throw new Error('Kaydedilemedi (' + res.status + '). Tekrar deneyin.');
     location.reload();
   }
