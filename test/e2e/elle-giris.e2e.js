@@ -46,7 +46,8 @@ const H = { 'X-Requested-With': 'app' };
   // 4) planlamaya al
   await p.click('#manPlan'); await p.waitForTimeout(400);
   const m4 = await msg(); console.log('planlama:', m4);
-  assert.match(m4, /3 satır okundu \(elle giriş\)/); assert.match(m4, /256 kg/);
+  // elle eklenenler aynı günün dosya siparişlerine eklenir, onları silmez (3 dosya + 3 elle satır)
+  assert.match(m4, /6 satır okundu \(dosya \+ elle giriş\)/); assert.match(m4, /846 kg/);
 
   // 5) ertesi gün: liste boş, geçen seferkiler tek tıkla
   const d0 = await p.inputValue('#date'); const d1 = new Date(new Date(d0 + 'T12:00:00').getTime() + 864e5).toISOString().slice(0, 10);

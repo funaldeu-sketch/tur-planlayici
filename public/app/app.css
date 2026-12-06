@@ -246,3 +246,4 @@ footer a{color:inherit}
 @media (max-width:440px){.brand span{display:none}}
 @media (max-width:980px){body[data-plan] .mapcol{order:-1}}
 @media (max-width:600px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.summary b{font-size:22px}}
+.tour table.no-erp th:nth-child(5),.tour table.no-erp td:nth-child(5){display:none}
