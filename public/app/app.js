@@ -68,7 +68,8 @@ $('wscToday').addEventListener('change',()=>{ if(!plan) return; if($('wscToday')
 const DE_UI=(window.I18N&&I18N.lang)==='de';
 const TOURS_HEAD_TR='TUR\tDEPO\tSABİT', TOURS_HEAD_DE='TOUR\tDEPOT\tFEST';
 // Almanca arayüzde Türkçe başlık satırı (eski profil/kayıt) gösterilmez; ayrıştırıcı ikisini de tanır
-const deHead=t=>DE_UI&&typeof t==='string'&&t.split('\n')[0].trim()===TOURS_HEAD_TR? TOURS_HEAD_DE+t.slice(t.indexOf('\n')<0?t.length:t.indexOf('\n')) : t;
+const deHead=t=>{ if(!DE_UI||typeof t!=='string') return t; const n=t.indexOf('\n'), h=(n<0?t:t.slice(0,n)).trim(), m=h.match(/^tur\s*([\t;,])\s*depo(\s*[\t;,]\s*sab[iİı]t)?$/i);
+  return m? 'TOUR'+m[1]+'DEPOT'+(m[2]?m[1]+'FEST':'')+(n<0?'':t.slice(n)) : t; };
 const DEFAULT_TOURS=deHead(P.toursText||(DE_UI?TOURS_HEAD_DE:TOURS_HEAD_TR));
 /* Haftalık tur günleri: tur gününde olmayan müşteri uyarılır, istenirse plandan çıkarılır. */
 const DEFAULT_WEEK=P.weekText||'';
@@ -1172,7 +1173,7 @@ function demoState(day){
     tp_depots:[{key:'LAGER KÖLN',code:'LK',addr:DEMO_DEPOT,plan:true}],
     tp_fleet3:[{depo:'LAGER KÖLN',plate:'K-XX 101',cap:3500,drivers:['FAHRER A'],on:true},{depo:'LAGER KÖLN',plate:'K-XX 102',cap:3500,drivers:['FAHRER B'],on:true},
                {depo:'LAGER KÖLN',plate:'K-XX 103',cap:7500,drivers:['FAHRER C'],on:true},{depo:'LAGER KÖLN',plate:'K-XX 104',cap:7500,drivers:['FAHRER D'],on:true}],
-    tp_tours2:'TUR\tDEPO\n'+['WEST','MITTE','OST','BERG'].map(t=>t+'\tLAGER KÖLN').join('\n'),
+    tp_tours2:(DE_UI?'TOUR\tDEPOT\n':'TUR\tDEPO\n')+['WEST','MITTE','OST','BERG'].map(t=>t+'\tLAGER KÖLN').join('\n'),
     tp_customers:customers, tp_man_orders:{[day]:orders}, tp_geo:Object.assign({},geo,geoAdd) };
 }
 const DEMO_KEYS=['tp_demo','tp_setup_done','tp_src','tp_depots','tp_fleet3','tp_tours2','tp_customers','tp_man_orders','tp_geo','tp_manual'];

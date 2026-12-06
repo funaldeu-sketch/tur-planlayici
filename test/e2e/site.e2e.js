@@ -40,7 +40,7 @@ async function start(port, env) {
     // 3. şablon dosyaları doğrudan sunulmaz, stil sunulur, robots
     assert.strictEqual((await fetch(B1 + '/site/de.html')).status, 404);
     assert.strictEqual((await fetch(B1 + '/site/site.css')).status, 200);
-    assert.match(await (await fetch(B1 + '/robots.txt')).text(), /Disallow: \/uygulama/);
+    assert.match(await (await fetch(B1 + '/robots.txt')).text(), /Disallow: \/planer/);
     // 4. giriş yapmış kullanıcı uygulamaya yönlenir
     const r = await fetch(B1 + '/api/kayit', { method: 'POST', headers: { 'X-Requested-With': 'app', 'content-type': 'application/json' },
       body: JSON.stringify({ company: 'Site Test GmbH', email: 'site' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }) });
