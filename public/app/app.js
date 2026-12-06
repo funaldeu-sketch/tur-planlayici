@@ -466,7 +466,7 @@ function renderStops(){
     const stt=tr.querySelector('.stt'); const tags=[];
     if(s.unknown) tags.push(['first','Tur listede yok']);
     if(s.issues&&s.issues.length) tags.push(['bad','Adres: '+s.issues.map(x=>x.text).join(', ')]);
-    if(s.reason) tags.push(['ex',s.reason]); if(s.first) tags.push(['first','İlk durak']); if(s.offDay) tags.push(['bad','Tur günü değil (normal günü: '+s.offDay+')']); if(s.noteInfo&&s.noteInfo.length) tags.push(['first','Not: '+s.noteInfo.map(x=>window.I18N?I18N.t(x):x).join(', ')]); else { if(s.deadline!=null) tags.push(['first','En geç '+clock(s.deadline)]); if(s.open!=null) tags.push(['first','Açılış '+clock(s.open)]); } if(s.svcMin!=null) tags.push(['','Durak süresi '+s.svcMin+' dk']); if(s.noteIgnored&&s.noteIgnored.length) tags.push(['','Ödeme notu: planlamada yok sayıldı']); if(s.altAddr) tags.push(['first','Teslim adresi nottan: '+s.pk+' '+s.city]); if(s.fixed && s.include) tags.push(['','Sabit tur']);
+    if(s.reason) tags.push(['ex',s.reason]); if(s.first) tags.push(['first','İlk durak']); if(s.offDay) tags.push(['bad','Tur günü değil (normal günü: '+s.offDay+')']); if(s.noteInfo&&s.noteInfo.length) tags.push(['first',f_('Not: {0}',s.noteInfo.map(t_).join(', '))]); else { if(s.deadline!=null) tags.push(['first','En geç '+clock(s.deadline)]); if(s.open!=null) tags.push(['first','Açılış '+clock(s.open)]); } if(s.svcMin!=null) tags.push(['','Durak süresi '+s.svcMin+' dk']); if(s.noteIgnored&&s.noteIgnored.length) tags.push(['','Ödeme notu: planlamada yok sayıldı']); if(s.altAddr) tags.push(['first','Teslim adresi nottan: '+s.pk+' '+s.city]); if(s.fixed && s.include) tags.push(['','Sabit tur']);
     if(s.geo==='yok') tags.push(['bad','Konum yok']); else if(s.geo==='manuel') tags.push(['','Manuel konum']); else if(s.geo==='şehir') tags.push(['bad','Şehir merkezi (adres bulunamadı)']); else if(s.geo==='PK') tags.push(['first','Posta kodu merkezi (adres bulunamadı)']); else if(s.geo==='sokak') tags.push(['first','Ev numarası bulunamadı, konumu kontrol edin']); else if(s.geo==='şüpheli') tags.push(['bad','Adres tam eşleşmedi, konumu kontrol edin']); else if(s.geo==='kayıt') tags.push(['','Kayıtlı konum']);
     tags.forEach(([c,t])=>{ const sp=document.createElement('span'); sp.className='tag '+c; sp.textContent=t; stt.appendChild(sp); stt.append(' '); });
     const cb=tr.querySelector('#inc'+i); cb.checked=s.include; cb.onchange=()=>{ s.include=cb.checked; renderStops(); };
@@ -625,7 +625,7 @@ async function runPlan(){
     await Promise.all([...new Set(todo.map(s=>s.cc))].map(loadPlz));
     const need=todo.filter(s=>s.geo!=='manuel');
     for(let i=0;i<need.length;i++){
-      const s=need[i]; status(`Adresler bulunuyor: ${i+1}/${need.length} · ${s.name}`, 5+i/Math.max(1,need.length)*50);
+      const s=need[i]; status(f_('Adresler bulunuyor: {0}/{1} · {2}',i+1,need.length,s.name), 5+i/Math.max(1,need.length)*50);
       let r=null; try{ r=await geocodeStop(s, geoState.down); }catch(e){ if(e.message!=='GEO_DOWN') throw e; r=await geocodeStop(s, true); }
       if(r){ s.lat=r.lat; s.lng=r.lng; s.geo = r.level==='şehir'?'şehir': r.level==='kayıt'?'kayıt': r.level==='PK'?'PK': r.level==='sokak'?'sokak': r.level==='şüpheli'?'şüpheli':'ok'; } else { s.lat=s.lng=undefined; s.geo='yok'; }
     }
@@ -823,7 +823,7 @@ function vehControls(box, g, r){
   const names=[...new Set(g.veh.flatMap(x=>x.drivers||[]).concat(r.driver?[r.driver]:[]))];
   const ds=document.createElement('select'); ds.title='Şoför';
   const v=r.v>=0? g.veh[r.v] : null;
-  ds.innerHTML='<option value="">— şoför yok —</option>'+names.map(d=>{ const ok=!v||(v.drivers||[]).some(x=>N(x)===N(d)); return `<option value="${esc(d)}">${esc(d)}${av.has(N(d))?'':' (bugün yok)'}${ok?'':' (bu araçta yetkisiz)'}</option>`; }).join('');
+  ds.innerHTML='<option value="">— şoför yok —</option>'+names.map(d=>{ const ok=!v||(v.drivers||[]).some(x=>N(x)===N(d)); return `<option value="${esc(d)}">${esc(d)}${av.has(N(d))?'':' ('+esc(t_('bugün yok'))+')'}${ok?'':' ('+esc(t_('bu araçta yetkisiz'))+')'}</option>`; }).join('');
   ds.value=r.driver||'';
   vs.onchange=()=>{ r.v=+vs.value; r.manualV=true;
     if(r.v>=0){ const vv=g.veh[r.v]; const host=g.routes.find(x=>x!==r && x.v===r.v);
@@ -914,7 +914,7 @@ function renderPlan(){
     });
     const freeV=g.veh.filter((v,i)=>!g.routes.some(r=>r.v===i));
     if(freeV.length){ const m=document.createElement('div'); m.className='hint'; const usedDr=new Set(g.routes.map(r=>N(r.driver||''))); const freeD=[...availSet()].filter(k=>!usedDr.has(k) && g.veh.some(v=>(v.drivers||[]).some(x=>N(x)===k))).map(k=>allDrivers().find(d=>N(d.name)===k).name);
-      m.textContent=`${g.depot.key}: boş kalan araçlar ${freeV.map(v=>v.plate).join(', ')}`+(freeD.length?` · boşta şoförler ${freeD.join(', ')}`:''); wrap.appendChild(m); }
+      m.textContent=f_('{0}: boş kalan araçlar {1}',g.depot.key,freeV.map(v=>v.plate).join(', '))+(freeD.length?f_(' · boşta şoförler {0}',freeD.join(', ')):''); wrap.appendChild(m); }
   });
 }
 
@@ -1173,5 +1173,5 @@ else if(P.sampleData && depots.length){
   $('orderText').value=P.sampleData; lastGrid=null; readOrders(true);
   $('orderMsg').className='msg warn'; $('orderMsg').hidden=false; $('orderMsg').textContent=(P.sampleNote||'Örnek veriler yüklü.')+' '+$('orderMsg').textContent+' Kendi verinizi yapıştırıp "Verileri oku"ya basın.';
 } else { renderPlan(); $('orderMsg').className='msg warn'; $('orderMsg').hidden=false;
-  $('orderMsg').textContent= depots.length? 'Günün siparişlerini (Excel/CSV ya da ERP ekranından kopyala-yapıştır) yükleyip "Verileri oku"ya basın.' : 'Başlamak için 1. bölümde deponuzu ekleyin, 2. bölümde araçlarınızı girin, sonra günün siparişlerini yükleyin.'; }
+  $('orderMsg').textContent= depots.length? 'Günün siparişlerini (Excel/CSV ya da ERP ekranından kopyala-yapıştır) yükleyip "Verileri oku"ya basın.' : 'Başlamak için Ayarlar\'da deponuzu ve araçlarınızı girin, sonra günün siparişlerini yükleyin.'; }
 })();
