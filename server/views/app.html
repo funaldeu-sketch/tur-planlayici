@@ -180,13 +180,13 @@
           <div class="actions">
             <button type="button" id="repCopyTours">Tur listesini kopyala</button>
             <button type="button" id="repCopyKg">KG raporunu kopyala</button>
-            <button type="button" id="repDriveCopy" data-ft="drive">Drive satırlarını kopyala</button>
-            <button type="button" id="repDrive" data-ft="drive">Drive'a kaydet</button>
+            <button type="button" id="repDriveCopy" data-ft="drive" hidden>Drive satırlarını kopyala</button>
+            <button type="button" id="repDrive" data-ft="drive" hidden>Drive'a kaydet</button>
             <button type="button" id="repXlsx">Excel'e aktar</button>
           </div>
         </div>
         <div class="rep-grid">
-          <div style="min-width:0"><label data-ft="wsc" class="chk" style="float:right;font-size:12.5px" title="WSC alımı genelde çarşamba veya perşembe; işaretlenince HTL satırı 'HTL +WSC+HTL' olur"><input type="checkbox" id="wscToday"> Bugün WSC alımı var</label><div class="label" style="margin-bottom:6px">Tur listesi <span class="hint" style="text-transform:none;letter-spacing:0;font-weight:400">— tur adı, şoför, plaka ve saat tıklanarak düzeltilebilir; kopyalama ve Excel düzeltilmiş hali kullanır</span></div><div style="overflow-x:auto"><table class="rep" id="repTours"></table></div></div>
+          <div style="min-width:0"><label data-ft="wsc" hidden class="chk" style="float:right;font-size:12.5px" title="WSC alımı genelde çarşamba veya perşembe; işaretlenince HTL satırı 'HTL +WSC+HTL' olur"><input type="checkbox" id="wscToday"> Bugün WSC alımı var</label><div class="label" style="margin-bottom:6px">Tur listesi <span class="hint" style="text-transform:none;letter-spacing:0;font-weight:400">— tur adı, şoför, plaka ve saat tıklanarak düzeltilebilir; kopyalama ve Excel düzeltilmiş hali kullanır</span></div><div style="overflow-x:auto"><table class="rep" id="repTours"></table></div></div>
           <div style="min-width:0"><div class="label rep-red" style="margin-bottom:6px">Günlük mal çıkış detaylı kg raporu</div><table class="rep" id="repKg"></table></div>
         </div>
         <div style="min-width:0"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><span class="label">Tur maliyetleri (tahmini)</span><button type="button" id="repCopyCost">Maliyet tablosunu kopyala</button></div><div style="overflow-x:auto"><table class="rep" id="repCost"></table></div></div>
@@ -293,7 +293,7 @@
 
       <section class="box" id="einstellungen-weitere">
         <h2>Diğer ayarlar</h2>
-        <details open data-ft="htl">
+        <details data-ft="htl" hidden>
           <summary>HTL alımı (her gün)</summary>
           <div class="row" style="margin-top:8px">
             <label class="chk" style="flex:0 0 auto"><input type="checkbox" id="htlOn" checked> Planla</label>
@@ -315,7 +315,7 @@
           <textarea id="weekList" rows="8" spellcheck="false" style="width:100%;font-family:var(--mono);font-size:12px"></textarea>
           <div class="row" style="margin-top:6px"><button id="weekReset" type="button">Varsayılana dön</button></div>
         </details>
-        <details data-ft="drive">
+        <details data-ft="drive" hidden>
           <summary>Drive bağlantısı (özlük tablosu)</summary>
           <div class="field" style="margin-top:8px"><span class="label">Google Apps Script web uygulaması adresi</span><input id="driveUrl" placeholder="https://script.google.com/macros/s/…/exec"></div>
           <div class="field"><span class="label">Anahtar</span><input id="driveToken" type="password" autocomplete="off" placeholder="Apps Script kodundaki TOKEN"></div>

@@ -1224,8 +1224,9 @@ $('xlsxBtn').onclick=()=>{
 
 /* ---------- firmaya özel bölümleri göster/gizle ---------- */
 function applyFeatures(){
-  const hide=(sel,on)=>document.querySelectorAll(sel).forEach(e=>{ e.hidden=!on; if(!on) e.style.display='none'; });
-  hide('[data-ft=htl]',!!FT.htl); hide('[data-ft=wsc]',!!FT.wsc); hide('[data-ft=drive]',!!FT.drive);
+  // firmaya özel bölümler sayfada gizli gelir; yalnız profilde açık olan firmada gösterilir
+  const hide=(sel,on)=>document.querySelectorAll(sel).forEach(e=>{ e.hidden=!on; e.style.display= on? '' : 'none'; });
+  hide('[data-ft=htl]',!!FT.htl); if(FT.htl) document.querySelectorAll('details[data-ft=htl]').forEach(e=>{ e.open=true; }); hide('[data-ft=wsc]',!!FT.wsc); hide('[data-ft=drive]',!!FT.drive);
   if(!FT.htl && $('htlOn')) $('htlOn').checked=false;
 }
 /* dil: ekranda müşteri/ERP verisi çevrilmesin (ad, şehir, tur adı, plaka, şoför, not…) */
