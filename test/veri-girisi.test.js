@@ -43,6 +43,11 @@ test('adres kontrolü: hatalı posta kodu, tanınmayan ülke, posta kodu-şehir 
   assert.strictEqual(by('2')[0].code, 'country');
   assert.strictEqual(by('2')[0].guess, 'de');
   assert.strictEqual(stops.find(s => s.cust === '2').cc, 'de');
+  // NL posta kodu ama ülke Deutschland: ülke değiştirilmez, yalnız uyarılır
+  const nl = Core.checkStop(Core.groupStops([{ cust: '9', name: 'R', country: 'Deutschland', pk: '3074XH', city: 'Rotterdam', kg: '1' }], { planned: [], weekday: 1 })[0], plz);
+  assert.match(nl[0].text, /NL posta koduna benziyor, ülkeyi kontrol edin/);
+  assert.strictEqual(nl[0].hint, 'nl');
+  assert.ok(!by('1')[0].hint, 'DE için 4 hane NL değil, öneri yok');
   assert.match(by('3')[0].text, /uyuşmuyor/);
   assert.deepStrictEqual(by('4'), []);
   assert.deepStrictEqual(by('5'), []);

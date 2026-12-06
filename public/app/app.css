@@ -105,7 +105,11 @@ table.rep td.editable{cursor:text;background:var(--soft)} table.rep td.editable:
 table.rep td.kg{text-align:right;font-family:var(--f-mono);font-weight:600;white-space:nowrap}
 .rep-red{color:var(--danger)}
 
-header .account{font-size:13px;color:var(--muted,#5d6b78)}
+header .account{font-size:13px;color:var(--muted,#5d6b78);margin-left:auto;align-self:flex-start;text-align:right}
+/* başlık düzeni: 1. satır başlık + hesap, uyarı kutuları tam genişlik, sonra tarih/butonlar */
+header>.msg{flex:1 1 100%;margin:0;padding:8px 12px}
+header>.row{flex:1 1 100%}
+@media (max-width:600px){header .account{margin-left:0;text-align:left}}
 header .account a{color:inherit}
 
 /* kurulum sihirbazı */

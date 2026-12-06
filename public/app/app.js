@@ -265,7 +265,8 @@ $('manLast').onclick=()=>{ const prev=Object.keys(manOrders).filter(d=>d<manDay(
 $('manClear').onclick=()=>{ if(manItems().length && confirm('Bu tarihin elle girilen siparişleri silinsin mi?')) saveMan([]); };
 $('manPlan').onclick=()=>readOrders();
 // yeni müşteri
-$('mnCountry').innerHTML=Object.entries(Core.COUNTRY_NAME).map(([k,v])=>`<option value="${esc(v)}" ${k==='de'?'selected':''}>${esc(v)}</option>`).join('');
+const CC_TR={de:'Almanya',nl:'Hollanda',fr:'Fransa',be:'Belçika',at:'Avusturya',ch:'İsviçre',no:'Norveç',dk:'Danimarka',lu:'Lüksemburg',pl:'Polonya',it:'İtalya',cz:'Çekya',se:'İsveç',es:'İspanya'}; // görünen ad (DE'de i18n çevirir); değer Almanca kalır
+$('mnCountry').innerHTML=Object.entries(Core.COUNTRY_NAME).map(([k,v])=>`<option value="${esc(v)}" ${k==='de'?'selected':''}>${esc(CC_TR[k]||v)}</option>`).join('');
 $('mnSave').onclick=()=>{
   const r={name:$('mnName').value.trim(), cust:$('mnCust').value.trim(), street:$('mnStreet').value.trim(), pk:$('mnPk').value.trim(), city:$('mnCity').value.trim(), country:$('mnCountry').value, tur:$('mnTur').value.trim()};
   if(!r.name||!r.pk||!r.city){ manErr('Yeni müşteri için ad, posta kodu ve şehir gerekli.'); return; }
@@ -430,11 +431,11 @@ function renderChecks(){
   const nFix=Object.keys(addrFix).length;
   if(!bad.length && !nFix){ box.hidden=true; return; }
   box.hidden=false; box.className='msg '+(bad.length?'err':'ok');
-  const ccOpts=sel=>Object.entries(Core.COUNTRY_NAME).map(([k,v])=>`<option value="${v}" ${k===sel?'selected':''}>${v}</option>`).join('');
+  const ccOpts=sel=>Object.entries(Core.COUNTRY_NAME).map(([k,v])=>`<option value="${v}" ${k===sel?'selected':''}>${CC_TR[k]||v}</option>`).join('');
   box.innerHTML=`<div style="font-weight:600">${bad.length?`Veri kontrolü: ${bad.length} durağın adresinde sorun var`:'Veri kontrolü: sorun yok'}</div>
     ${bad.length?'<p class="hint" style="margin:4px 0 8px">Düzeltip "Düzelt"e basın. Düzeltme bu müşteri için hatırlanır; sonraki günlerde aynı hatalı veri gelirse kendiliğinden uygulanır. Asıl kaydı ERP\'de de düzeltmenizi öneririz.</p>':''}
     <div class="checks">${bad.map((s,i)=>`<div class="chk-row" data-i="${stops.indexOf(s)}"><div><b></b> <span class="hint"></span><div class="iss"></div></div>
-      <div class="row"><select data-f="country">${ccOpts(s.issues.find(x=>x.guess)? s.issues.find(x=>x.guess).guess : s.cc)}</select><input data-f="pk" style="width:7em"><input data-f="city" style="width:10em"><button type="button" data-ok>Düzelt</button></div></div>`).join('')}</div>
+      <div class="row"><select data-f="country">${ccOpts((s.issues.find(x=>x.code==='country'&&x.guess)||{}).guess || s.cc)}</select><input data-f="pk" style="width:7em"><input data-f="city" style="width:10em"><button type="button" data-ok>Düzelt</button></div></div>`).join('')}</div>
     ${nFix?`<p class="hint" style="margin:8px 0 0">${nFix} kayıtlı adres düzeltmesi uygulanıyor. <button type="button" class="ghost" data-clear>Hepsini sil</button></p>`:''}`;
   box.querySelectorAll('.chk-row').forEach(el=>{ const s=stops[+el.dataset.i];
     el.querySelector('b').textContent=s.name; el.querySelector('b').setAttribute('data-noi18n',''); el.querySelector('.hint').textContent=`${s.pk} ${s.city} · ${s.country||'ülke yok'}`;
