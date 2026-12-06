@@ -17,7 +17,7 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="#planung"><svg width="28" height="28" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#17212b"></rect><path d="M7 18 C 10 8, 16 18, 19 8" stroke="#e0a100" stroke-width="2.6" fill="none" stroke-linecap="round"></path><circle cx="7" cy="18" r="2.4" fill="#fff"></circle><circle cx="19" cy="8" r="2.4" fill="#fff"></circle></svg><span id="appTitle">Tur Planlayıcı</span></a>
+  <a class="brand" href="#planung"><svg width="28" height="28" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#17212b"></rect><path d="M7 18 C 10 8, 16 18, 19 8" stroke="#e0a100" stroke-width="2.6" fill="none" stroke-linecap="round"></path><circle cx="7" cy="18" r="2.4" fill="#fff"></circle><circle cx="19" cy="8" r="2.4" fill="#fff"></circle></svg><span id="appTitle" data-noi18n>Tourenfix</span></a>
   <small id="appSub" hidden>araç kapasitesine göre tur ve rota</small>
   <nav class="views" aria-label="Bölümler">
     <a href="#planung" data-view-link="plan" aria-current="page">Planlama</a>
@@ -166,7 +166,7 @@
         </div>
         <div class="scroll" style="max-height:420px">
           <table>
-            <thead><tr><th title="Planlamaya dahil">✓</th><th>Müşteri</th><th>PK / Şehir</th><th>CRM Tur</th><th>Depo</th><th class="num">kg</th><th>Durum</th><th>Koordinat</th></tr></thead>
+            <thead><tr><th title="Planlamaya dahil">Planla</th><th>Müşteri</th><th>PK / Şehir</th><th>CRM Tur</th><th>Depo</th><th class="num">kg</th><th>Durum</th><th>Koordinat</th></tr></thead>
             <tbody id="stopRows"></tbody>
           </table>
         </div>
@@ -224,7 +224,7 @@
         <p class="hint" style="margin:0">Her tura bir araç ve o aracı kullanabilen bir şoför verilir. Bugün çalışan şoförleri planlama ekranında işaretlersiniz.</p>
         <div class="scroll" style="max-height:320px">
           <table>
-            <thead><tr><th title="Bugün kullanılabilir">✓</th><th>Depo</th><th>Plaka</th><th class="num">Kapasite kg</th><th>Kullanabilen şoförler</th><th></th></tr></thead>
+            <thead><tr><th title="Bugün kullanılabilir">Aktif</th><th>Depo</th><th>Plaka</th><th class="num">Kapasite kg</th><th>Kullanabilen şoförler</th><th></th></tr></thead>
             <tbody id="fleetRows"></tbody>
           </table>
         </div>

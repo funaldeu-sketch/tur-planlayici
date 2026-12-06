@@ -1,6 +1,8 @@
 /* Sayfa düzeni: Planlama ve Ayarlar görünümleri (adres çubuğunda #einstellungen; eski #ayarlar da açılır), hesap menüsü.
    Planlama motoruna ve verilere dokunmaz; yalnız hangi bölümün görüneceğini yönetir. */
 (function () {
+  // yeniden yüklemede tarayıcı eski kaydırma konumuna dönmesin: üstteki uyarılar (örnek veri, deneme) görünsün
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   const $ = id => document.getElementById(id);
   const views = [...document.querySelectorAll('[data-view]')];
   const links = [...document.querySelectorAll('[data-view-link]')];
@@ -19,6 +21,7 @@
   }
   addEventListener('hashchange', show);
   show();
+  addEventListener('load', () => { if (!/^einstellungen-/.test(location.hash.slice(1))) window.scrollTo(0, 0); });
 
   // plan varken dar ekranda harita siparişlerin üstüne çıkar (telefonda uzun listenin altında kalmasın)
   const sum = $('summary');

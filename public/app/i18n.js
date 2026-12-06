@@ -49,6 +49,7 @@
     'Şoför adları, virgülle': 'Fahrernamen, mit Komma getrennt',
     'dosya + elle giriş': 'Datei + manuelle Eingabe',
     'Şoför listesini yazdır': 'Fahrerliste drucken', 'Yazdırma penceresi açılamadı. Tarayıcının açılır pencere engelini bu site için kapatın.': 'Das Druckfenster konnte nicht geöffnet werden. Bitte erlauben Sie Pop-ups für diese Seite.',
+    'araç yok': 'kein Fahrzeug', 'Aktif': 'Aktiv', 'Örnek verilerle çalışıyorsunuz (uydurma firma, Köln çevresi).': 'Sie arbeiten mit Beispieldaten (erfundene Firma, Raum Köln).',
     // sayfa düzeni (Planlama / Ayarlar)
     'Planlama': 'Planung', 'Ayarlar': 'Einstellungen', 'Bölümler': 'Bereiche', 'Hesap menüsü': 'Kontomenü',
     'Tur oluşturma': 'Tourenbildung', 'Diğer ayarlar': 'Weitere Einstellungen', 'Günün siparişleri': 'Aufträge des Tages',
@@ -301,6 +302,9 @@
     ['{0} deposunda bu tur için boş araç veya uygun şoför kalmadı.', 'Im Depot {0} ist kein freies Fahrzeug oder passender Fahrer für diese Tour übrig.'],
     ['Adresler bulunuyor: {0}/{1} · {2}', 'Adressen werden gesucht: {0}/{1} · {2}'], ['Not: {0}', 'Hinweis: {0}'],
     ['{0} tarihli siparişler geri yüklendi. Turlar için "Rotaları hesapla"ya basın.', 'Aufträge vom {0} wiederhergestellt. Klicken Sie auf „Routen berechnen“, um die Touren zu bilden.'],
+    ['{0} araç ve {1} şoför okundu: {2}. Birden fazla şoförü virgülle ayırın.', '{0} Fahrzeuge und {1} Fahrer eingelesen: {2}. Mehrere Fahrer bitte mit Komma trennen.'],
+    ['Dikkat: {0} turda sorun var ({1}); tur kartlarına bakın.', 'Achtung: {0} Touren mit Problemen ({1}); siehe Tourkarten.'], ['Dikkat: {0}', 'Achtung: {0}'],
+    ['{0} kg fazla', '{0} kg zu viel'], ['{0} saati aşıyor', 'über {0} Std.'], ['{0} tarihli plan geri yüklendi (son değişiklik {1}).', 'Plan vom {0} wiederhergestellt (letzte Änderung {1}).'],
     ['{0}: boş kalan araçlar {1}', '{0}: freie Fahrzeuge {1}'], [' · boşta şoförler {0}', ' · freie Fahrer {0}'],
     ['Drive\'a kaydedildi: {0} satır ({1}).', 'In Drive gespeichert: {0} Zeilen ({1}).'], ['Bu tarihin eski {0} satırı değiştirildi.', '{0} alte Zeilen dieses Datums wurden ersetzt.'],
     ['Drive kaydı reddedildi: {0}. Anahtarın Apps Script\'teki ile aynı olduğunu kontrol edin.', 'Drive hat das Speichern abgelehnt: {0}. Prüfen Sie, ob der Schlüssel mit dem im Apps Script übereinstimmt.'], ['Drive\'a bağlanılamadı: {0}', 'Keine Verbindung zu Drive: {0}'],
@@ -387,7 +391,7 @@
   const t = s => { if (lang !== 'de') return s; guard = false; try { return tx(s) ?? s; } finally { guard = true; } };
   // Kaynakta biçimlendirme: f('Çıkış: {0} {1} depo', a, b). Değerler (müşteri verisi) çeviriden geçmez.
   const PK = new Map(DE.pat.map(([k, v]) => [k, v]));
-  const f = (k, ...a) => (lang === 'de' ? (PK.get(k) ?? EX.get(sq(k)) ?? k) : k).replace(/\{(\d)\}/g, (_, i) => (a[+i] == null ? '' : a[+i]));
+  const f = (k, ...a) => { const r = (lang === 'de' ? (PK.get(k) ?? EX.get(sq(k)) ?? k) : k).replace(/\{(\d)\}/g, (_, i) => (a[+i] == null ? '' : a[+i])); return lang === 'de' ? sing(r) : r; };
   // Çok satırlı metin (panoya kopyalanan şoför föyü vb.)
   const tLines = s => (lang === 'de' ? String(s).split('\n').map(l => { const m = l.match(/^(\s*)(.*?)(\s*)$/); const r = m[2] ? tx(m[2]) : null; return r == null ? l : m[1] + r + m[3]; }).join('\n') : s);
 

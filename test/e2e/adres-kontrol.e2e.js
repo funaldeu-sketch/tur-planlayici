@@ -88,7 +88,8 @@ const mock = http.createServer((req, res) => {
     assert.strictEqual((rows.match(/Manuel konum|Manuell/g) || []).length, 1, 'sürüklenen durak elle konumlu görünmeli');
     assert.ok((rows.match(FLAGS) || []).length <= 1, 'düzeltilen durakta işaret kalmamalı');
     // geri al: önceki konum ve işaret geri gelir
-    const pin2 = p.locator('#map .pin.dot').first(); const b2 = await pin2.boundingBox();
+    // yenilemeden sonra plan geri gelir: iğneler numaralı (planlanmamışsa nokta)
+    const pin2 = p.locator('#map .pin').first(); const b2 = await pin2.boundingBox();
     const before = await p.evaluate(() => JSON.stringify(window.__BOOT.state.tp_manual || {}));
     await p.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2); await p.mouse.down(); await p.mouse.move(b2.x + 50, b2.y + 30, { steps: 6 }); await p.mouse.up();
     await p.waitForTimeout(300);
