@@ -60,7 +60,7 @@
         <button type="button" data-add>+ Araç ekle</button>`;
     } else if (step === 2) {
       const r = data.rules;
-      body.innerHTML = `<p class="hint">Bu değerler her gün kullanılır; sonra planlayıcının 1. bölümünden değiştirebilirsiniz.</p>
+      body.innerHTML = `<p class="hint">Bu değerler her gün kullanılır; sonra Ayarlar'dan değiştirebilirsiniz.</p>
         <div class="wiz-grid">
           <label>İlk araç çıkış saati<input data-r="depart" type="time" value="${esc(r.depart)}"></label>
           <label>Müşteriye en erken teslim<input data-r="openT" type="time" value="${esc(r.openT)}"></label>
@@ -77,7 +77,7 @@
       body.innerHTML = `<p>Kurulum tamam: <b>${keys.length} depo</b>, <b>${nV} araç</b>, <b>${drv.size} şoför</b>.</p>
         <p>Sonraki adım, günün siparişlerini yüklemek. ERP'nizden günün sipariş ya da irsaliye listesini Excel/CSV olarak indirip "Dosya yükle" ile seçin ya da ekrandan kopyalayıp yapıştırın. Program şu sütunları tanır:</p>
         <p class="hint">Müşteri no, Müşteri adı, Ülke, Posta kodu, Şehir, Sokak (varsa), Tur (varsa), Ağırlık, Belge no, Not (teslim saati notları okunur).</p>
-        <p class="hint">Her şeyi sonra planlayıcıdaki 1. ve 2. bölümden değiştirebilirsiniz.</p>`;
+        <p class="hint">Her şeyi sonra Ayarlar'dan değiştirebilirsiniz.</p>`;
     }
     body.querySelectorAll('[data-f]').forEach(el => el.addEventListener('input', () => {
       const list = step === 0 ? data.depots : data.fleet, it = list[+el.dataset.i];
