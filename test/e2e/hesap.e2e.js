@@ -10,8 +10,8 @@ const H = { 'X-Requested-With': 'app', 'content-type': 'application/json' };
   const req = (u, o = {}) => fetch(B + u, { ...o, headers: { cookie, ...H, ...(o.headers || {}) } });
   assert.strictEqual((await req('/api/state', { method: 'PUT', body: JSON.stringify({ tp_customers: { 1: { name: 'Market A', pk: '50667' } } }) })).status, 200);
 
-  assert.strictEqual((await fetch(B + '/hesap', { redirect: 'manual' })).status, 302, 'girişsiz hesap sayfası açılmamalı');
-  assert.strictEqual((await req('/hesap')).status, 200);
+  assert.strictEqual((await fetch(B + '/konto', { redirect: 'manual' })).status, 302, 'girişsiz hesap sayfası açılmamalı');
+  assert.strictEqual((await req('/konto')).status, 200);
   assert.strictEqual((await fetch(B + '/api/disa-aktar')).status, 401);
   const ex = await req('/api/disa-aktar');
   assert.match(ex.headers.get('content-disposition'), /attachment/);

@@ -40,7 +40,7 @@ async function start(port, env) {
     // 3. şablon dosyaları doğrudan sunulmaz, stil sunulur, robots
     assert.strictEqual((await fetch(B1 + '/site/de.html')).status, 404);
     assert.strictEqual((await fetch(B1 + '/site/site.css')).status, 200);
-    assert.match(await (await fetch(B1 + '/robots.txt')).text(), /Disallow: \/uygulama/);
+    assert.match(await (await fetch(B1 + '/robots.txt')).text(), /Disallow: \/planer/);
     // 4. giriş yapmış kullanıcı uygulamaya yönlenir
     const r = await fetch(B1 + '/api/kayit', { method: 'POST', headers: { 'X-Requested-With': 'app', 'content-type': 'application/json' },
       body: JSON.stringify({ company: 'Site Test GmbH', email: 'site' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }) });
@@ -48,7 +48,7 @@ async function start(port, env) {
     const cookie = r.headers.get('set-cookie').split(';')[0];
     for (const u of ['/']) {
       const x = await fetch(B1 + u, { headers: { cookie }, redirect: 'manual' });
-      assert.strictEqual(x.status, 302); assert.strictEqual(x.headers.get('location'), '/uygulama');
+      assert.strictEqual(x.status, 302); assert.strictEqual(x.headers.get('location'), '/planer');
     }
     // 5. bağlantılar çalışır, telefon genişliğinde yatay kaydırma yok
     for (const u of ['/']) {
@@ -128,7 +128,7 @@ async function start(port, env) {
         await r.close();
       } }
     // 6. giriş ve kayıt: sitenin başlık/altlığı, ana sayfaya bağlantı, yalnız Almanca (TR seçeneği yok, Türkçe tercih çerezi yok sayılır)
-    for (const u of ['/giris', '/kayit']) {
+    for (const u of ['/anmelden', '/registrieren']) {
       const html = await (await fetch(B1 + u)).text();
       assert.ok(html.includes('class="brand" href="/"') && html.includes('/site/site.css') && html.includes('<footer>'), u + ': site tasarımı');
       assert.ok(!/data-dil-secici|\{\{/.test(html), u + ': dil seçici ya da doldurulmamış yer tutucu olmamalı');
@@ -141,7 +141,7 @@ async function start(port, env) {
         assert.ok(!/Giriş yap|Hesap oluştur|Şifre|E-posta/.test(txt), u + ': Türkçe metin olmamalı');
         assert.strictEqual(await r.locator('.dil-btn').count(), 0, u + ': TR/DE düğmesi olmamalı');
         assert.strictEqual(await r.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, u + ': yatay kaydırma olmamalı');
-        if (u === '/kayit') { await r.fill('input[name=company]', 'X GmbH'); await r.fill('input[name=email]', 'x@ornek.de');
+        if (u === '/registrieren') { await r.fill('input[name=company]', 'X GmbH'); await r.fill('input[name=email]', 'x@ornek.de');
           await r.fill('input[name=password]', 'kisa12'); await r.fill('input[name=password2]', 'baska12'); await r.click('button[type=submit]'); await r.waitForTimeout(300);
           assert.match(await r.locator('.err').innerText(), /stimmen nicht überein|Passw/i, 'hata mesajı Almanca olmalı'); }
         assert.deepStrictEqual(errs, []); await ctx.close();

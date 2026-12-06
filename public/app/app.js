@@ -8,7 +8,7 @@ Core.setRules(RL);
 const LS=(()=>{ const st=BOOT.state||{}, dirty=new Set(); let tm=null;
   const flush=(keepalive)=>{ if(!dirty.size) return; const body={}; dirty.forEach(k=>body[k]=st[k]===undefined?null:st[k]); dirty.clear();
     fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json','X-Requested-With':'app'},body:JSON.stringify(body),keepalive:!!keepalive})
-      .then(r=>{ if(r.status===401) location.href='/giris'; else if(!r.ok) throw new Error(r.status); })
+      .then(r=>{ if(r.status===401) location.href='/anmelden'; else if(!r.ok) throw new Error(r.status); })
       .catch(()=>{ Object.keys(body).forEach(k=>dirty.add(k)); const b=document.getElementById('saveWarn'); if(b) b.hidden=false; }); };
   addEventListener('pagehide',()=>flush(true));
   const q=k=>{ dirty.add(k); clearTimeout(tm); tm=setTimeout(flush,600); };
@@ -40,7 +40,7 @@ function renderDepots(){
   $('plannedList').textContent=plannedKeys().join(', ')||'hiçbiri';
   $('noDepot').hidden=depots.length>0;
 }
-$('addDepot').onclick=()=>{ let n=depots.length+1, k='DEPO '+n; while(depots.some(d=>N(d.key)===N(k))) k='DEPO '+(++n); depots.push({key:k,code:'D'+n,addr:'',plan:true}); saveDepots(); };
+$('addDepot').onclick=()=>{ const dp=DE_UI?'DEPOT ':'DEPO '; let n=depots.length+1, k=dp+n; while(depots.some(d=>N(d.key)===N(k))) k=dp+(++n); depots.push({key:k,code:'D'+n,addr:'',plan:true}); saveDepots(); };
 
 /* ---------- genel ayarlar ---------- */
 let geo=LS.get('tp_geo',{}), manual=LS.get('tp_manual',{});
@@ -65,7 +65,12 @@ const wscOn=()=>!!(plan && wscDays[plan.date]);
 $('wscToday').addEventListener('change',()=>{ if(!plan) return; if($('wscToday').checked) wscDays[plan.date]=1; else delete wscDays[plan.date];
   const k={}; Object.keys(wscDays).sort().slice(-30).forEach(d=>k[d]=1); wscDays=k; LS.set('tp_wsc',wscDays); renderReport(); });
 /* ---------- tur listesi ---------- */
-const DEFAULT_TOURS=P.toursText||'TUR\tDEPO\tSABİT';
+const DE_UI=(window.I18N&&I18N.lang)==='de';
+const TOURS_HEAD_TR='TUR\tDEPO\tSABİT', TOURS_HEAD_DE='TOUR\tDEPOT\tFEST';
+// Almanca arayüzde Türkçe başlık satırı (eski profil/kayıt) gösterilmez; ayrıştırıcı ikisini de tanır
+const deHead=t=>{ if(!DE_UI||typeof t!=='string') return t; const n=t.indexOf('\n'), h=(n<0?t:t.slice(0,n)).trim(), m=h.match(/^tur\s*([\t;,])\s*depo(\s*[\t;,]\s*sab[iİı]t)?$/i);
+  return m? 'TOUR'+m[1]+'DEPOT'+(m[2]?m[1]+'FEST':'')+(n<0?'':t.slice(n)) : t; };
+const DEFAULT_TOURS=deHead(P.toursText||(DE_UI?TOURS_HEAD_DE:TOURS_HEAD_TR));
 /* Haftalık tur günleri: tur gününde olmayan müşteri uyarılır, istenirse plandan çıkarılır. */
 const DEFAULT_WEEK=P.weekText||'';
 const WEEK_DAYS={pazar:0,pazartesi:1,sali:2,carsamba:3,persembe:4,cuma:5,cumartesi:6};
@@ -114,7 +119,7 @@ function remindCheck(rows){ const box=$('remindBox'); const iso=$('date').value;
     lb.append(cb,' ',e.name+(e.label?' — '+e.label:''),' '); const sp=document.createElement('span'); sp.className='hint'; sp.textContent=cb.checked?'(arandı / bu hafta yok)':'(arandı / bu hafta yok işaretle)'; lb.append(sp); box.appendChild(lb); });
 }
 let lastRows=null;
-let tourText=LS.get('tp_tours2',null)||DEFAULT_TOURS;
+let tourText=deHead(LS.get('tp_tours2',null))||DEFAULT_TOURS;
 let  tourMap=Core.parseTours(tourText), fixedSet=Core.parseFixed(tourText);
 function setTours(t){ tourText=t; tourMap=Core.parseTours(t); fixedSet=Core.parseFixed(t); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; if(stops.length) readOrders(true); }
 $('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length;
@@ -507,7 +512,7 @@ async function photon(params){
   const u=new URL(SV.geocode? '/api/geocode' : 'https://photon.komoot.io/api/', location.href); u.searchParams.set('q',q); u.searchParams.set('limit',params.countrycodes?'5':'1'); u.searchParams.set('lang','de');
   let res; try{ res=await fetch(u); }catch(e){}
   if(res){ failIfExpired(res);                                   // deneme süresi doldu: plan durur, mesaj gösterilir
-    if(res.status===401){ location.href='/giris'; const e=new Error(t_('Oturum sona erdi, yeniden giriş yapın.')); e.expired=true; throw e; } }
+    if(res.status===401){ location.href='/anmelden'; const e=new Error(t_('Oturum sona erdi, yeniden giriş yapın.')); e.expired=true; throw e; } }
   try{ const r=res; if(!r) throw 0; if(r.status>=400 && r.status<500 && r.status!==429) return null;   // bu sorgu reddedildi; servis çalışıyor
     if(r.ok){ const j=await r.json(); const cc=String(params.countrycodes||'').toLowerCase();
       // Sunucuda birden çok ülke var: istenen ülkedeki ilk sonuç alınır (ör. aynı sokak adı DE ve NL'de)
@@ -612,7 +617,7 @@ async function osrmRoute(pts){
 const AC=BOOT.account||null, EXPIRED=!!(AC&&AC.active===false);
 (()=>{ const el=$('trialBar'); if(!el||!AC||AC.plan!=='deneme') return;
   const lang=(window.I18N&&I18N.lang)==='de'?'de-DE':'tr-TR', day=d=>d?new Date(d).toLocaleDateString(lang):'';
-  const txt=document.createElement('span'), a=document.createElement('a'); a.href='/hesap#abonelik'; a.textContent='Paket seçin';
+  const txt=document.createElement('span'), a=document.createElement('a'); a.href='/konto#abonelik'; a.textContent='Paket seçin';
   txt.textContent=EXPIRED? f_('Deneme süreniz doldu. Verileriniz {0} tarihine kadar saklanır.',day(AC.deleteAt)) : f_('Deneme sürümü: {0} gün kaldı.',AC.daysLeft);
   el.className='msg '+(EXPIRED?'err':AC.daysLeft<=3?'warn':''); el.append(txt,' ',a); el.hidden=false; })();
 const expiredStop=()=>{ if(!EXPIRED) return false; status(EXPIRED_MSG,null,'err'); return true; };
@@ -1163,7 +1168,7 @@ $('repXlsx').onclick=()=>{
   const ws2=XLSX.utils.aoa_to_sheet([[t_('GÜNLÜK MAL CIKIS DETAYLI KG RAPORU')],...kgRows().map(([d,a,b])=>[d,a,b,'KG'])]); ws2['!cols']=[{wch:12},{wch:24},{wch:10},{wch:4}]; XLSX.utils.book_append_sheet(wb,ws2,t_('KG Raporu'));
   { const wsD=XLSX.utils.aoa_to_sheet([DRIVE_HEAD.map(t_),...driveRows()]); wsD['!cols']=[{wch:11},{wch:5},{wch:4},{wch:6},{wch:10},{wch:4},{wch:24},{wch:14},{wch:9},{wch:6},{wch:9},{wch:8},{wch:7}]; XLSX.utils.book_append_sheet(wb,wsD,'Drive'); }
   const ct=costTable(); if(ct){ const ws3=XLSX.utils.aoa_to_sheet([ct.head.map(t_),...ct.raw.map(r=>[r.tur,r.arac,r.sofor,Math.round(r.kg),Math.round(r.km),+r.h.toFixed(1),Math.round(r.veh),Math.round(r.dr),Math.round(r.tot),+r.perKg.toFixed(2)]),[t_('TOPLAM'),'','',Math.round(ct.T.kg),Math.round(ct.T.km),+ct.T.h.toFixed(1),Math.round(ct.T.veh),Math.round(ct.T.dr),Math.round(ct.T.tot),ct.T.kg?+(ct.T.tot/ct.T.kg).toFixed(2):0]]); ws3['!cols']=[{wch:30},{wch:10},{wch:12},{wch:8},{wch:7},{wch:9},{wch:14},{wch:10},{wch:10},{wch:7}]; XLSX.utils.book_append_sheet(wb,ws3,t_('Maliyet')); }
-  XLSX.writeFile(wb,`gunluk-rapor-${$('date').value||'gun'}.xlsx`);
+  XLSX.writeFile(wb,`${DE_UI?'tagesbericht':'gunluk-rapor'}-${$('date').value||(DE_UI?'tag':'gun')}.xlsx`);
 };
 
 $('copyAllBtn').onclick=()=>{ if(plan) copy(allRoutes().map(driverText).join('\n-----------------\n'),$('copyAllBtn')); };
@@ -1181,7 +1186,7 @@ $('xlsxBtn').onclick=()=>{
     });
     const ws=XLSX.utils.aoa_to_sheet(rows); ws['!cols']=cols; XLSX.utils.book_append_sheet(wb,ws,g.depot.key.slice(0,31));
   });
-  XLSX.writeFile(wb,`tur-plani-${plan.date||'gun'}.xlsx`);
+  XLSX.writeFile(wb,`${DE_UI?'tourenplan':'tur-plani'}-${plan.date||(DE_UI?'tag':'gun')}.xlsx`);
 };
 
 /* ---------- firmaya özel bölümleri göster/gizle ---------- */
@@ -1220,13 +1225,13 @@ function demoState(day){
     tp_depots:[{key:'LAGER KÖLN',code:'LK',addr:DEMO_DEPOT,plan:true}],
     tp_fleet3:[{depo:'LAGER KÖLN',plate:'K-XX 101',cap:3500,drivers:['FAHRER A'],on:true},{depo:'LAGER KÖLN',plate:'K-XX 102',cap:3500,drivers:['FAHRER B'],on:true},
                {depo:'LAGER KÖLN',plate:'K-XX 103',cap:7500,drivers:['FAHRER C'],on:true},{depo:'LAGER KÖLN',plate:'K-XX 104',cap:7500,drivers:['FAHRER D'],on:true}],
-    tp_tours2:'TUR\tDEPO\n'+['WEST','MITTE','OST','BERG'].map(t=>t+'\tLAGER KÖLN').join('\n'),
+    tp_tours2:(DE_UI?'TOUR\tDEPOT\n':'TUR\tDEPO\n')+['WEST','MITTE','OST','BERG'].map(t=>t+'\tLAGER KÖLN').join('\n'),
     tp_customers:customers, tp_man_orders:{[day]:orders}, tp_geo:Object.assign({},geo,geoAdd) };
 }
 const DEMO_KEYS=['tp_demo','tp_setup_done','tp_src','tp_depots','tp_fleet3','tp_tours2','tp_customers','tp_man_orders','tp_geo','tp_manual'];
 async function putState(body){
   const r=await fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json','X-Requested-With':'app'},body:JSON.stringify(body)});
-  if(r.status===401){ location.href='/giris'; return; } if(!r.ok) throw new Error(f_('Kaydedilemedi ({0}). Tekrar deneyin.',r.status)); location.reload(); }
+  if(r.status===401){ location.href='/anmelden'; return; } if(!r.ok) throw new Error(f_('Kaydedilemedi ({0}). Tekrar deneyin.',r.status)); location.reload(); }
 // örnek veri yüklenirken mevcut değerler yedeklenir, "kendi verilerimle başla" bunları geri yükler (hesap boş değilse veri kaybolmasın)
 window.loadDemo=()=>{ if(LS.get('tp_demo',false)) return Promise.resolve();
   const backup=Object.fromEntries(DEMO_KEYS.filter(k=>k!=='tp_demo').map(k=>[k,LS.get(k,null)]));

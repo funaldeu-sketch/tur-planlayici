@@ -9,7 +9,7 @@ const H = { 'X-Requested-With': 'app' };
   const email = 'elle' + Date.now() + '@ornek.de';
   assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Elle GmbH', email, password: 'sifre123456', agb: true }, headers: H })).status(), 200); await require('./_turkce')(email);
   await p.request.put(B + '/api/state', { headers: H, data: { tp_setup_done: true, tp_depots: [{ key: 'KÖLN', code: 'KÖ', addr: 'Industriestr. 1, 50667 Köln', plan: true }] } });
-  await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+  await p.goto(B + '/planer'); await p.waitForTimeout(600);
   const msg = () => p.locator('#orderMsg').innerText();
 
   // 1) dosyadan okunan müşteriler listeye öğrenilir

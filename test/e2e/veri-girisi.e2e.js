@@ -7,7 +7,7 @@ const B=process.env.BASE_URL||'http://localhost:3000';
   const email='test'+Date.now()+'@ornek.de';
   const r=await p.request.post(B+'/api/kayit',{data:{company:'Test GmbH',email,password:'sifre123456',agb:true},headers:{'X-Requested-With':'app'}}); await require('./_turkce')(email);
   console.log('kayit',r.status());
-  await p.goto(B+'/uygulama'); await p.waitForTimeout(800);
+  await p.goto(B+'/planer'); await p.waitForTimeout(800);
   const later=p.locator('.wiz-later'); if(await later.count()) await later.click();
   const step=async(name,text)=>{ await p.fill('#orderText',text); await p.click('#loadOrders'); await p.waitForTimeout(700);
     const msg=await p.locator('#orderMsg').innerText().catch(()=>'' );

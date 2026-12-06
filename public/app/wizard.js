@@ -75,7 +75,7 @@
     } else {
       const keys = depotKeys(), nV = data.fleet.filter(v => v.plate.trim()).length;
       const drv = new Set(); data.fleet.forEach(v => splitDrv(v.drivers).forEach(d => drv.add(norm(d))));
-      body.innerHTML = `<p>${esc(I18N.f('Kurulum tamam: {0} depo, {1} araç, {2} şoför.', keys.length, nV, drv.size))}</p>
+      body.innerHTML = `<p>${esc(I18N.f('Kurulum tamam: {0}, {1}, {2}.', I18N.t(`${keys.length} depo`), I18N.t(`${nV} araç`), I18N.t(`${drv.size} şoför`)))}</p>
         <p>Sonraki adım, günün siparişlerini yüklemek. ERP'nizden günün sipariş ya da irsaliye listesini Excel/CSV olarak indirip "Dosya yükle" ile seçin ya da ekrandan kopyalayıp yapıştırın. Program şu sütunları tanır:</p>
         <p class="hint">Müşteri no, Müşteri adı, Ülke, Posta kodu, Şehir, Sokak (varsa), Tur (varsa), Ağırlık, Belge no, Not (teslim saati notları okunur).</p>
         <p class="hint">Her şeyi sonra Ayarlar'dan değiştirebilirsiniz.</p>`;
@@ -145,7 +145,7 @@
     const body = { tp_depots: depots, tp_fleet3: fleet, tp_settings: settings, tp_setup_done: new Date().toISOString() };
     if (!ST.tp_absent) body.tp_absent = [];
     const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'app' }, body: JSON.stringify(body) });
-    if (res.status === 401) { location.href = '/giris'; return; }
+    if (res.status === 401) { location.href = '/anmelden'; return; }
     if (!res.ok) throw new Error('Kaydedilemedi (' + res.status + '). Tekrar deneyin.');
     location.reload();
   }

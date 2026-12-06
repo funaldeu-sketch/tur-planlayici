@@ -52,10 +52,14 @@ app.get('/saglik', async (_req, res) => {
 
 app.use(site.router);
 app.use(vorlage.router);
-app.get('/giris', (req, res) => req.user ? res.redirect('/uygulama') : res.type('html').send(site.konto('giris')));
-app.get('/kayit', (req, res) => req.user ? res.redirect('/uygulama') : res.type('html').send(site.konto('kayit')));
-app.get('/cikis', async (req, res, next) => {
-  try { await auth.destroySession(req, res); res.redirect('/giris'); } catch (e) { next(e); }
+// eski (Türkçe) adresler kalıcı olarak Almanca karşılıklarına yönlenir
+for (const [eski, yeni] of [['/giris', '/anmelden'], ['/kayit', '/registrieren'], ['/hesap', '/konto'], ['/cikis', '/abmelden'], ['/uygulama', '/planer']]) {
+  app.get(eski, (req, res) => res.redirect(301, yeni + (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '')));
+}
+app.get('/anmelden', (req, res) => req.user ? res.redirect('/planer') : res.type('html').send(site.konto('giris')));
+app.get('/registrieren', (req, res) => req.user ? res.redirect('/planer') : res.type('html').send(site.konto('kayit')));
+app.get('/abmelden', async (req, res, next) => {
+  try { await auth.destroySession(req, res); res.redirect('/anmelden'); } catch (e) { next(e); }
 });
 
 const validEmail = e => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
@@ -104,7 +108,7 @@ const APP_HTML = fs.readFileSync(path.join(__dirname, 'views', 'app.html'), 'utf
 const APP_HTML_DE = arayuz.sayfa(APP_HTML, 'de'), APP_HTML_TR = arayuz.sayfa(APP_HTML, 'tr');
 const safeJson = o => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
-app.get('/hesap', auth.requireUser(false), (_req, res) => { res.set('Cache-Control', 'no-store'); res.type('html').send(site.konto('hesap')); });
+app.get('/konto', auth.requireUser(false), (_req, res) => { res.set('Cache-Control', 'no-store'); res.type('html').send(site.konto('hesap')); });
 
 /* Veri taşınabilirliği (DSGVO Art. 20): firmanın tüm verisi tek JSON */
 app.get('/api/disa-aktar', auth.requireUser(true), async (req, res, next) => {
@@ -137,7 +141,7 @@ app.post('/api/hesap-sil', sameApp, auth.requireUser(true), async (req, res, nex
   } catch (e) { next(e); }
 });
 
-app.get('/uygulama', auth.requireUser(false), async (req, res, next) => {
+app.get('/planer', auth.requireUser(false), async (req, res, next) => {
   try {
     const c = await pool.query('SELECT name, profile FROM companies WHERE id=$1', [req.user.company_id]);
     const st = await pool.query('SELECT key, value FROM company_state WHERE company_id=$1', [req.user.company_id]);
