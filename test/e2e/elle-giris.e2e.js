@@ -36,7 +36,7 @@ const H = { 'X-Requested-With': 'app' };
   // 3) yeni müşteri: hatalı posta kodu reddedilir, doğrusu kaydedilir ve listeye eklenir
   await p.click('#manNewBox summary');
   await p.fill('#mnName', 'Restaurant Ege'); await p.fill('#mnPk', '5066'); await p.fill('#mnCity', 'Köln'); await p.click('#mnSave');
-  assert.match(await p.locator('#manErr').innerText(), /biçimine uymuyor/);
+  assert.match(await p.locator('#manErr').innerText(), /geçersiz/);
   await p.fill('#mnPk', '50668'); await p.click('#mnSave');
   assert.strictEqual(await p.locator('#manQ').inputValue(), 'Restaurant Ege');
   await p.fill('#manKg', '80'); await p.press('#manKg', 'Enter');

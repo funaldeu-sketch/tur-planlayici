@@ -39,16 +39,16 @@ test('adres kontrolü: hatalı posta kodu, tanınmayan ülke, posta kodu-şehir 
   const stops = Core.groupStops(rows, { planned: [], weekday: 1 });
   const plz = { de: { '50667': [50.94, 6.95, 'Köln'] } };
   const by = c => Core.checkStop(stops.find(s => s.cust === c), plz);
-  assert.match(by('1')[0].text, /biçimine uymuyor/);
+  assert.match(by('1')[0].text, /geçersiz \(Almanya, örnek: 50667\)/);
   assert.strictEqual(by('2')[0].code, 'country');
   assert.strictEqual(by('2')[0].guess, 'de');
   assert.strictEqual(stops.find(s => s.cust === '2').cc, 'de');
   // NL posta kodu ama ülke Deutschland: ülke değiştirilmez, yalnız uyarılır
   const nl = Core.checkStop(Core.groupStops([{ cust: '9', name: 'R', country: 'Deutschland', pk: '3074XH', city: 'Rotterdam', kg: '1' }], { planned: [], weekday: 1 })[0], plz);
-  assert.match(nl[0].text, /NL posta koduna benziyor, ülkeyi kontrol edin/);
+  assert.match(nl[0].text, /Hollanda posta koduna benziyor, ülkeyi kontrol edin/);
   assert.strictEqual(nl[0].hint, 'nl');
   assert.ok(!by('1')[0].hint, 'DE için 4 hane NL değil, öneri yok');
-  assert.match(by('3')[0].text, /uyuşmuyor/);
+  assert.match(by('3')[0].text, /şehrine ait değil/);
   assert.deepStrictEqual(by('4'), []);
   assert.deepStrictEqual(by('5'), []);
 });
@@ -69,4 +69,12 @@ test('Almanca şablon başlıkları (Straße, Gewicht kg) tanınır', () => {
   assert.strictEqual(g.rows[0].street, 'Musterstraße 1');
   assert.strictEqual(g.rows[0].kg, '250');
   assert.strictEqual(g.rows[0].date, '04.12.2026');
+});
+
+test('posta kodu mesajları Almancada sade', () => {
+  const { tx } = require('../public/app/i18n.js');
+  assert.strictEqual(tx('Posta kodu "5066" geçersiz (Almanya, örnek: 50667)'), 'PLZ „5066“ ist ungültig (Deutschland, Beispiel: 50667)');
+  assert.strictEqual(tx('Posta kodu 99999 mevcut değil (Almanya)'), 'PLZ 99999 gibt es nicht (Deutschland)');
+  assert.strictEqual(tx('Posta kodu 50667 "Bonn" şehrine ait değil, şuraya ait: Köln'), 'PLZ 50667 gehört nicht zu „Bonn“, sondern zu Köln');
+  assert.strictEqual(tx('Posta kodu "1234AB" geçersiz (Almanya, örnek: 50667). Daha çok Hollanda posta koduna benziyor, ülkeyi kontrol edin.'), 'PLZ „1234AB“ ist ungültig (Deutschland, Beispiel: 50667). Passt eher zu Niederlande, bitte Land prüfen.');
 });

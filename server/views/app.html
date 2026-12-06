@@ -42,9 +42,10 @@
     <div class="toolbar">
       <div class="field" style="flex:0 0 150px"><span class="label">Teslim tarihi</span><input id="date" type="date"></div>
       <button class="primary" id="planBtn" type="button">Rotaları hesapla</button>
-      <button id="seqBtn" type="button" disabled title="Turların içeriğine ve araçlarına dokunmadan sadece durak sıralarını yeniden yapar">Sıralamaları yap</button>
+      <button id="seqBtn" type="button" disabled hidden title="Turların içeriğine ve araçlarına dokunmadan sadece durak sıralarını yeniden yapar">Sıralamaları yap</button>
       <span class="grow"></span>
       <button type="button" id="xlsxBtn" disabled>Excel'e aktar</button>
+      <button type="button" id="printAllBtn" disabled>Tüm şoför listelerini yazdır</button>
       <button type="button" id="copyAllBtn" disabled>Tüm turları kopyala</button>
     </div>
 
@@ -166,11 +167,11 @@
         </div>
         <div class="scroll" style="max-height:420px">
           <table>
-            <thead><tr><th title="Planlamaya dahil">Planla</th><th>Müşteri</th><th>PK / Şehir</th><th>CRM Tur</th><th>Depo</th><th class="num">kg</th><th>Durum</th><th>Koordinat</th></tr></thead>
+            <thead><tr><th title="Planlamaya dahil">Planla</th><th>Müşteri</th><th>PK / Şehir</th><th>CRM Tur</th><th>Depo</th><th class="num">kg</th><th>Durum</th><th>Konum</th></tr></thead>
             <tbody id="stopRows"></tbody>
           </table>
         </div>
-        <p class="hint" style="margin:0">Koordinat bulunamazsa ya da yanlışsa Google Maps'te yeri sağ tıklayıp koordinatı kopyalayın ve "enlem, boylam" olarak yazın. Program bunu o müşteri için hatırlar.</p>
+        <p class="hint" style="margin:0">Konum yanlışsa haritada iğneyi doğru yere sürükleyin; konum yoksa "Haritada yerini seç"e basıp haritaya tıklayın. Program bunu o müşteri için hatırlar.</p>
       </section>
 
     <section class="box" id="report">
@@ -244,39 +245,49 @@
           <div class="field"><span class="label">İlk çıkış saati</span><input id="depart" type="time" value="07:00"></div>
           <div class="field"><span class="label">En erken teslim</span><input id="openT" type="time" value="07:00"></div>
           <div class="field"><span class="label">Durak süresi sabit (dk)</span><input id="svc" type="number" min="0" value="18"></div>
-          <div class="field"><span class="label">+ 100 kg başına (dk)</span><input id="svcKg" type="number" min="0" step="0.1" value="0.5"></div>
-          <div class="field"><span class="label">Yol süresi payı (%)</span><input id="drivePct" type="number" min="0" value="15"></div>
           <div class="field"><span class="label">Maks. tur süresi (saat)</span><input id="maxH" type="number" min="1" step="0.5" value="8"></div>
-          <div class="field"><span class="label" title="Depodan kuş uçuşu 180 km'den uzak durağı olan turlar">Uzak tur süre sınırı (saat)</span><input id="maxHFar" type="number" min="1" step="0.5" value="10"></div>
         </div>
         <p class="hint" style="margin:0">Program, turları bu süreyi aşmayacak şekilde oluşturur. Sabit turlara (tur listesinde SABİT işaretli uzun turlar) uygulanmaz.</p>
-        <div class="row">
-          <div class="field"><span class="label">Büyük araç (kg ve üstü)</span><input id="bigTh" type="number" min="0" value="2800"></div>
-          <div class="field"><span class="label">Büyük araçtan sonra (dk)</span><input id="gapBig" type="number" min="0" value="60"></div>
-          <div class="field"><span class="label">Küçük araçtan sonra (dk)</span><input id="gapSmall" type="number" min="0" value="30"></div>
-        </div>
-        <p class="hint" style="margin:0">Her depoda önce büyük araçlar çıkar. Bir araç çıktıktan sonra sıradaki araç, büyük araçtan sonra 60 dk, küçük araçtan sonra 30 dk bekler. İlk müşteriye 07:00'den önce varacak araç daha geç çıkar.</p>
+        <details id="moreRules">
+          <summary>Diğer kurallar</summary>
+          <div class="row" style="margin-top:8px">
+            <div class="field"><span class="label">+ 100 kg başına (dk)</span><input id="svcKg" type="number" min="0" step="0.1" value="0.5"></div>
+            <div class="field"><span class="label">Yol süresi payı (%)</span><input id="drivePct" type="number" min="0" value="15"></div>
+            <div class="field"><span class="label" title="Depodan kuş uçuşu 180 km'den uzak durağı olan turlar">Uzak tur süre sınırı (saat)</span><input id="maxHFar" type="number" min="1" step="0.5" value="10"></div>
+          </div>
+          <div class="row">
+            <div class="field"><span class="label">Büyük araç (kg ve üstü)</span><input id="bigTh" type="number" min="0" value="2800"></div>
+            <div class="field"><span class="label">Büyük araçtan sonra (dk)</span><input id="gapBig" type="number" min="0" value="60"></div>
+            <div class="field"><span class="label">Küçük araçtan sonra (dk)</span><input id="gapSmall" type="number" min="0" value="30"></div>
+          </div>
+          <p class="hint" style="margin:0">Her depoda önce büyük araçlar çıkar. Bir araç çıktıktan sonra sıradaki araç, büyük araçtan sonra 60 dk, küçük araçtan sonra 30 dk bekler. İlk müşteriye 07:00'den önce varacak araç daha geç çıkar.</p>
+        </details>
       </section>
 
       <section class="box" id="einstellungen-touren">
         <h2>Tur oluşturma</h2>
-        <div class="field">
-          <span class="label">Turlar nasıl oluşsun?</span>
-          <label class="chk"><input type="radio" name="mode" value="auto" checked> Program turları kendisi oluştursun (kapasite + mesafe)</label>
-          <label class="chk"><input type="radio" name="mode" value="crm"> CRM'deki "Tur" gruplarını koru, sadece sırayı optimize et</label>
-          <label class="chk"><input type="radio" name="mode" value="mix"> Karma: CRM turları korunur, araç tonajı ve tur süresi dolana kadar başka turlardan durak eklenir (sabit turlar sadece sıralanır)</label>
-        </div>
-        <div class="field"><span class="label">CRM tur bütünlüğü</span>
-          <select id="tourPen"><option value="0">Serbest: müşteriler turlar arasında serbestçe taşınır</option><option value="40" selected>Korumalı: müşteri ancak ~40 km'den fazla kazanç varsa başka tura geçer</option><option value="120">Sıkı: CRM turları neredeyse hiç bölünmez</option></select>
-        </div>
         <div class="field"><span class="label">Planlama hedefi</span>
           <select id="goal"><option value="25" selected>Dengeli</option><option value="5">Kısa turlar: mevcut şoförlerin hepsini kullan</option><option value="60">Az araç: turları doldur (araç/şoför azalınca)</option></select>
         </div>
-        <details open>
-          <summary>Tur – depo listesi (<span id="tourCount"></span> tur)</summary>
-          <p class="hint">Her satır: tur adı, depo (depo tablosundaki adlardan biri ya da SPEDITION) ve isteğe bağlı SABİT sütunu. SABİT sütununa "x" yazılan turlar (uzun mesafe turları) bölünmez ve başka turla karıştırılmaz; sadece durak sırası optimize edilir. Diğer turların durakları program tarafından yeniden gruplanır.</p>
-          <textarea id="tourList" spellcheck="false" style="min-height:180px"></textarea>
-          <div class="row" style="margin-top:8px"><button type="button" id="tourSave">Listeyi kaydet</button><button type="button" id="tourReset">Varsayılana dön</button></div>
+        <details id="erpBox">
+          <summary>ERP tur grupları (yalnız siparişlerinizde tur sütunu varsa)</summary>
+          <p class="hint" style="margin:8px 0">Siparişleriniz ERP'den tur adıyla geliyorsa programın bu turları nasıl kullanacağını burada seçin. Tur sütunu yoksa bu bölümü değiştirmeniz gerekmez.</p>
+          <div class="field">
+            <span class="label">Turlar nasıl oluşsun?</span>
+            <label class="chk"><input type="radio" name="mode" value="auto" checked> Program turları kendisi oluştursun (kapasite + mesafe)</label>
+            <label class="chk"><input type="radio" name="mode" value="crm"> CRM'deki "Tur" gruplarını koru, sadece sırayı optimize et</label>
+            <label class="chk"><input type="radio" name="mode" value="mix"> Karma: CRM turları korunur, araç tonajı ve tur süresi dolana kadar başka turlardan durak eklenir (sabit turlar sadece sıralanır)</label>
+          </div>
+          <div class="field"><span class="label">CRM tur bütünlüğü</span>
+            <select id="tourPen"><option value="0">Serbest: müşteriler turlar arasında serbestçe taşınır</option><option value="40" selected>Korumalı: müşteri ancak ~40 km'den fazla kazanç varsa başka tura geçer</option><option value="120">Sıkı: CRM turları neredeyse hiç bölünmez</option></select>
+          </div>
+          <details>
+            <summary>Tur – depo listesi (<span id="tourCount"></span> tur)</summary>
+            <p class="hint">Her satır: tur adı, depo (depo tablosundaki adlardan biri ya da SPEDITION) ve isteğe bağlı SABİT sütunu. SABİT sütununa "x" yazılan turlar (uzun mesafe turları) bölünmez ve başka turla karıştırılmaz; sadece durak sırası optimize edilir. Diğer turların durakları program tarafından yeniden gruplanır.</p>
+            <textarea id="tourList" spellcheck="false" style="min-height:180px"></textarea>
+            <div class="row" style="margin-top:8px"><button type="button" id="tourSave">Listeyi kaydet</button><button type="button" id="tourReset">Varsayılana dön</button></div>
+          </details>
+
         </details>
       </section>
 
