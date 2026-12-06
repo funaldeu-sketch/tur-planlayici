@@ -304,7 +304,7 @@
     ['{0}: boş kalan araçlar {1}', '{0}: freie Fahrzeuge {1}'], [' · boşta şoförler {0}', ' · freie Fahrer {0}'],
     ['Drive\'a kaydedildi: {0} satır ({1}).', 'In Drive gespeichert: {0} Zeilen ({1}).'], ['Bu tarihin eski {0} satırı değiştirildi.', '{0} alte Zeilen dieses Datums wurden ersetzt.'],
     ['Drive kaydı reddedildi: {0}. Anahtarın Apps Script\'teki ile aynı olduğunu kontrol edin.', 'Drive hat das Speichern abgelehnt: {0}. Prüfen Sie, ob der Schlüssel mit dem im Apps Script übereinstimmt.'], ['Drive\'a bağlanılamadı: {0}', 'Keine Verbindung zu Drive: {0}'],
-    ['Kurulum tamam: {0} depo, {1} araç, {2} şoför.', 'Einrichtung abgeschlossen: {0} Depots, {1} Fahrzeuge, {2} Fahrer.'], ['{0} depo', '{0} Depots'], ['{0} araç', '{0} Fahrzeuge'], ['{0} şoför', '{0} Fahrer'],
+    ['Kurulum tamam: {0}, {1}, {2}.', 'Einrichtung abgeschlossen: {0}, {1}, {2}.'], ['{0} depo', '{0} Depots'], ['{0} araç', '{0} Fahrzeuge'], ['{0} şoför', '{0} Fahrer'],
     ['{0} deposunun adresinde posta kodu olmalı (ör. "Domstraße 1, 50668 Köln, Deutschland").', 'Die Adresse von Depot {0} braucht eine PLZ (z. B. „Domstraße 1, 50668 Köln, Deutschland“).'],
     ['{0} için kapasiteyi kg olarak yazın.', 'Bitte Kapazität für {0} in kg angeben.'], ['{0} aracını kullanabilen en az bir şoför yazın.', 'Bitte mindestens einen Fahrer für {0} angeben.'],
     ['Adım {0} / {1}', 'Schritt {0} / {1}'],
