@@ -210,7 +210,8 @@ const PORT = +process.env.PORT || 3000;
 if (require.main === module) {
   migrate()
     .then(() => { abonelik.startCleanup(); })
-    .then(() => app.listen(PORT, () => console.log(`Tur Planlayıcı çalışıyor: http://localhost:${PORT}`)))
+    // 1000 duraklı mesafe tablosu adresi ~17 KB: Node'un 16 KB başlık sınırı yetmez (431), 64 KB'a çıkarıldı
+    .then(() => require('http').createServer({ maxHeaderSize: 64 * 1024 }, app).listen(PORT, () => console.log(`Tur Planlayıcı çalışıyor: http://localhost:${PORT}`)))
     .catch(e => { console.error(e); process.exit(1); });
 }
 
