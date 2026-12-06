@@ -353,7 +353,7 @@ function readOrders(silent){
     else if(dates.length>1){ const sel=dates.includes($('date').value)? $('date').value : dates[0]; $('date').value=sel; rows=rows.filter(r=>!toIso(r.date)||toIso(r.date)===sel); dateNote=' '+f_('Dosyada {0} teslim tarihi var; {1} alındı (üstteki tarihten değiştirebilirsiniz).', dates.length, sel.split('-').reverse().join('.')); }
     if(!rows.length) throw new Error('Satırlar okunamadı. Tabloyu başlık satırıyla birlikte (MüsteriNo, Irsaliye Ismi1, Teslim PK …) kopyalamayı deneyin.');
     const wd=$('date').value? new Date($('date').value+'T12:00:00').getDay() : -1;
-    lastRows=rows; remindCheck(rows); if(!restoringDay && LS.get(PLAN_KEY,null)) LS.del(PLAN_KEY);
+    lastRows=rows; remindCheck(rows); if(!restoringDay && LS.get(PLAN_KEY,null)){ LS.del(PLAN_KEY); LS.del(MAT_KEY); }
     if(src!=='manual' && lastGrid){ try{ const day={date:$('date').value,src,grid:lastGrid}; if(JSON.stringify(day).length<1.5e6) LS.set('tp_day_grid',day); }catch(e){} }
     stops=Core.groupStops(rows,{tours:tourMap,fixed:fixedSet,exZero:$('exZero').checked,planned:plannedKeys(),weekday:wd});
     stops.forEach(s=>{ if(manual[s.key]){ s.lat=manual[s.key].lat; s.lng=manual[s.key].lng; s.geo='manuel'; } });
@@ -823,7 +823,7 @@ function planProblems(){ return allRoutes().map(r=>({label:r.label, why:routePro
 function demoHint(has){ const el=$('demoBar'); if(!el || el.hidden) return; const sp=el.querySelector('span'); if(!sp) return;
   sp.textContent= has? t_('Örnek verilerle çalışıyorsunuz (uydurma firma, Köln çevresi).') : t_('Örnek verilerle çalışıyorsunuz (uydurma firma, Köln çevresi). Siparişler hazır: "Rotaları hesapla"ya basın.'); }
 /* ---------- günün planı: sayfa yenilenince elle düzeltmelerle birlikte geri gelir ---------- */
-const PLAN_KEY='tp_day_plan';
+const PLAN_KEY='tp_day_plan', MAT_KEY='tp_day_mat', matSaved=new WeakSet();
 let planSaveT=null;
 function savePlan(){ clearTimeout(planSaveT); planSaveT=setTimeout(()=>{ try{
   if(!plan || !allRoutes().length) return;
@@ -831,21 +831,25 @@ function savePlan(){ clearTimeout(planSaveT); planSaveT=setTimeout(()=>{ try{
   const sp={v:1, date:plan.date, at:new Date().toISOString(), maxH:plan.maxH, maxHFar:plan.maxHFar, openH:plan.openH, depart:plan.depart,
     groups:plan.groups.map(g=>({ depot:{key:g.depot.key, addr:g.depot.addr, code:g.depot.code, plan:g.depot.plan}, dp:g.dp,
       pts:g.pts.map((p,i)=>i? {key:p.key, lat:p.lat, lng:p.lng, geo:p.geo, depo:p.depo, autoDepo:p.autoDepo, far:p.far} : null),
-      veh:g.veh.map(v=>v.plate), svc:g.svc.map(R), dF:g.dF, D:g.D.map(r=>r.map(R)), T:g.T.map(r=>r.map(R)),
+      veh:g.veh.map(v=>v.plate), svc:g.svc.map(R), dF:g.dF,
       htl:g.htl? {...g.htl, vehicle:g.htl.vehicle? g.htl.vehicle.plate : null} : null,
       routes:g.routes.map(r=>{ const o={}; for(const k in r){ if(k!=='g' && k!=='second') o[k]=r[k]; } o.second=r.second? g.routes.indexOf(r.second) : -1; return o; }) }))};
-  if(JSON.stringify(sp).length<4e6) LS.set(PLAN_KEY, sp); }catch(e){ console.warn('Plan kaydedilemedi', e); } }, 400); }
+  // mesafe/süre matrisleri büyük ve elle düzeltmelerde değişmez: yalnız plan hesaplanınca ayrı anahtara yazılır
+  if(!matSaved.has(plan)){ const R3=x=>Math.round(x*1e3)/1e3, mat={date:plan.date, groups:plan.groups.map(g=>({D:g.D.map(r=>r.map(R3)), T:g.T.map(r=>r.map(R3))}))};
+    if(JSON.stringify(mat).length<4e6){ LS.set(MAT_KEY, mat); matSaved.add(plan); } else { LS.del(MAT_KEY); LS.del(PLAN_KEY); return; } }
+  LS.set(PLAN_KEY, sp); }catch(e){ console.warn('Plan kaydedilemedi', e); } }, 400); }
 function restorePlan(){ try{
   const sp=LS.get(PLAN_KEY,null); if(!sp || sp.v!==1 || sp.date!==$('date').value || !stops.length) return false;
+  const mat=LS.get(MAT_KEY,null); if(!mat || mat.date!==sp.date || !mat.groups || mat.groups.length!==sp.groups.length) return false;
   const byKey=new Map(stops.map(s=>[s.key,s])), groups=[];
-  for(const sg of sp.groups){
+  for(let gi=0; gi<sp.groups.length; gi++){ const sg=sp.groups[gi], mg=mat.groups[gi];
     const pts=[sg.dp]; for(let i=1;i<sg.pts.length;i++){ const q=sg.pts[i], s=q && byKey.get(q.key); if(!s || (q.geo==='manuel' && !manual[s.key])) return false; if(manual[s.key]) Object.assign(s,{depo:q.depo, autoDepo:q.autoDepo, far:q.far}); else Object.assign(s,q); pts.push(s); }  // elle konum (iğne sürükleme) her zaman kazanır
     const veh=sg.veh.map(pl=>fleet.find(v=>N(v.plate)===N(pl))); if(veh.some(v=>!v)) return false;
-    const d=depotByKey(sg.depot.key), grp={depot:d? d : sg.depot, dp:sg.dp, pts, veh, svc:sg.svc, dF:sg.dF, D:sg.D, T:sg.T, routes:[],
+    const d=depotByKey(sg.depot.key), grp={depot:d? d : sg.depot, dp:sg.dp, pts, veh, svc:sg.svc, dF:sg.dF, D:mg.D, T:mg.T, routes:[],
       htl:sg.htl? {...sg.htl, vehicle:sg.htl.vehicle? fleet.find(v=>N(v.plate)===N(sg.htl.vehicle))||null : null} : null};
     grp.routes=sg.routes.map(o=>({...o, g:grp})); grp.routes.forEach((r,i)=>{ const k=sg.routes[i].second; r.second=k>=0? grp.routes[k] : null; });
     groups.push(grp); }
-  plan={groups, maxH:sp.maxH, maxHFar:sp.maxHFar, openH:sp.openH, date:sp.date, depart:sp.depart};
+  plan={groups, maxH:sp.maxH, maxHFar:sp.maxHFar, openH:sp.openH, date:sp.date, depart:sp.depart}; matSaved.add(plan);
   renderStops(); renderPlan();
   const tm=sp.at? new Date(sp.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}) : '';
   status(f_('{0} tarihli plan geri yüklendi (son değişiklik {1}).', sp.date.split('-').reverse().join('.'), tm), null, 'ok');

@@ -298,7 +298,7 @@
     ['Teslim saati kaçıyor: {0}. Bu turu daha erken çıkacak bir araca verin ya da ilk çıkış saatini öne alın.', 'Lieferzeit wird verpasst: {0}. Geben Sie die Tour einem früher abfahrenden Fahrzeug oder ziehen Sie die erste Abfahrt vor.'],
     ['Kapasite sınırında: +{0} kg (%5 tolerans içinde).', 'An der Kapazitätsgrenze: +{0} kg (innerhalb 5 % Toleranz).'], ['Kapasite {0} kg aşılıyor.', 'Kapazität um {0} kg überschritten.'],
     ['{0} aynı saatlerde Tur {1} için de seçili.', '{0} ist zur selben Zeit auch für Tour {1} eingeteilt.'], ['2. sefer: şoförün günü {0} oluyor (10 saati aşıyor).', '2. Fahrt: Der Arbeitstag des Fahrers wird {0} (über 10 Stunden).'],
-    ['{0}, araç listesinde {1} için yetkili görünmüyor.', '{0} ist laut Fahrzeugliste für {1} nicht berechtigt.'], ['Tur süresi {0} saati aşıyor (uzak tur sınırı).', 'Tourdauer überschreitet {0} Stunden (Grenze Ferntour).'], ['Tur süresi {0} saati aşıyor.', 'Tourdauer überschreitet {0} Stunden.'],
+    ['{0}, araç listesinde {1} için yetkili görünmüyor.', '{0} ist laut Fahrzeugliste für {1} nicht berechtigt.'], ['Tur süresi {0} saati aşıyor (uzak tur sınırı).', 'Tourdauer überschreitet {0} Std. (Grenze Ferntour).'], ['Tur süresi {0} saati aşıyor.', 'Tourdauer überschreitet {0} Std..'],
     ['{0} deposunda bu tur için boş araç veya uygun şoför kalmadı.', 'Im Depot {0} ist kein freies Fahrzeug oder passender Fahrer für diese Tour übrig.'],
     ['Adresler bulunuyor: {0}/{1} · {2}', 'Adressen werden gesucht: {0}/{1} · {2}'], ['Not: {0}', 'Hinweis: {0}'],
     ['{0} tarihli siparişler geri yüklendi. Turlar için "Rotaları hesapla"ya basın.', 'Aufträge vom {0} wiederhergestellt. Klicken Sie auf „Routen berechnen“, um die Touren zu bilden.'],
