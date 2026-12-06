@@ -110,10 +110,11 @@ async function main() {
   const artis = m0 ? maxSwap - m0.swapUsed : maxSwap;
   console.log('\n== Sonuç');
   console.log(`  en düşük boş bellek ${gb(minAvail)} · takas artışı ${gb(Math.max(0, artis))} · toplam hata ${hata}`);
-  const iyi = minAvail >= 1 && artis < 0.5 && hata === 0;
-  console.log(iyi ? '  DEĞERLENDİRME: bellek yeterli (boş bellek 1 GB üstünde kaldı, takas büyümedi, hata yok).'
-    : '  DEĞERLENDİRME: sınırda ya da yetersiz (boş bellek 1 GB altına indi, takas büyüdü ya da hata var); ayrıntılar yukarıda.');
-  process.exit(iyi ? 0 : 3);
+  const bellekIyi = minAvail >= 1 && artis < 0.5;
+  console.log(bellekIyi ? '  BELLEK: yeterli (boş bellek 1 GB üstünde kaldı, takas büyümedi).'
+    : '  BELLEK: sınırda (boş bellek 1 GB altına indi ya da takas 0,5 GB+ büyüdü).');
+  console.log(hata === 0 ? '  İSTEKLER: hatasız.' : `  İSTEKLER: ${hata} hata (bellekten bağımsız olabilir; nedenleri yukarıda).`);
+  process.exit(bellekIyi && hata === 0 ? 0 : 3);
 }
 
 main().catch(e => { console.error(e); process.exit(1); });
