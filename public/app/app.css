@@ -192,3 +192,4 @@ header .account a{color:inherit}
 .wiz-demo{border:1px dashed var(--line);border-radius:6px;padding:10px 12px;margin-bottom:12px}
 .wiz-demo p{margin:0 0 8px}
 #demoBar button{margin-left:6px}
+#manAdd,#manPlan{white-space:normal;max-width:100%}
