@@ -55,7 +55,7 @@ async function untranslated(p) {
   const found = {};
   const note = (where, arr) => arr.forEach(t => { (found[t] = found[t] || new Set()).add(where); });
   try {
-    const ctx = await br.newContext({ viewport: { width: 1280, height: 900 }, locale: 'de-DE' });
+    const ctx = await br.newContext({ viewport: { width: 1280, height: 900 }, locale: 'tr-TR' });
     const p = await ctx.newPage();
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     const dialogs = []; p.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
@@ -119,6 +119,8 @@ async function untranslated(p) {
     await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 });
     await p.waitForTimeout(600);
     note('plan', await untranslated(p));
+    { const at = await p.locator('.leaflet-control-attribution').innerText(); assert.ok(!/Leaflet/.test(at), 'harita atfı: ' + at);
+      assert.strictEqual(await p.locator('.leaflet-control-attribution svg, .leaflet-attribution-flag').count(), 0, 'Leaflet bayrağı olmamalı'); }
     const tours = await p.locator('#tours').innerText();
     assert.ok(/Market A/.test(tours) && /Tour/.test(tours), tours.slice(0, 300));
     // dosya modu: sorunlu veri → veri kontrolü kutusu, sonra sütun eşleştirme ekranı
@@ -130,12 +132,46 @@ async function untranslated(p) {
     await p.click('#srcHanware'); await p.waitForTimeout(500); note('hanware', await untranslated(p));
     await p.click('#hwSave'); await p.waitForTimeout(400); note('hanware-hata', await untranslated(p));
     await p.click('#srcFile'); await p.waitForTimeout(200);
-    // dil seçici: TR'ye geç, kalıcı olmalı
-    await p.click('.dil-btn:has-text("TR")'); await p.waitForLoadState('load'); await p.waitForTimeout(600);
-    assert.strictEqual(await p.evaluate(() => window.I18N.lang), 'tr');
-    assert.ok(/Rotaları hesapla/.test(await p.locator('body').innerText()));
-    await p.click('.dil-btn:has-text("DE")'); await p.waitForLoadState('load'); await p.waitForTimeout(600);
-    assert.strictEqual(await p.evaluate(() => window.__BOOT.user.lang), 'de');
+    // Türkçe yanlışlıkla açılamaz: dil seçici yok; çerez, tarayıcı dili, URL, yerel kayıt, eski users.lang ve /api/dil hiçbir şeyi değiştirmez
+    assert.strictEqual(await p.locator('.dil-btn, [data-dil-secici]').count(), 0, 'dil seçici olmamalı');
+    {
+      const { Pool } = require('pg'); const db = new Pool({ connectionString: process.env.DATABASE_URL });
+      const put = await p.request.put(B + '/api/dil', { headers: H, data: { lang: 'tr' } });
+      assert.notStrictEqual(put.status(), 200, '/api/dil artık yok');
+      await db.query("UPDATE users SET lang='tr' WHERE email=$1", [demail]);
+      const cookies = await ctx.cookies();
+      const trCtx = await br.newContext({ locale: 'tr-TR', extraHTTPHeaders: { 'Accept-Language': 'tr-TR,tr;q=0.9' } });
+      await trCtx.addCookies([...cookies, { name: 'dil', value: 'tr', url: B }, { name: 'lang', value: 'tr', url: B }]);
+      await trCtx.addInitScript(() => { try { for (const k of ['dil', 'lang', 'tp_lang', 'tp_dil']) localStorage.setItem(k, 'tr'); } catch (e) {} });
+      const tp = await trCtx.newPage();
+      const KAYNAK_TR = /Rotaları hesapla|Kurulum sihirbazı|Teslim tarihi|Depolar ve kurallar|Çıkış|buraya yapıştırın|ör\.|AHMET|MEHMET/;
+      for (const u of ['/uygulama?dil=tr', '/uygulama?lang=tr&hl=tr', '/uygulama#tr']) {
+        await tp.goto(B + u); await tp.waitForTimeout(500);
+        assert.strictEqual(await tp.evaluate(() => window.I18N.lang), 'de', u + ': Almanca kalmalı');
+        assert.strictEqual(await tp.locator('.dil-btn, [data-dil-secici]').count(), 0);
+        const src = await (await tp.request.get(B + u)).text();
+        assert.match(src, /<html lang="de" data-dil="de">/, u);
+        const html = src.replace(/<script[\s\S]*?<\/script>/g, '');
+        assert.ok(!KAYNAK_TR.test(html), u + ': sayfa kaynağında Türkçe metin: ' + (html.match(KAYNAK_TR) || [])[0]);
+      }
+      for (const u of ['/app/index.html', '/app/', '/app/INDEX.HTML', '/app/index.html?x=1', '/app//index.html', '/app/./index.html', '/app/%69ndex.html', '/app/index%2ehtml', '/app/../app/index.html', '/gibtesnicht']) {
+        const r = await tp.request.get(B + u); assert.strictEqual(r.status(), 404, u); assert.ok(!/Sayfa|Tur Planlayıcı/.test(await r.text()), u);
+      }
+      { const r = await tp.request.post(B + '/api/giris', { headers: H, data: { email: 'yok' + Date.now() + '@ornek.de', password: 'falsch12345' } });
+        const e = (await r.json()).error; assert.ok(e && !/[çğışÇĞİŞ]|hatalı|şifre/i.test(e), 'API hata metni Almanca olmalı: ' + e); }
+      for (const u of ['/impressum', '/datenschutz', '/agb', '/', '/giris', '/kayit']) {
+        const t = await (await tp.request.get(B + u)).text(); assert.ok(!/Planlayıcı|[ğışİŞ]/.test(t.replace(/<script[\s\S]*?<\/script>/g, '')), u + ': Türkçe iz');
+      }
+      // yalnız sunucudaki bayrak açar, kapatınca yine Almanca
+      await db.query('UPDATE users SET ui_tr=true WHERE email=$1', [demail]);
+      await tp.goto(B + '/uygulama'); await tp.waitForTimeout(400);
+      assert.strictEqual(await tp.evaluate(() => window.I18N.lang), 'tr');
+      assert.ok(/Rotaları hesapla/.test(await tp.locator('body').innerText()));
+      await db.query('UPDATE users SET ui_tr=false WHERE email=$1', [demail]);
+      await tp.goto(B + '/uygulama'); await tp.waitForTimeout(400);
+      assert.strictEqual(await tp.evaluate(() => window.I18N.lang), 'de');
+      await trCtx.close(); await db.end();
+    }
     await p.goto(B + '/hesap'); note('hesap', await untranslated(p));
     // LÖSCHEN ile silme (yanlış şifre → Almanca hata)
     const r = await p.request.post(B + '/api/hesap-sil', { headers: H, data: { password: 'yanlis', confirm: 'LÖSCHEN' } });

@@ -932,7 +932,7 @@ function pinDrag(mk, members){
   return mk; }
 function drawMap(){
   if(typeof L==='undefined'){ $('map').innerHTML='<div class="empty" style="border:0">Harita yüklenemedi (internet bağlantısı gerekli).</div>'; return; }
-  if(!map){ map=L.map('map',{scrollWheelZoom:true}).setView([51.0,8.5],6);
+  if(!map){ map=L.map('map',{scrollWheelZoom:true}).setView([51.0,8.5],6); map.attributionControl.setPrefix(false);
     // 20.11.2026: CARTO artık API anahtarı istiyor; OSM döşemeleri bilgisayardan açılan dosyayı engelliyor → Esri sokak haritası
     // Aşama 4: kendi Protomaps harita dosyamız (PMTILES_FILE); yoksa geliştirme için Esri
     if(SV.tiles && window.protomapsL) protomapsL.leafletLayer({url:SV.tiles, flavor:'light', lang:'de', attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Protomaps'}).addTo(map);

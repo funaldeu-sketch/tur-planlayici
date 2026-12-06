@@ -43,7 +43,6 @@ demoPlz['50829'] = [50.979, 6.889, 'Köln'];
     const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const H = { 'X-Requested-With': 'app' };
     assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Demo Test GmbH', email: 'demo' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }, headers: H })).status(), 200);
-    await p.request.put(B + '/api/dil', { headers: H, data: { lang: 'de' } });
 
     // ilk giriş: sihirbaz ve örnek veri düğmesi
     await p.goto(B + '/uygulama'); await p.waitForTimeout(600);

@@ -7,15 +7,15 @@
   - DE.pat: değişken içeren metinler; {0}, {1} … herhangi bir değeri yakalar
   Uzun mesajlar cümle cümle çevrilir. Yeni bir metin eklerken buraya Almancasını ekleyin;
   test/e2e/almanca.e2e.js çevrilmemiş Türkçe metin kalırsa uyarır.
-  Dil seçimi: kullanıcı başına sunucuda (users.lang), girişten önce "dil" çerezi, yoksa tarayıcı dili.
+  Dil: her zaman Almanca. Türkçe yalnız sunucuda hesap bazında açılır (users.ui_tr, scripts/turkce-arayuz.js);
+  kullanıcı arayüzünde dil seçici yoktur.
 */
 (function () {
-  const BOOT = window.__BOOT || {};
-  const ck = (document.cookie.match(/(?:^|;\s*)dil=(tr|de)/) || [])[1];
-  const nav = (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'tr';
-  // Sayfa dili sabitlenmişse (<html data-dil="de">: giriş, kayıt, hesap) seçim ve tercih yok sayılır
-  const fixed = document.documentElement.getAttribute('data-dil');
-  const lang = fixed === 'de' || fixed === 'tr' ? fixed : (BOOT.user && BOOT.user.lang) || ck || nav;
+  // Sunucuda (Node) da yüklenir: sayfa HTML'i gönderilmeden önce Almancaya çevrilir (server/arayuz.js)
+  const NODE = typeof window === 'undefined';
+  // Dil yalnız sunucudan gelir: <html data-dil="tr"> yalnız sunucuda bilerek açılmış hesaplarda (scripts/turkce-arayuz.js).
+  // Çerez, tarayıcı dili, URL ya da yerel kayıt dili DEĞİŞTİREMEZ; başka her durumda Almanca.
+  const lang = !NODE && document.documentElement.getAttribute('data-dil') === 'tr' ? 'tr' : 'de';
 
   const DE = { exact: {
     // başlık ve genel
@@ -84,7 +84,7 @@
     'Bugün çalışan şoförler': 'Heute arbeitende Fahrer',
     'Bugün çalışan şoförleri işaretleyin; izinli veya hasta olanın işaretini kaldırın. Program her tura, o aracı kullanabilen ve boşta olan bir şoför verir; günlük tur sayısı çalışan şoför sayısını geçmez.': 'Markieren Sie die heute arbeitenden Fahrer; entfernen Sie die Markierung bei Urlaub oder Krankheit. Jede Tour erhält einen freien Fahrer, der das Fahrzeug fahren darf; es gibt nicht mehr Touren als Fahrer.',
     'Listeyi yapıştır': 'Liste einfügen', 'Listeyi değiştir': 'Liste übernehmen',
-    'Her satır: plaka, tonaj (kg), aracı kullanabilen şoförler (boşlukla ayrılmış). Depo parantez içinde yazılabilir, örn. "AHMET (DEPO 2)"; yazılmazsa ilk depo sayılır.': 'Jede Zeile: Kennzeichen, Tonnage (kg), berechtigte Fahrer (durch Leerzeichen getrennt). Das Depot kann in Klammern stehen, z. B. „AHMET (DEPOT 2)“; sonst gilt das erste Depot.',
+    'Her satır: plaka, tonaj (kg), aracı kullanabilen şoförler (boşlukla ayrılmış). Depo parantez içinde yazılabilir, örn. "AHMET (DEPO 2)"; yazılmazsa ilk depo sayılır.': 'Jede Zeile: Kennzeichen, Tonnage (kg), berechtigte Fahrer (durch Leerzeichen getrennt). Das Depot kann in Klammern stehen, z. B. „MARKUS (DEPOT 2)“; sonst gilt das erste Depot.',
     // 3. bölüm
     '3 · Günün siparişleri': '3 · Aufträge des Tages', 'Sipariş girişi': 'Auftragserfassung', 'Dosya / yapıştır': 'Datei / Einfügen', 'Elle giriş': 'Manuelle Eingabe',
     'CRM tablosunu (Belge ekranı) seçip kopyalayın ve buraya yapıştırın, ya da Excel/CSV dosyasını yükleyin. Aynı müşterinin birden fazla belgesi tek durakta birleşir.': 'Kopieren Sie die Belegtabelle aus Ihrem ERP und fügen Sie sie hier ein, oder laden Sie eine Excel-/CSV-Datei hoch. Mehrere Belege desselben Kunden werden zu einem Stopp zusammengefasst.',
@@ -147,7 +147,7 @@
     'Planlamaya dahil': 'In Planung', 'CRM Tur': 'ERP-Tour', 'Durum': 'Status', 'Koordinat': 'Koordinate', 'enlem, boylam': 'Breite, Länge',
     'Koordinat bulunamazsa ya da yanlışsa Google Maps\'te yeri sağ tıklayıp koordinatı kopyalayın ve "enlem, boylam" olarak yazın. Program bunu o müşteri için hatırlar.': 'Fehlt die Koordinate oder ist sie falsch: In Google Maps mit Rechtsklick die Koordinate kopieren und als „Breite, Länge“ eintragen. Das Programm merkt sie sich für diesen Kunden.',
     'en yakın': 'nächstes', 'Adresine en yakın depo olarak atandı': 'Als nächstgelegenes Depot zugeordnet', 'Tur listede yok': 'Tour nicht in Liste', 'İlk durak': 'Erster Stopp',
-    'Ödeme notu: planlamada yok sayıldı': 'Zahlungshinweis: in der Planung ignoriert', 'Sabit tur': 'Feste Tour', 'Konum yok': 'Kein Standort', 'Manuel konum': 'Manueller Standort', 'Almanya': 'Deutschland', 'Hollanda': 'Niederlande', 'Fransa': 'Frankreich', 'Belçika': 'Belgien', 'Avusturya': 'Österreich', 'İsviçre': 'Schweiz', 'Norveç': 'Norwegen', 'Danimarka': 'Dänemark', 'Lüksemburg': 'Luxemburg', 'Polonya': 'Polen', 'İtalya': 'Italien', 'Çekya': 'Tschechien', 'İsveç': 'Schweden', 'İspanya': 'Spanien', 'şehir': 'Ort',
+    'Ödeme notu: planlamada yok sayıldı': 'Zahlungshinweis: in der Planung ignoriert', 'Sabit tur': 'Feste Tour', 'Konum yok': 'Kein Standort', 'Manuel konum': 'Manueller Standort', 'Geçersiz istek': 'Ungültige Anfrage', 'Geçersiz istek.': 'Ungültige Anfrage.', 'Geçersiz veri': 'Ungültige Daten', 'Geçersiz anahtar': 'Ungültiger Schlüssel', 'Sunucu hatası': 'Serverfehler', 'Servis yanıt vermedi': 'Dienst antwortet nicht', 'Rota servisi ayarlı değil': 'Routendienst nicht eingerichtet', 'Geçersiz koordinat': 'Ungültige Koordinate', 'Adres servisi ayarlı değil': 'Adressdienst nicht eingerichtet', 'Adres boş': 'Adresse leer', 'Oturum yok': 'Nicht angemeldet', 'https://sunucu/HanwareBusinessApi': 'https://server/HanwareBusinessApi', 'Almanya': 'Deutschland', 'Hollanda': 'Niederlande', 'Fransa': 'Frankreich', 'Belçika': 'Belgien', 'Avusturya': 'Österreich', 'İsviçre': 'Schweiz', 'Norveç': 'Norwegen', 'Danimarka': 'Dänemark', 'Lüksemburg': 'Luxemburg', 'Polonya': 'Polen', 'İtalya': 'Italien', 'Çekya': 'Tschechien', 'İsveç': 'Schweden', 'İspanya': 'Spanien', 'şehir': 'Ort',
     'Şehir merkezi (adres bulunamadı)': 'Ortsmitte (Adresse nicht gefunden)', 'Posta kodu merkezi (adres bulunamadı)': 'PLZ-Mitte (Adresse nicht gefunden)', 'Geri al': 'Rückgängig', 'Oturum sona erdi, yeniden giriş yapın.': 'Sitzung abgelaufen, bitte erneut anmelden.', 'Konum değişikliği geri alındı.': 'Standortänderung rückgängig gemacht.', 'Ev numarası bulunamadı, konumu kontrol edin': 'Hausnummer nicht gefunden, Standort prüfen', 'Adres tam eşleşmedi, konumu kontrol edin': 'Adresse nicht eindeutig, Standort prüfen', 'kayıt': 'gespeichert', 'Kayıtlı konum': 'Gespeicherter Standort',
     'adres': 'Adresse', 'posta kodu': 'PLZ', 'manuel': 'manuell',
     'Müşteri kendisi alıyor': 'Selbstabholung', 'varmadan önce aranacak': 'vor Ankunft anrufen', 'Kısa turlar': 'Kurze Touren',
@@ -419,28 +419,8 @@
     window.confirm = m => c.call(window, tLines(m)); window.alert = m => a.call(window, tLines(m));
   }
 
-  async function setLang(l) {
-    document.cookie = `dil=${l}; path=/; max-age=31536000; SameSite=Lax`;
-    if (BOOT.user) {
-      try { await fetch('/api/dil', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'app' }, body: JSON.stringify({ lang: l }) }); } catch (e) { /* çerez yeter */ }
-    }
-    location.reload();
-  }
-
-  // Dil seçici: data-dil-secici taşıyan her yere "TR | DE" düğmeleri
-  function picker() {
-    document.querySelectorAll('[data-dil-secici]').forEach(box => {
-      box.innerHTML = '';
-      for (const l of ['tr', 'de']) {
-        const b = document.createElement('button'); b.type = 'button'; b.textContent = l.toUpperCase(); b.className = 'dil-btn';
-        b.setAttribute('aria-pressed', String(l === lang)); b.setAttribute('data-noi18n', '');
-        b.onclick = () => { if (l !== lang) setLang(l); };
-        box.appendChild(b);
-      }
-    });
-  }
-
-  window.I18N = { lang, t, tx, tLines, f, setLang, setData: fn => { dataFn = fn; dataSet = null; }, dataChanged };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { picker(); start(); });
-  else { picker(); start(); }
+  if (NODE) { module.exports = { tx: s => { guard = false; try { return tx(s); } finally { guard = true; } } }; return; }
+  window.I18N = { lang, t, tx, tLines, f, setData: fn => { dataFn = fn; dataSet = null; }, dataChanged };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();

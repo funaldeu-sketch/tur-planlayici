@@ -5,7 +5,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000'; const H = { 'X-Reques
 (async () => {
   const br = await chromium.launch(); const p = await br.newPage(); const fails = [];
   const check = (name, fn) => { try { fn(); console.log('ok   ' + name); } catch (e) { fails.push(name); console.log('HATA ' + name + ': ' + e.message); } };
-  await p.request.post(B + '/api/kayit', { data: { company: 'Bulgu GmbH', email: 'b' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }, headers: H });
+  const email = 'b' + Date.now() + '@ornek.de'; await p.request.post(B + '/api/kayit', { data: { company: 'Bulgu GmbH', email, password: 'sifre123456', agb: true }, headers: H }); await require('./_turkce')(email);
   await p.request.put(B + '/api/state', { headers: H, data: { tp_setup_done: true, tp_depots: [{ key: 'KÖLN', code: 'KÖ', addr: 'Industriestr. 1, 50667 Köln', plan: true }] } });
   await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
   await p.fill('#orderText', ['Name\tLand\tPLZ\tOrt\tGewicht', 'Kiosk Mitte\tDeutschland\t50667\tKöln\t100', 'Kiosk Mitte\tDeutschland\t53111\tBonn\t200'].join('\n'));
