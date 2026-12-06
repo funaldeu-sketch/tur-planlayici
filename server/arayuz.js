@@ -31,4 +31,7 @@ function sayfa(html, lang) {
   return l === 'de' ? almanca(h) : h;
 }
 
-module.exports = { sayfa, almanca };
+// tek metin (API hata mesajı vb.); çevirisi yoksa olduğu gibi
+const tx = s => I18N.tx(String(s)) ?? s;
+
+module.exports = { sayfa, almanca, tx };

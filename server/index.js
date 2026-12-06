@@ -16,6 +16,15 @@ const DEFAULT_PROFILE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'p
 const STATE_KEY = /^tp_[a-z0-9_]{1,40}$/;
 
 const app = express();
+// API hata metinleri: kaynak Türkçe, müşteriye her zaman Almanca (Türkçe yalnız ui_tr açık kullanıcıda)
+app.use((req, res, next) => {
+  const json = res.json.bind(res);
+  res.json = body => {
+    if (body && typeof body.error === 'string' && !(req.user && req.user.ui_tr)) body = { ...body, error: arayuz.tx(body.error) };
+    return json(body);
+  };
+  next();
+});
 app.disable('x-powered-by');
 app.set('trust proxy', process.env.TRUST_PROXY || 'loopback'); // Docker'da Caddy arkasında: uniquelocal
 
@@ -172,6 +181,8 @@ app.put('/api/state', auth.requireUser(true), sameApp, async (req, res, next) =>
 });
 
 /* Statik dosyalar (planlayıcı kodu, stil, giriş sayfası stili). Firma verisi içermez. */
+// şablon yalnız /uygulama üzerinden (sunucuda çevrilmiş) gönderilir; ham dosya asla
+app.get(/^\/app\/(index\.html)?$/i, (req, res) => res.status(404).type('text').send('Seite nicht gefunden'));
 app.use('/app', express.static(path.join(PUB, 'app'), { index: false, maxAge: '1h' }));
 app.use('/static', express.static(path.join(PUB, 'static'), { maxAge: '1h' }));
 
@@ -185,7 +196,7 @@ app.use(services.router);
 app.use(legal.router);
 app.use(hanware.router);
 
-app.use((req, res) => res.status(404).type('text').send('Sayfa bulunamadı'));
+app.use((req, res) => res.status(404).type('text').send('Seite nicht gefunden'));
 app.use((err, req, res, _next) => {
   console.error(err);
   if (req.path.startsWith('/api/')) return res.status(500).json({ error: 'Sunucu hatası' });

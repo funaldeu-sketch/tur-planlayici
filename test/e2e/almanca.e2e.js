@@ -152,6 +152,11 @@ async function untranslated(p) {
         const html = src.replace(/<script[\s\S]*?<\/script>/g, '');
         assert.ok(!KAYNAK_TR.test(html), u + ': sayfa kaynağında Türkçe metin: ' + (html.match(KAYNAK_TR) || [])[0]);
       }
+      for (const u of ['/app/index.html', '/app/', '/app/INDEX.HTML', '/app/index.html?x=1', '/gibtesnicht']) {
+        const r = await tp.request.get(B + u); assert.strictEqual(r.status(), 404, u); assert.ok(!/Sayfa|Tur Planlayıcı/.test(await r.text()), u);
+      }
+      { const r = await tp.request.post(B + '/api/giris', { headers: H, data: { email: 'yok' + Date.now() + '@ornek.de', password: 'falsch12345' } });
+        const e = (await r.json()).error; assert.ok(e && !/[çğışÇĞİŞ]|hatalı|şifre/i.test(e), 'API hata metni Almanca olmalı: ' + e); }
       // yalnız sunucudaki bayrak açar, kapatınca yine Almanca
       await db.query('UPDATE users SET ui_tr=true WHERE email=$1', [demail]);
       await tp.goto(B + '/uygulama'); await tp.waitForTimeout(400);
