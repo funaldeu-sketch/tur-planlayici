@@ -17,11 +17,11 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="#planlama"><svg width="28" height="28" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#17212b"></rect><path d="M7 18 C 10 8, 16 18, 19 8" stroke="#e0a100" stroke-width="2.6" fill="none" stroke-linecap="round"></path><circle cx="7" cy="18" r="2.4" fill="#fff"></circle><circle cx="19" cy="8" r="2.4" fill="#fff"></circle></svg><span id="appTitle">Tur Planlayıcı</span></a>
+  <a class="brand" href="#planung"><svg width="28" height="28" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#17212b"></rect><path d="M7 18 C 10 8, 16 18, 19 8" stroke="#e0a100" stroke-width="2.6" fill="none" stroke-linecap="round"></path><circle cx="7" cy="18" r="2.4" fill="#fff"></circle><circle cx="19" cy="8" r="2.4" fill="#fff"></circle></svg><span id="appTitle">Tur Planlayıcı</span></a>
   <small id="appSub" hidden>araç kapasitesine göre tur ve rota</small>
   <nav class="views" aria-label="Bölümler">
-    <a href="#planlama" data-view-link="plan" aria-current="page">Planlama</a>
-    <a href="#ayarlar" data-view-link="settings">Ayarlar</a>
+    <a href="#planung" data-view-link="plan" aria-current="page">Planlama</a>
+    <a href="#einstellungen" data-view-link="settings">Ayarlar</a>
   </nav>
   <div id="trialBar" class="msg" hidden></div>
   <details class="acct">
@@ -196,14 +196,14 @@
   <div class="view settings" id="viewSettings" data-view="settings" hidden>
     <nav class="set-nav" aria-label="Ayarlar">
       <h1>Ayarlar</h1>
-      <a href="#ayarlar-depolar">Depolar</a>
-      <a href="#ayarlar-araclar">Araçlar ve şoförler</a>
-      <a href="#ayarlar-kurallar">Çalışma kuralları</a>
-      <a href="#ayarlar-turlar">Tur oluşturma</a>
-      <a href="#ayarlar-diger">Diğer ayarlar</a>
+      <a href="#einstellungen-depots">Depolar</a>
+      <a href="#einstellungen-fahrzeuge">Araçlar ve şoförler</a>
+      <a href="#einstellungen-regeln">Çalışma kuralları</a>
+      <a href="#einstellungen-touren">Tur oluşturma</a>
+      <a href="#einstellungen-weitere">Diğer ayarlar</a>
     </nav>
     <div class="set-body">
-      <section class="box" id="ayarlar-depolar">
+      <section class="box" id="einstellungen-depots">
         <h2>Depolar</h2>
         <p class="hint" style="margin:0">Her depo kendi araçlarıyla ayrı planlanır. Turu listede olmayan müşteri, adresine en yakın depoya verilir.</p>
         <div class="scroll" style="max-height:none">
@@ -216,7 +216,7 @@
         <div id="noDepot" class="msg warn" hidden>Henüz depo yok. "+ Depo ekle" ile deponuzu ekleyin ve adresini "Sokak No, PK Şehir, Ülke" şeklinde yazın.</div>
       </section>
 
-      <section class="box" id="ayarlar-araclar">
+      <section class="box" id="einstellungen-fahrzeuge">
         <div class="row" style="justify-content:space-between;align-items:center">
           <h2>Araçlar ve şoförler</h2>
           <span class="hint mono" id="fleetSum"></span>
@@ -231,13 +231,13 @@
         <div class="row"><button type="button" id="addVeh">+ Araç ekle</button></div>
         <details>
           <summary>Listeyi yapıştır</summary>
-          <p class="hint">Her satır: plaka, tonaj (kg), aracı kullanabilen şoförler (boşlukla ayrılmış). Depo parantez içinde yazılabilir, örn. "AHMET (DEPO 2)"; yazılmazsa ilk depo sayılır.</p>
-          <textarea id="fleetPaste" placeholder="K AB 123&#9;12000&#9;AHMET MEHMET&#10;K AB 456&#9;3500&#9;ALI (DEPO 2)"></textarea>
+          <p class="hint">Her satır: plaka, tonaj (kg), aracı kullanabilen şoförler (virgülle ayrılmış). Depo parantez içinde yazılabilir, örn. "Jan Weber (DEPO 2)"; yazılmazsa ilk depo sayılır.</p>
+          <textarea id="fleetPaste" placeholder="K AB 123&#9;12000&#9;Thomas Müller, Jan Weber&#10;K AB 456&#9;3500&#9;Lena Koch (DEPO 2)"></textarea>
           <div class="row" style="margin-top:8px"><button type="button" id="fleetPasteBtn">Listeyi değiştir</button></div>
         </details>
       </section>
 
-      <section class="box" id="ayarlar-kurallar">
+      <section class="box" id="einstellungen-regeln">
         <h2>Çalışma kuralları</h2>
         <p class="hint" style="margin:0">Her gün geçerlidir. Çoğu firmanın burada bir şey değiştirmesi gerekmez.</p>
         <div class="row">
@@ -258,7 +258,7 @@
         <p class="hint" style="margin:0">Her depoda önce büyük araçlar çıkar. Bir araç çıktıktan sonra sıradaki araç, büyük araçtan sonra 60 dk, küçük araçtan sonra 30 dk bekler. İlk müşteriye 07:00'den önce varacak araç daha geç çıkar.</p>
       </section>
 
-      <section class="box" id="ayarlar-turlar">
+      <section class="box" id="einstellungen-touren">
         <h2>Tur oluşturma</h2>
         <div class="field">
           <span class="label">Turlar nasıl oluşsun?</span>
@@ -280,7 +280,7 @@
         </details>
       </section>
 
-      <section class="box" id="ayarlar-diger">
+      <section class="box" id="einstellungen-weitere">
         <h2>Diğer ayarlar</h2>
         <details open data-ft="htl">
           <summary>HTL alımı (her gün)</summary>

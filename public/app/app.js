@@ -129,14 +129,16 @@ $('weekReset').onclick=()=>{ weekText=DEFAULT_WEEK; $('weekList').value=weekText
 $('tourReset').onclick=()=>{ LS.del('tp_tours2'); setTours(DEFAULT_TOURS); };
 
 /* ---------- araçlar ve şoförler ---------- */
+/* şoför adları virgül, noktalı virgül ya da / ile ayrılır; "Thomas Müller" tek şoför. Virgül yoksa ve satırda sekme varsa (eski liste) boşluk da ayırır. */
+function splitDrivers(t){ t=String(t||''); return t.split(/\s*[,;\/\n]\s*/).map(x=>x.trim().replace(/\s+/g,' ')).filter(Boolean); }
 function parseFleet(text){
   const nf=[];
   Core.splitText(text).forEach(r=>{
     if(r.length<2 && r[0]){ const m=r[0].match(/^(.+?)\s+(\d[\d.,]*)\s+(.*)$/); if(m) r=[m[1],m[2],m[3]]; }
     if(!r[0]||/^(araç|arac|plaka|kennz)/i.test(r[0].trim())) return;
-    let rest=r.slice(2).join(' '), depo=MAIN();
+    let rest=r.slice(2).join(', '), depo=MAIN();
     const pm=rest.match(/\(([^)]+)\)/); if(pm){ const d=depotByKey(pm[1].trim()); if(d) depo=d.key; rest=rest.replace(/\([^)]*\)/g,' '); }
-    const drivers=rest.split(/[\s,;\/]+/).map(x=>x.trim()).filter(x=>x && !depotByKey(x));
+    const drivers=splitDrivers(rest).filter(x=>!depotByKey(x));
     rest.split(/[\s,;\/]+/).forEach(x=>{ const d=x&&depotByKey(x); if(d) depo=d.key; });
     nf.push({on:true,depo,plate:r[0].trim(),cap:Core.num(r[1])||0,drivers});
   });
@@ -164,13 +166,13 @@ function renderFleet(){
   const tb=$('fleetRows'); tb.innerHTML='';
   fleet.forEach((v,i)=>{
     const tr=document.createElement('tr'); if(!v.on) tr.className='off';
-    tr.innerHTML=`<td><input type="checkbox" id="von${i}"></td><td><select id="vdp${i}" style="width:auto"></select></td><td><input id="vpl${i}"></td><td class="num"><input class="cap" type="number" min="0" id="vcp${i}"></td><td><input class="drv" id="vdr${i}" placeholder="Şoför adları"></td><td><button class="ghost" type="button" aria-label="Aracı sil">✕</button></td>`;
+    tr.innerHTML=`<td><input type="checkbox" id="von${i}"></td><td><select id="vdp${i}" style="width:auto"></select></td><td><input id="vpl${i}"></td><td class="num"><input class="cap" type="number" min="0" id="vcp${i}"></td><td><input class="drv" id="vdr${i}" placeholder="Şoför adları, virgülle"></td><td><button class="ghost" type="button" aria-label="Aracı sil">✕</button></td>`;
     const sel=tr.querySelector('#vdp'+i); depots.forEach(d=>{ const o=document.createElement('option'); o.value=d.key; o.textContent=d.key; sel.appendChild(o); }); sel.value=(depotByKey(v.depo)||depots[0]||{key:""}).key;
-    tr.querySelector('#von'+i).checked=v.on; tr.querySelector('#vpl'+i).value=v.plate; tr.querySelector('#vdr'+i).value=(v.drivers||[]).join(' '); tr.querySelector('#vcp'+i).value=v.cap;
+    tr.querySelector('#von'+i).checked=v.on; tr.querySelector('#vpl'+i).value=v.plate; tr.querySelector('#vdr'+i).value=(v.drivers||[]).join(', '); tr.querySelector('#vcp'+i).value=v.cap;
     tr.querySelector('#von'+i).onchange=e=>{v.on=e.target.checked; saveFleet();};
     sel.onchange=e=>{v.depo=e.target.value; saveFleet();};
     tr.querySelector('#vpl'+i).onchange=e=>{v.plate=e.target.value; saveFleet();};
-    tr.querySelector('#vdr'+i).onchange=e=>{v.drivers=e.target.value.split(/[\s,;\/]+/).filter(Boolean); saveFleet();};
+    tr.querySelector('#vdr'+i).onchange=e=>{v.drivers=splitDrivers(e.target.value); saveFleet();};
     tr.querySelector('#vcp'+i).onchange=e=>{v.cap=Math.max(0,Core.num(e.target.value)); saveFleet();};
     tr.querySelector('button').onclick=()=>{ fleet.splice(i,1); saveFleet(); };
     tb.appendChild(tr);
@@ -207,10 +209,11 @@ function saveMan(items){ const d=manDay(); if(items.length) manOrders[d]=items; 
 function manualRows(){ return manItems().map(it=>{ const c=custList[it.k]; if(!c) return null;
   return {cust:c.cust||'', name:c.name, street:c.street||'', pk:c.pk, city:c.city, country:c.country||'', tur:c.tur||'', kg:String(it.kg).replace('.',','), note:it.note||''}; }).filter(Boolean); }
 /* tarih ya da giriş yolu değişince önceki günün durakları ve planı ekranda kalmasın */
-function clearOrders(){ if(!stops.length && !plan) return; stops=[]; plan=null; lastRows=null; renderStops(); renderPlan(); $('orderMsg').hidden=true; $('checkBox').hidden=true; }
+function clearOrders(){ fileRows=null; if(!stops.length && !plan) return; stops=[]; plan=null; lastRows=null; renderStops(); renderPlan(); $('orderMsg').hidden=true; $('checkBox').hidden=true; }
+let fileRows=null;   // dosya/Hanware'den okunan satırlar: elle eklenen siparişler bunlara eklenir, yerine geçmez
 const grids={file:null,hanware:null};   // dosya ve Hanware tabloları ayrı tutulur
 const cmKey=()=>src==='hanware'?'tp_colmap_hw':'tp_colmap';   // sütun eşleştirmesi de ayrı
-function setSrc(m){ if(m!==src){ clearOrders(); if(src!=='manual') grids[src]=lastGrid; lastGrid=m==='manual'?null:grids[m]; lastDetect=null; $('colMap').hidden=true; }
+function setSrc(m){ if(m!==src){ if(m!=='manual' && src!=='manual') clearOrders(); if(src!=='manual') grids[src]=lastGrid; lastGrid=m==='manual'?null:(grids[m]||lastGrid); lastDetect=null; $('colMap').hidden=true; }
   src=m; if(LS.get('tp_src','file')!==m) LS.set('tp_src',m);
   $('srcFile').setAttribute('aria-selected',m==='file'); $('srcManual').setAttribute('aria-selected',m==='manual'); $('srcHanware').setAttribute('aria-selected',m==='hanware');
   $('fileArea').hidden=m!=='file'; $('manualArea').hidden=m!=='manual'; $('hwArea').hidden=m!=='hanware'; if(m==='manual') renderMan(); if(m==='hanware') hwLoad(); }
@@ -328,25 +331,29 @@ function readOrders(silent){
   const box=$('orderMsg');
   try{
     let via, rows, missF=[];
-    if(src==='manual'){ rows=manualRows(); via='elle giriş'; if(!rows.length) throw new Error('Bu tarih için elle girilmiş sipariş yok. Müşteri arayıp kg girerek ekleyin.'); }
+    const man=manualRows();
+    if(src==='manual'){ rows=[...(fileRows||[]),...man]; via=fileRows&&fileRows.length?'dosya + elle giriş':'elle giriş'; if(!rows.length) throw new Error('Bu tarih için elle girilmiş sipariş yok. Müşteri arayıp kg girerek ekleyin.'); }
     else {
     if(!lastGrid && src==='hanware') throw new Error('Önce "Siparişleri Hanware\'den al"a basın.');
     if(!lastGrid){ const t=$('orderText').value.trim(); if(!t) throw new Error('Önce CRM tablosunu yapıştırın veya dosya yükleyin.'); lastGrid=Core.splitText(t); }
-    const gr=Core.gridToRows(lastGrid, LS.get(cmKey(),null)); ({via,rows}=gr); lastDetect=gr;
+    const gr=Core.gridToRows(lastGrid, LS.get(cmKey(),null)); ({via,rows}=gr); lastDetect=gr; fileRows=rows;
     missF=Core.FIELDS.filter(f=>f[2] && (!gr.map || gr.map[f[0]]==null)).map(f=>f[1]);
     if(!rows.length || missF.length){ openColMap(); if(!rows.length) throw new Error('Sütunlar tanınamadı. Aşağıdaki eşleştirme ekranında hangi sütunun ne olduğunu seçip "Kaydet ve oku"ya basın.'); }
     }
+    if(src!=='manual' && !missF.length) learnCustomers(applyAddrFix(rows));
+    if(src!=='manual' && man.length){ rows=[...rows,...man]; via=t_(via)+' + '+t_('elle giriş'); }
     rows=applyAddrFix(rows);
-    if(src!=='manual' && !missF.length) learnCustomers(rows);
     // Teslim tarihi sütunu varsa: tek tarihse planlama tarihini ona ayarla, birden fazlaysa seçili tarihi al
     const toIso=v=>{ if(v==null||v==='') return ''; if(typeof v==='number'){ const d=new Date(Math.round((v-25569)*864e5)); return d.toISOString().slice(0,10); } const m=String(v).match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/); if(m){ const y=m[3].length===2?'20'+m[3]:m[3]; return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; } const m2=String(v).match(/\d{4}-\d{2}-\d{2}/); return m2?m2[0]:''; };
     const dates=[...new Set(rows.map(r=>toIso(r.date)).filter(Boolean))].sort();
+    // elle eklenen satırların tarihi yok: her zaman seçili güne aittir
     let dateNote='';
     if(dates.length===1){ $('date').value=dates[0]; }
-    else if(dates.length>1){ const sel=dates.includes($('date').value)? $('date').value : dates[0]; $('date').value=sel; rows=rows.filter(r=>toIso(r.date)===sel); dateNote=' '+f_('Dosyada {0} teslim tarihi var; {1} alındı (üstteki tarihten değiştirebilirsiniz).', dates.length, sel.split('-').reverse().join('.')); }
+    else if(dates.length>1){ const sel=dates.includes($('date').value)? $('date').value : dates[0]; $('date').value=sel; rows=rows.filter(r=>!toIso(r.date)||toIso(r.date)===sel); dateNote=' '+f_('Dosyada {0} teslim tarihi var; {1} alındı (üstteki tarihten değiştirebilirsiniz).', dates.length, sel.split('-').reverse().join('.')); }
     if(!rows.length) throw new Error('Satırlar okunamadı. Tabloyu başlık satırıyla birlikte (MüsteriNo, Irsaliye Ismi1, Teslim PK …) kopyalamayı deneyin.');
     const wd=$('date').value? new Date($('date').value+'T12:00:00').getDay() : -1;
     lastRows=rows; remindCheck(rows);
+    if(src!=='manual' && lastGrid){ try{ const day={date:$('date').value,src,grid:lastGrid}; if(JSON.stringify(day).length<1.5e6) LS.set('tp_day_grid',day); }catch(e){} }
     stops=Core.groupStops(rows,{tours:tourMap,fixed:fixedSet,exZero:$('exZero').checked,planned:plannedKeys(),weekday:wd});
     stops.forEach(s=>{ if(manual[s.key]){ s.lat=manual[s.key].lat; s.lng=manual[s.key].lng; s.geo='manuel'; } });
     weekCheck(); renderStops(); plan=null; renderPlan();
@@ -789,6 +796,19 @@ function driverText(r){
   t+=f_('Dönüş: ~{0} · {1} km · {2} kg', fc(e.back), fmt(r.km), fmt(r.kg))+'\n'+f_('Rota: {0}', mapsLinks(r).join('\n'))+'\n';
   return t;
 }
+/* şoför listesi: yazdırılabilir sayfa (tarayıcının yazdır penceresinden PDF de kaydedilir) */
+function printTour(r){
+  const v=vehOf(r), e=etas(r), d=plan.date? plan.date.split('-').reverse().join('.') : '', NA=t_('ATANMADI');
+  const rows=r.stops.map((k,j)=>{ const p=r.g.pts[k];
+    return `<tr><td>${j+1}</td><td>${esc(fc(e.arr[j]))}</td><td><b>${esc(p.name)}</b>${p.cust?` <small>${esc(p.cust)}</small>`:''}</td><td>${esc([p.street,`${p.pk} ${p.city}`].filter(Boolean).join(', '))}${p.cc!=='de'?' ('+esc(p.cc.toUpperCase())+')':''}</td><td class="n">${esc(fmt(p.kg,1))}</td><td>${esc(p.belge.join(', '))}</td><td>${esc(p.notes.join(' / '))}</td><td class="ok"></td></tr>`; }).join('');
+  const H=[t_('Sıra'),t_('Varış'),t_('Müşteri'),t_('Adres'),'kg',t_('Belge'),t_('Not'),'✓'];
+  const html=`<!doctype html><html lang="${document.documentElement.lang}"><head><meta charset="utf-8"><title>${esc(f_('Tur {0}',r.label))} · ${esc(d)}</title>
+<style>body{font:12px/1.4 "IBM Plex Sans",Arial,sans-serif;color:#111;margin:16mm 12mm}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:5px 6px;text-align:left;vertical-align:top}th{background:#eee}td.n{text-align:right;white-space:nowrap}td.ok{width:28px}small{color:#555}@page{size:A4 landscape;margin:10mm}</style></head>
+<body><h1>${esc(f_('Tur {0}',r.label))} · ${esc(d)}</h1><p>${esc(f_('Araç: {0} · Şoför: {1}', v?v.plate:NA, r.driver||NA))} · ${esc(f_('Çıkış: {0} {1} depo', fc(e.dep), r.g.depot.key))} · ${esc(f_('Dönüş: ~{0} · {1} km · {2} kg', fc(e.back), fmt(r.km), fmt(r.kg)))}</p>
+<table><thead><tr>${H.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></body></html>`;
+  const w=window.open('','_blank'); if(!w){ status(t_('Yazdırma penceresi açılamadı. Tarayıcının açılır pencere engelini bu site için kapatın.'),null,'err'); return; }
+  w.document.open(); w.document.write(html); w.document.close(); w.focus(); setTimeout(()=>{ try{ w.print(); }catch(e){} },300);
+}
 function copy(txt,btn){ const done=()=>{const o=btn.textContent;btn.textContent='Kopyalandı';setTimeout(()=>btn.textContent=o,1500)}; const fb=()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){}ta.remove()}; try{navigator.clipboard.writeText(txt).then(done,fb)}catch(e){fb()} }
 const allRoutes=()=>plan? plan.groups.flatMap(g=>g.routes) : [];
 
@@ -883,10 +903,11 @@ function renderPlan(){
     g.routes.forEach(r=>{
       const v=vehOf(r), c=r.color, e=etas(r), cap=v?v.cap:0, over=v && r.kg>cap+0.5, near=false, limH=r.stops.some(k=>g.pts[k].far)? (plan.maxHFar||plan.maxH) : plan.maxH, late=!r.fixed && r.h>limH;
       const el=document.createElement('article'); el.className='tour'; el.style.setProperty('--c',c);
-      el.innerHTML=`<div class="tour-head"><h3>Tur ${esc(r.label)}${(r.name||tourName(r))?' · '+esc(r.name||tourName(r)):''}${r.fixed?' <span class="tag">sabit</span>':''}</h3><span class="veh"></span></div>
+      const tnm=String(r.name||tourName(r)||'').trim(), showNm=tnm && !/^(tour|tur|tour \d+|tur \d+)$/i.test(tnm) && N(tnm)!==N(r.label);
+      el.innerHTML=`<div class="tour-head"><h3>Tur ${esc(r.label)}${showNm?' · '+esc(tnm):''}${r.fixed?' <span class="tag">sabit</span>':''}</h3><span class="veh"></span></div>
       <div class="stats"><div><span class="label">Yük</span><b style="${over?'color:var(--danger)':''}">${fmt(r.kg)} / ${v?fmt(cap):'–'} kg</b></div><div><span class="label">Yol</span><b>${fmt(r.km)} km</b></div><div><span class="label">Süre</span><b style="${late?'color:var(--danger)':''}">${durStr(r.h)}</b></div><div><span class="label">Çıkış → dönüş</span><b>${fc(e.dep)} → ${fc(e.back)}</b></div></div>
       <div class="bar${over?' over':''}"><i style="width:${v?Math.min(100,r.kg/cap*100):0}%"></i></div>
-      <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Varış</th><th>Müşteri</th><th>PK / Şehir</th><th>CRM Tur</th><th class="num">kg</th><th>Belge</th><th title="Durağı başka tura taşı (ya da satırı sürükleyip başka turun üzerine bırakın)">Taşı</th></tr></thead><tbody></tbody></table></div>
+      <div style="overflow-x:auto"><table class="${r.stops.some(k=>String(g.pts[k].tur||'').trim())?'':'no-erp'}"><thead><tr><th>#</th><th>Varış</th><th>Müşteri</th><th>PK / Şehir</th><th>CRM Tur</th><th class="num">kg</th><th>Belge</th><th title="Durağı başka tura taşı (ya da satırı sürükleyip başka turun üzerine bırakın)">Taşı</th></tr></thead><tbody></tbody></table></div>
       <div class="actions"></div>`;
       vehControls(el.querySelector('.veh'), g, r);
       const tb=el.querySelector('tbody');
@@ -901,6 +922,7 @@ function renderPlan(){
       const act=el.querySelector('.actions');
       mapsLinks(r).forEach((u,k,arr)=>{ const a=document.createElement('a'); a.className='btn'; a.href=u; a.target='_blank'; a.rel='noopener'; a.textContent=arr.length>1?`Google Maps ${k+1}. kısım`:'Google Maps\'te aç'; act.appendChild(a); });
       const cp=document.createElement('button'); cp.type='button'; cp.textContent='Şoför için kopyala'; cp.onclick=()=>copy(driverText(r),cp); act.appendChild(cp);
+      const pr=document.createElement('button'); pr.type='button'; pr.textContent='Şoför listesini yazdır'; pr.onclick=()=>printTour(r); act.appendChild(pr);
       const lateStops=r.stops.filter((k,j)=>{ const p=g.pts[k]; return p.deadline!=null && e.arr[j]>p.deadline+1/60; }).map(k=>g.pts[k].name);
       const notes=[]; if(lateStops.length) notes.push(`Teslim saati kaçıyor: ${lateStops.join(', ')}. Bu turu daha erken çıkacak bir araca verin ya da ilk çıkış saatini öne alın.`); if(near){ const m=document.createElement('div'); m.className='hint'; m.textContent=`Kapasite sınırında: +${fmt(r.kg-cap)} kg (%5 tolerans içinde).`; el.insertBefore(m,el.querySelector('.actions')); }
       const dup=r.driver? g.routes.find(x=>x!==r && x.driver && N(x.driver)===N(r.driver) && x.second!==r && r.second!==x && !(x.v===r.v && x.v>=0)) : null;
@@ -1172,6 +1194,10 @@ if(IS_DEMO && src==='manual' && manItems().length){ readOrders(); }
 else if(P.sampleData && depots.length){
   $('orderText').value=P.sampleData; lastGrid=null; readOrders(true);
   $('orderMsg').className='msg warn'; $('orderMsg').hidden=false; $('orderMsg').textContent=(P.sampleNote||'Örnek veriler yüklü.')+' '+$('orderMsg').textContent+' Kendi verinizi yapıştırıp "Verileri oku"ya basın.';
+} else if((()=>{ const d=LS.get('tp_day_grid',null); const today=new Date().toISOString().slice(0,10);
+    if(!d || !d.grid || !d.date || d.date<today || d.src!==src) return false;
+    $('date').value=d.date; lastGrid=d.grid; readOrders(true); if(!stops.length) return false;
+    status(f_('{0} tarihli siparişler geri yüklendi. Turlar için "Rotaları hesapla"ya basın.', d.date.split('-').reverse().join('.')),null,'ok'); return true; })()){
 } else { renderPlan(); $('orderMsg').className='msg warn'; $('orderMsg').hidden=false;
   $('orderMsg').textContent= depots.length? 'Günün siparişlerini (Excel/CSV ya da ERP ekranından kopyala-yapıştır) yükleyip "Verileri oku"ya basın.' : 'Başlamak için Ayarlar\'da deponuzu ve araçlarınızı girin, sonra günün siparişlerini yükleyin.'; }
 })();

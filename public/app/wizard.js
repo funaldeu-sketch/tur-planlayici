@@ -4,6 +4,7 @@
   const B = window.__BOOT || {}, ST = B.state || {}, P = B.profile || {};
   const $ = id => document.getElementById(id);
   const norm = s => String(s ?? '').toLowerCase().replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  const splitDrv = t => String(t || '').split(/\s*[,;\/\n]\s*/).map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   const curDepots = ST.tp_depots || P.depots || [];
@@ -15,7 +16,7 @@
   const cs = ST.tp_settings || {};
   const data = {
     depots: curDepots.length ? curDepots.map(d => ({ key: d.key, addr: d.addr, plan: d.plan !== false })) : [{ key: '', addr: '', plan: true }],
-    fleet: curFleet.length ? curFleet.map(v => ({ plate: v.plate, cap: v.cap, depo: v.depo, drivers: (v.drivers || []).join(' '), on: v.on !== false })) : [{ plate: '', cap: '', depo: '', drivers: '', on: true }],
+    fleet: curFleet.length ? curFleet.map(v => ({ plate: v.plate, cap: v.cap, depo: v.depo, drivers: (v.drivers || []).join(', '), on: v.on !== false })) : [{ plate: '', cap: '', depo: '', drivers: '', on: true }],
     rules: {
       depart: cs.depart || '07:00', openT: cs.openT || '07:00', svc: cs.svc ?? 18, maxH: cs.maxH ?? 8, maxHFar: cs.maxHFar ?? 10,
       drivePct: cs.drivePct ?? 15, svcKg: cs.svcKg ?? 0.5,
@@ -50,12 +51,12 @@
     } else if (step === 1) {
       const keys = depotKeys();
       const opt = sel => keys.map(k => `<option ${norm(k) === norm(sel) ? 'selected' : ''}>${esc(k)}</option>`).join('');
-      body.innerHTML = `<p class="hint">Her araç için plaka, taşıyabileceği en fazla yük (kg) ve o aracı kullanabilen şoförleri yazın. Şoför adlarını boşlukla ayırın; bir şoför birden fazla araçta yazılabilir. Program her tura, o aracı kullanabilen ve o gün çalışan bir şoför verir.</p>
+      body.innerHTML = `<p class="hint">Her araç için plaka, taşıyabileceği en fazla yük (kg) ve o aracı kullanabilen şoförleri yazın. Şoför adlarını virgülle ayırın; bir şoför birden fazla araçta yazılabilir. Program her tura, o aracı kullanabilen ve o gün çalışan bir şoför verir.</p>
         <div style="overflow-x:auto"><table class="wiz-t"><thead><tr><th>Plaka</th><th>Kapasite kg</th>${keys.length > 1 ? '<th>Depo</th>' : ''}<th>Kullanabilen şoförler</th><th></th></tr></thead><tbody>${data.fleet.map((v, i) => `
         <tr><td><input data-f="plate" data-i="${i}" value="${esc(v.plate)}" placeholder="ör. K AB 123" maxlength="20"></td>
         <td><input data-f="cap" data-i="${i}" value="${esc(v.cap)}" type="number" min="1" step="1" placeholder="ör. 3500" style="width:7em"></td>
         ${keys.length > 1 ? `<td><select data-f="depo" data-i="${i}">${opt(v.depo || keys[0])}</select></td>` : ''}
-        <td><input data-f="drivers" data-i="${i}" value="${esc(v.drivers)}" placeholder="ör. AHMET MEHMET"></td>
+        <td><input data-f="drivers" data-i="${i}" value="${esc(v.drivers)}" placeholder="ör. Thomas Müller, Jan Weber"></td>
         <td>${data.fleet.length > 1 ? `<button type="button" class="ghost" data-del="${i}" aria-label="Sil">✕</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
         <button type="button" data-add>+ Araç ekle</button>`;
     } else if (step === 2) {
@@ -73,7 +74,7 @@
         <p class="hint">"Uzak tur": depodan kuş uçuşu 180 km'den uzak durağı olan tur. "Pay": kamyon, trafik ve molalar için harita süresine eklenen yüzde.</p>`;
     } else {
       const keys = depotKeys(), nV = data.fleet.filter(v => v.plate.trim()).length;
-      const drv = new Set(); data.fleet.forEach(v => v.drivers.split(/[\s,;\/]+/).filter(Boolean).forEach(d => drv.add(norm(d))));
+      const drv = new Set(); data.fleet.forEach(v => splitDrv(v.drivers).forEach(d => drv.add(norm(d))));
       body.innerHTML = `<p>${esc(I18N.f('Kurulum tamam: {0} depo, {1} araç, {2} şoför.', keys.length, nV, drv.size))}</p>
         <p>Sonraki adım, günün siparişlerini yüklemek. ERP'nizden günün sipariş ya da irsaliye listesini Excel/CSV olarak indirip "Dosya yükle" ile seçin ya da ekrandan kopyalayıp yapıştırın. Program şu sütunları tanır:</p>
         <p class="hint">Müşteri no, Müşteri adı, Ülke, Posta kodu, Şehir, Sokak (varsa), Tur (varsa), Ağırlık, Belge no, Not (teslim saati notları okunur).</p>
@@ -136,7 +137,7 @@
     const depots = data.depots.map((d, i) => ({ key: d.key.trim().toUpperCase(), code: d.key.trim().toUpperCase().slice(0, 2) || 'D' + (i + 1), addr: d.addr.trim(), plan: !!d.plan }));
     const fleet = data.fleet.map(v => ({
       on: v.on !== false, depo: keys.find(k => norm(k) === norm(v.depo)) || keys[0], plate: v.plate.trim().toUpperCase(),
-      cap: Math.round(+v.cap), drivers: v.drivers.split(/[\s,;\/]+/).map(x => x.trim().toUpperCase()).filter(Boolean),
+      cap: Math.round(+v.cap), drivers: splitDrv(v.drivers),
     }));
     const r = data.rules;
     const settings = Object.assign({ tourPen: '40', goal: '25', bigTh: '2800', gapBig: '60', gapSmall: '30', mode: 'auto', exZero: true }, cs,
