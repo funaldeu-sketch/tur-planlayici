@@ -10,10 +10,10 @@ document.querySelectorAll('form[data-api]').forEach(f => {
       delete body.password2;
       const r = await fetch(f.dataset.api, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'app' }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || 'Bir hata oluştu.');
-      location.href = f.dataset.next || '/uygulama';
+      if (!r.ok) throw new Error(j.error || 'Es ist ein Fehler aufgetreten.');
+      location.href = f.dataset.next || '/planer';
     } catch (x) {
-      err.textContent = x.message === 'Failed to fetch' ? 'Sunucuya ulaşılamadı.' : x.message;
+      err.textContent = x.message === 'Failed to fetch' ? 'Server nicht erreichbar.' : x.message;
       btn.disabled = false;
     }
   });

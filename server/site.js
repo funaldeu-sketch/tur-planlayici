@@ -32,9 +32,9 @@ const KONTO = ['giris', 'kayit', 'hesap'];
 function konto(name) { if (!KONTO.includes(name)) throw new Error('bilinmeyen sayfa'); const k = 'konto/' + name; return pages[k] || (pages[k] = render('de', k + '.html')); }
 
 const router = express.Router();
-router.get('/', (req, res) => req.user ? res.redirect('/uygulama') : res.type('html').send(page('de')));
+router.get('/', (req, res) => req.user ? res.redirect('/planer') : res.type('html').send(page('de')));
 router.get('/tr', (_req, res) => res.redirect(301, '/'));   // Türkçe tanıtım sayfası kaldırıldı
-router.get('/robots.txt', (_req, res) => res.type('text/plain').send('User-agent: *\nAllow: /\nDisallow: /uygulama\nDisallow: /api/\nDisallow: /hesap\n'));
+router.get('/robots.txt', (_req, res) => res.type('text/plain').send('User-agent: *\nAllow: /\nDisallow: /planer\nDisallow: /api/\nDisallow: /konto\n'));
 router.use('/site/img', express.static(path.join(DIR, 'img'), { index: false, maxAge: '7d' }));
 for (const f of ['site.css', 'site.js']) router.get('/site/' + f, (_req, res) => res.sendFile(path.join(DIR, f), { maxAge: '1h' }));
 

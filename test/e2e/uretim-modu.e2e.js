@@ -53,7 +53,7 @@ const mock = http.createServer((req, res) => {
       tp_customers: { 1: { cust: '1', name: 'Market A', street: 'Hohe Str. 1', pk: '50668', city: 'Köln', country: 'Deutschland', tur: '' },
                       2: { cust: '2', name: 'Market B', street: 'Markt 2', pk: '53111', city: 'Bonn', country: 'Deutschland', tur: '' } },
       tp_man_orders: { [day]: [{ k: '1', kg: 300 }, { k: '2', kg: 200 }] } } });
-    await p.goto(B + '/uygulama'); await p.waitForTimeout(800);
+    await p.goto(B + '/planer'); await p.waitForTimeout(800);
     const sv = await p.evaluate(() => window.__BOOT.services);
     assert.deepStrictEqual(sv, { strict: true, route: true, geocode: false, tiles: '/harita/harita.pmtiles' });
     await p.click('#manPlan'); await p.waitForTimeout(400);

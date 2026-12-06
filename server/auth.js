@@ -52,7 +52,7 @@ async function loadUser(req, _res, next) {
     const t = readCookie(req);
     if (t) {
       const r = await pool.query(
-        `SELECT u.id, u.email, u.role, u.lang, u.company_id, c.name AS company_name, c.plan, c.trial_ends
+        `SELECT u.id, u.email, u.role, u.ui_tr, u.company_id, c.name AS company_name, c.plan, c.trial_ends
            FROM sessions s
            JOIN users u ON u.id = s.user_id
            JOIN companies c ON c.id = u.company_id
@@ -67,7 +67,7 @@ function requireUser(api) {
   return (req, res, next) => {
     if (req.user) return next();
     if (api) return res.status(401).json({ error: 'Oturum yok' });
-    res.redirect('/giris');
+    res.redirect('/anmelden');
   };
 }
 

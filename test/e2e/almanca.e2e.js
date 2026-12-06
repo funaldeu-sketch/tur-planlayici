@@ -55,15 +55,15 @@ async function untranslated(p) {
   const found = {};
   const note = (where, arr) => arr.forEach(t => { (found[t] = found[t] || new Set()).add(where); });
   try {
-    const ctx = await br.newContext({ viewport: { width: 1280, height: 900 }, locale: 'de-DE' });
+    const ctx = await br.newContext({ viewport: { width: 1280, height: 900 }, locale: 'tr-TR' });
     const p = await ctx.newPage();
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     const dialogs = []; p.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
     // girişten önce: tarayıcı dili Almanca → sayfalar Almanca
-    await p.goto(B + '/giris'); note('giris', await untranslated(p));
+    await p.goto(B + '/anmelden'); note('giris', await untranslated(p));
     assert.strictEqual(await p.locator('h1').innerText(), 'Willkommen zurück');
     assert.ok(!/Abfahrt/.test(await p.locator('body').innerText()));
-    await p.goto(B + '/kayit'); note('kayit', await untranslated(p));
+    await p.goto(B + '/registrieren'); note('kayit', await untranslated(p));
     await p.fill('input[name=company]', 'Almanca GmbH'); await p.fill('input[name=email]', 'de' + Date.now() + '@ornek.de');
     await p.fill('input[name=password]', 'kisa'); await p.click('button[type=submit]'); await p.waitForTimeout(300);
     note('kayit-hata', await untranslated(p));
@@ -73,7 +73,7 @@ async function untranslated(p) {
     { const { Pool } = require('pg'); const db = new Pool({ connectionString: process.env.DATABASE_URL });   // ERP sekmesi de çevrilsin: Pro paket
       await db.query("UPDATE companies SET plan='pro' WHERE id=(SELECT company_id FROM users WHERE email=$1)", [demail]); await db.end(); }
     // önce boş hesapta sihirbaz
-    await p.goto(B + '/uygulama'); await p.waitForTimeout(800);
+    await p.goto(B + '/planer'); await p.waitForTimeout(800);
     // her adımda: önce boşken "Weiter" (hata mesajları da çevrilmiş olmalı), sonra doldurup ilerle; 4 adımın hepsi görülmeli
     const doldur = [
       async () => { await p.fill('.wiz [data-f="key"]', 'KÖLN'); await p.fill('.wiz [data-f="addr"]', 'Industriestr. 1, 50667 Köln, Deutschland'); },
@@ -99,9 +99,14 @@ async function untranslated(p) {
       tp_customers: { 1: { cust: '1', name: 'Market A', street: 'Hohe Str. 1', pk: '50668', city: 'Köln', country: 'Deutschland', tur: '' },
                       2: { cust: '2', name: 'Market B', street: 'Markt 2', pk: '53111', city: 'Bonn', country: 'Deutschland', tur: '' } },
       tp_man_orders: { [day]: [{ k: '1', kg: 300 }, { k: '2', kg: 200 }] } } });
-    await p.goto(B + '/uygulama'); await p.waitForTimeout(800);
+    await p.goto(B + '/planer'); await p.waitForTimeout(800);
     assert.strictEqual(await p.evaluate(() => window.I18N.lang), 'de');
     note('planlayici', await untranslated(p));
+    // ayarlar ayrı görünümde: orada da çevrilmemiş metin kalmamalı
+    await p.evaluate(() => { location.hash = 'einstellungen'; }); await p.waitForTimeout(300);
+    assert.ok(await p.locator('#viewSettings').isVisible() && !(await p.locator('#viewPlan').isVisible()), 'Ayarlar görünümü açılmalı');
+    note('ayarlar', await untranslated(p));
+    await p.evaluate(() => { location.hash = 'planung'; }); await p.waitForTimeout(300);
     // birleşik mesajlarda bir kalıbın {0}'ı önceki cümleleri yutmamalı
     const bir = await p.evaluate(() => [
       I18N.t('8 satır okundu (elle giriş) → 8 müşteri. Planlanacak: 8 durak, 800 kg. 8 durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).'),
@@ -110,7 +115,9 @@ async function untranslated(p) {
     assert.strictEqual(bir[0], '8 Zeilen eingelesen (manuelle Eingabe) → 8 Kunden. Zu planen: 8 Stopps, 800 kg. Bei 8 Stopps gibt es Adressprobleme (siehe Datenprüfung).');
     assert.strictEqual(bir[2], bir[1]);
     assert.strictEqual(bir[1], 'Die Adressdienste antworten gerade nicht. Gespeicherte Kunden wurden mit gespeichertem Standort geplant. Depot KÖLN hat kein aktives Fahrzeug; 3 Stopps nicht geplant. Fügen Sie ein Fahrzeug für KÖLN hinzu.');
-    assert.strictEqual(await p.locator('a[href="/cikis"]').innerText(), 'Abmelden');
+    await p.click('details.acct summary'); // hesap bağlantıları üst çubuktaki menüde
+    assert.strictEqual(await p.locator('a[href="/abmelden"]').innerText(), 'Abmelden');
+    await p.click('details.acct summary');
     await p.fill('#manQ', 'Mar'); await p.waitForTimeout(200); note('oneri', await untranslated(p));
     await p.fill('#manQ', 'zzzz'); await p.waitForTimeout(200); note('oneri-yok', await untranslated(p));
     await p.click('#manAdd').catch(() => {}); await p.waitForTimeout(200); note('elle-hata', await untranslated(p));
@@ -119,6 +126,8 @@ async function untranslated(p) {
     await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 });
     await p.waitForTimeout(600);
     note('plan', await untranslated(p));
+    { const at = await p.locator('.leaflet-control-attribution').innerText(); assert.ok(!/Leaflet/.test(at), 'harita atfı: ' + at);
+      assert.strictEqual(await p.locator('.leaflet-control-attribution svg, .leaflet-attribution-flag').count(), 0, 'Leaflet bayrağı olmamalı'); }
     const tours = await p.locator('#tours').innerText();
     assert.ok(/Market A/.test(tours) && /Tour/.test(tours), tours.slice(0, 300));
     // dosya modu: sorunlu veri → veri kontrolü kutusu, sonra sütun eşleştirme ekranı
@@ -130,13 +139,50 @@ async function untranslated(p) {
     await p.click('#srcHanware'); await p.waitForTimeout(500); note('hanware', await untranslated(p));
     await p.click('#hwSave'); await p.waitForTimeout(400); note('hanware-hata', await untranslated(p));
     await p.click('#srcFile'); await p.waitForTimeout(200);
-    // dil seçici: TR'ye geç, kalıcı olmalı
-    await p.click('.dil-btn:has-text("TR")'); await p.waitForLoadState('load'); await p.waitForTimeout(600);
-    assert.strictEqual(await p.evaluate(() => window.I18N.lang), 'tr');
-    assert.ok(/Rotaları hesapla/.test(await p.locator('body').innerText()));
-    await p.click('.dil-btn:has-text("DE")'); await p.waitForLoadState('load'); await p.waitForTimeout(600);
-    assert.strictEqual(await p.evaluate(() => window.__BOOT.user.lang), 'de');
-    await p.goto(B + '/hesap'); note('hesap', await untranslated(p));
+    // Türkçe yanlışlıkla açılamaz: dil seçici yok; çerez, tarayıcı dili, URL, yerel kayıt, eski users.lang ve /api/dil hiçbir şeyi değiştirmez
+    assert.strictEqual(await p.locator('.dil-btn, [data-dil-secici]').count(), 0, 'dil seçici olmamalı');
+    {
+      const { Pool } = require('pg'); const db = new Pool({ connectionString: process.env.DATABASE_URL });
+      const put = await p.request.put(B + '/api/dil', { headers: H, data: { lang: 'tr' } });
+      assert.notStrictEqual(put.status(), 200, '/api/dil artık yok');
+      await db.query("UPDATE users SET lang='tr' WHERE email=$1", [demail]);
+      const cookies = await ctx.cookies();
+      const trCtx = await br.newContext({ locale: 'tr-TR', extraHTTPHeaders: { 'Accept-Language': 'tr-TR,tr;q=0.9' } });
+      await trCtx.addCookies([...cookies, { name: 'dil', value: 'tr', url: B }, { name: 'lang', value: 'tr', url: B }]);
+      await trCtx.addInitScript(() => { try { for (const k of ['dil', 'lang', 'tp_lang', 'tp_dil']) localStorage.setItem(k, 'tr'); } catch (e) {} });
+      const tp = await trCtx.newPage();
+      const KAYNAK_TR = /Rotaları hesapla|Kurulum sihirbazı|Teslim tarihi|Depolar ve kurallar|Çıkış|buraya yapıştırın|ör\.|AHMET|MEHMET/;
+      for (const u of ['/planer?dil=tr', '/planer?lang=tr&hl=tr', '/planer#tr']) {
+        await tp.goto(B + u); await tp.waitForTimeout(500);
+        assert.strictEqual(await tp.evaluate(() => window.I18N.lang), 'de', u + ': Almanca kalmalı');
+        assert.strictEqual(await tp.locator('.dil-btn, [data-dil-secici]').count(), 0);
+        const src = await (await tp.request.get(B + u)).text();
+        assert.match(src, /<html lang="de" data-dil="de">/, u);
+        const html = src.replace(/<script[\s\S]*?<\/script>/g, '');
+        assert.ok(!KAYNAK_TR.test(html), u + ': sayfa kaynağında Türkçe metin: ' + (html.match(KAYNAK_TR) || [])[0]);
+      }
+      for (const u of ['/app/index.html', '/app/', '/app/INDEX.HTML', '/app/index.html?x=1', '/app//index.html', '/app/./index.html', '/app/%69ndex.html', '/app/index%2ehtml', '/app/../app/index.html', '/gibtesnicht']) {
+        const r = await tp.request.get(B + u); assert.strictEqual(r.status(), 404, u); assert.ok(!/Sayfa|Tur Planlayıcı/.test(await r.text()), u);
+      }
+      { const r = await tp.request.post(B + '/api/giris', { headers: H, data: { email: 'yok' + Date.now() + '@ornek.de', password: 'falsch12345' } });
+        const e = (await r.json()).error; assert.ok(e && !/[çğışÇĞİŞ]|hatalı|şifre/i.test(e), 'API hata metni Almanca olmalı: ' + e); }
+      for (const u of ['/impressum', '/datenschutz', '/agb', '/', '/anmelden', '/registrieren']) {
+        const t = await (await tp.request.get(B + u)).text(); assert.ok(!/Planlayıcı|[ğışİŞ]/.test(t.replace(/<script[\s\S]*?<\/script>/g, '')), u + ': Türkçe iz');
+      }
+      for (const [eski, yeni] of [['/giris', '/anmelden'], ['/kayit?x=1', '/registrieren?x=1'], ['/hesap', '/konto'], ['/uygulama', '/planer'], ['/cikis', '/abmelden']]) {
+        const r = await fetch(B + eski, { redirect: 'manual' }); assert.strictEqual(r.status, 301, eski); assert.strictEqual(r.headers.get('location'), yeni, eski);
+      }
+      // yalnız sunucudaki bayrak açar, kapatınca yine Almanca
+      await db.query('UPDATE users SET ui_tr=true WHERE email=$1', [demail]);
+      await tp.goto(B + '/planer'); await tp.waitForTimeout(400);
+      assert.strictEqual(await tp.evaluate(() => window.I18N.lang), 'tr');
+      assert.ok(/Rotaları hesapla/.test(await tp.locator('body').innerText()));
+      await db.query('UPDATE users SET ui_tr=false WHERE email=$1', [demail]);
+      await tp.goto(B + '/planer'); await tp.waitForTimeout(400);
+      assert.strictEqual(await tp.evaluate(() => window.I18N.lang), 'de');
+      await trCtx.close(); await db.end();
+    }
+    await p.goto(B + '/konto'); note('hesap', await untranslated(p));
     // LÖSCHEN ile silme (yanlış şifre → Almanca hata)
     const r = await p.request.post(B + '/api/hesap-sil', { headers: H, data: { password: 'yanlis', confirm: 'LÖSCHEN' } });
     assert.strictEqual(r.status(), 401);

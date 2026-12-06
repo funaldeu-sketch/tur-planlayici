@@ -8,6 +8,7 @@ const legal = require('./legal');
 const site = require('./site');
 const hanware = require('./hanware');
 const abonelik = require('./abonelik');
+const arayuz = require('./arayuz');
 const vorlage = require('./vorlage');
 
 const PUB = path.join(__dirname, '..', 'public');
@@ -15,6 +16,15 @@ const DEFAULT_PROFILE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'p
 const STATE_KEY = /^tp_[a-z0-9_]{1,40}$/;
 
 const app = express();
+// API hata metinleri: kaynak Türkçe, müşteriye her zaman Almanca (Türkçe yalnız ui_tr açık kullanıcıda)
+app.use((req, res, next) => {
+  const json = res.json.bind(res);
+  res.json = body => {
+    if (body && typeof body.error === 'string' && !(req.user && req.user.ui_tr)) body = { ...body, error: arayuz.tx(body.error) };
+    return json(body);
+  };
+  next();
+});
 app.disable('x-powered-by');
 app.set('trust proxy', process.env.TRUST_PROXY || 'loopback'); // Docker'da Caddy arkasında: uniquelocal
 
@@ -42,10 +52,14 @@ app.get('/saglik', async (_req, res) => {
 
 app.use(site.router);
 app.use(vorlage.router);
-app.get('/giris', (req, res) => req.user ? res.redirect('/uygulama') : res.type('html').send(site.konto('giris')));
-app.get('/kayit', (req, res) => req.user ? res.redirect('/uygulama') : res.type('html').send(site.konto('kayit')));
-app.get('/cikis', async (req, res, next) => {
-  try { await auth.destroySession(req, res); res.redirect('/giris'); } catch (e) { next(e); }
+// eski (Türkçe) adresler kalıcı olarak Almanca karşılıklarına yönlenir
+for (const [eski, yeni] of [['/giris', '/anmelden'], ['/kayit', '/registrieren'], ['/hesap', '/konto'], ['/cikis', '/abmelden'], ['/uygulama', '/planer']]) {
+  app.get(eski, (req, res) => res.redirect(301, yeni + (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '')));
+}
+app.get('/anmelden', (req, res) => req.user ? res.redirect('/planer') : res.type('html').send(site.konto('giris')));
+app.get('/registrieren', (req, res) => req.user ? res.redirect('/planer') : res.type('html').send(site.konto('kayit')));
+app.get('/abmelden', async (req, res, next) => {
+  try { await auth.destroySession(req, res); res.redirect('/anmelden'); } catch (e) { next(e); }
 });
 
 const validEmail = e => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
@@ -89,10 +103,12 @@ app.post('/api/giris', sameApp, async (req, res, next) => {
 });
 
 /* Planlayıcı: firma profili ve kayıtlı ayarlar sayfaya gömülür */
-const APP_HTML = fs.readFileSync(path.join(PUB, 'app', 'index.html'), 'utf8');
+// şablon statik klasörün DIŞINDA: ham (Türkçe kaynak) hali hiçbir URL'den sunulamaz, yalnız /uygulama çevirip gönderir
+const APP_HTML = fs.readFileSync(path.join(__dirname, 'views', 'app.html'), 'utf8');
+const APP_HTML_DE = arayuz.sayfa(APP_HTML, 'de'), APP_HTML_TR = arayuz.sayfa(APP_HTML, 'tr');
 const safeJson = o => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
-app.get('/hesap', auth.requireUser(false), (_req, res) => { res.set('Cache-Control', 'no-store'); res.type('html').send(site.konto('hesap')); });
+app.get('/konto', auth.requireUser(false), (_req, res) => { res.set('Cache-Control', 'no-store'); res.type('html').send(site.konto('hesap')); });
 
 /* Veri taşınabilirliği (DSGVO Art. 20): firmanın tüm verisi tek JSON */
 app.get('/api/disa-aktar', auth.requireUser(true), async (req, res, next) => {
@@ -108,15 +124,7 @@ app.get('/api/disa-aktar', auth.requireUser(true), async (req, res, next) => {
 /* Abonelik durumu (hesap sayfası için) */
 app.get('/api/abonelik', auth.requireUser(true), (req, res) => { res.set('Cache-Control', 'no-store').json(req.user.account); });
 
-/* Arayüz dili */
-app.put('/api/dil', sameApp, auth.requireUser(true), async (req, res, next) => {
-  try {
-    const l = req.body && req.body.lang;
-    if (!['tr', 'de'].includes(l)) return res.status(400).json({ error: 'Geçersiz dil.' });
-    await pool.query('UPDATE users SET lang=$1 WHERE id=$2', [l, req.user.id]);
-    res.json({ ok: true });
-  } catch (e) { next(e); }
-});
+/* Arayüz dili: kullanıcı seçemez (dil seçici yok); Türkçe yalnız sunucuda scripts/turkce-arayuz.js ile açılır */
 
 /* Hesap silme: sahip silerse firma ve tüm verisi (ON DELETE CASCADE), değilse yalnız kendi kullanıcısı */
 app.post('/api/hesap-sil', sameApp, auth.requireUser(true), async (req, res, next) => {
@@ -133,7 +141,7 @@ app.post('/api/hesap-sil', sameApp, auth.requireUser(true), async (req, res, nex
   } catch (e) { next(e); }
 });
 
-app.get('/uygulama', auth.requireUser(false), async (req, res, next) => {
+app.get('/planer', auth.requireUser(false), async (req, res, next) => {
   try {
     const c = await pool.query('SELECT name, profile FROM companies WHERE id=$1', [req.user.company_id]);
     const st = await pool.query('SELECT key, value FROM company_state WHERE company_id=$1', [req.user.company_id]);
@@ -141,15 +149,15 @@ app.get('/uygulama', auth.requireUser(false), async (req, res, next) => {
     st.rows.forEach(r => { state[r.key] = r.value; });
     const boot = {
       company: { name: c.rows[0].name },
-      user: { email: req.user.email, role: req.user.role, lang: req.user.lang || null },
+      user: { email: req.user.email, role: req.user.role },
       account: req.user.account,
       profile: c.rows[0].profile || {},
       state,
       services: services.info(),
     };
     res.set('Cache-Control', 'no-store');
-    if (req.user.lang) res.cookie('dil', req.user.lang, { path: '/', maxAge: 31536000000, sameSite: 'lax' });
-    res.type('html').send(APP_HTML.replace('/*BOOT*/null', () => safeJson(boot)));
+    const html = req.user.ui_tr ? APP_HTML_TR : APP_HTML_DE;
+    res.type('html').send(html.replace('/*BOOT*/null', () => safeJson(boot)));
   } catch (e) { next(e); }
 });
 
@@ -191,11 +199,11 @@ app.use(services.router);
 app.use(legal.router);
 app.use(hanware.router);
 
-app.use((req, res) => res.status(404).type('text').send('Sayfa bulunamadı'));
+app.use((req, res) => res.status(404).type('text').send('Seite nicht gefunden'));
 app.use((err, req, res, _next) => {
   console.error(err);
   if (req.path.startsWith('/api/')) return res.status(500).json({ error: 'Sunucu hatası' });
-  res.status(500).type('text').send('Sunucu hatası');
+  res.status(500).type('text').send('Serverfehler');
 });
 
 const PORT = +process.env.PORT || 3000;

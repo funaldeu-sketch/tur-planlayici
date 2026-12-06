@@ -56,13 +56,13 @@ const mock = http.createServer((req, res) => {
     const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const H = { 'X-Requested-With': 'app' };
     assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Adres Test GmbH', email: 'adres' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }, headers: H })).status(), 200);
-    await p.goto(B + '/uygulama'); await p.waitForTimeout(500);
+    await p.goto(B + '/planer'); await p.waitForTimeout(500);
     await Promise.all([p.waitForNavigation(), p.evaluate(() => window.loadDemo())]); await p.waitForTimeout(500);
     // konum önbelleğini boşalt (depo hariç): adresler servisten aranmalı
     const st = await p.evaluate(() => window.__BOOT.state);
     const depotGeo = Object.fromEntries(Object.entries(st.tp_geo).filter(([k]) => k.startsWith('depot|')));
     assert.strictEqual((await p.request.put(B + '/api/state', { headers: H, data: { tp_geo: depotGeo } })).status(), 200);
-    await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+    await p.goto(B + '/planer'); await p.waitForTimeout(600);
 
     await p.click('#planBtn');
     await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 });
@@ -81,20 +81,21 @@ const mock = http.createServer((req, res) => {
     await p.mouse.move(bb.x + 60, bb.y + 40, { steps: 8 }); await p.mouse.up();
     await p.waitForTimeout(1200);   // kayıt 600 ms sonra sunucuya gider
     assert.match(await p.locator('#status').innerText(), /yeni konum kaydedildi|neuer Standort gespeichert/);
-    await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+    await p.goto(B + '/planer'); await p.waitForTimeout(600);
     const man = (await p.evaluate(() => window.__BOOT.state)).tp_manual || {};
     assert.strictEqual(Object.keys(man).length, 1, 'sürüklenen konum sunucuda saklanmalı');
     const rows = await p.locator('#stopRows').innerText();
     assert.strictEqual((rows.match(/Manuel konum|Manuell/g) || []).length, 1, 'sürüklenen durak elle konumlu görünmeli');
     assert.ok((rows.match(FLAGS) || []).length <= 1, 'düzeltilen durakta işaret kalmamalı');
     // geri al: önceki konum ve işaret geri gelir
-    const pin2 = p.locator('#map .pin.dot').first(); const b2 = await pin2.boundingBox();
+    // yenilemeden sonra plan geri gelir: iğneler numaralı (planlanmamışsa nokta)
+    const pin2 = p.locator('#map .pin').first(); const b2 = await pin2.boundingBox();
     const before = await p.evaluate(() => JSON.stringify(window.__BOOT.state.tp_manual || {}));
     await p.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2); await p.mouse.down(); await p.mouse.move(b2.x + 50, b2.y + 30, { steps: 6 }); await p.mouse.up();
     await p.waitForTimeout(300);
     await p.click('#statusText button'); await p.waitForTimeout(1200);
     assert.match(await p.locator('#status').innerText(), /geri alındı|rückgängig gemacht/);
-    await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+    await p.goto(B + '/planer'); await p.waitForTimeout(600);
     assert.strictEqual(await p.evaluate(() => JSON.stringify(window.__BOOT.state.tp_manual || {})), before, 'geri alınan konum sunucuda da eski hâline dönmeli');
 
     // eski önbellek kaydı (ev no bilgisi yok) yeniden aranır
@@ -102,7 +103,7 @@ const mock = http.createServer((req, res) => {
     const g = (await p.evaluate(() => window.__BOOT.state)).tp_geo; const stale = {};
     for (const [k, v] of Object.entries(g)) stale[k] = k.startsWith('depot|') ? v : { lat: v.lat, lng: v.lng, level: v.level };
     await p.request.put(B + '/api/state', { headers: H, data: { tp_geo: stale, tp_manual: null } });
-    await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+    await p.goto(B + '/planer'); await p.waitForTimeout(600);
     await p.click('#planBtn'); await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 }); await p.waitForTimeout(600);
     assert.ok(queries.length > n0, 'eski önbellek kayıtları yeniden aranmalı');
     assert.strictEqual(await p.locator('#map .pin.warn').count(), 2, 'yeniden aramada işaret gelmeli');

@@ -7,9 +7,9 @@ const H = { 'X-Requested-With': 'app' };
   const br = await chromium.launch(); const ctx = await br.newContext(); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   const email = 'elle' + Date.now() + '@ornek.de';
-  assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Elle GmbH', email, password: 'sifre123456', agb: true }, headers: H })).status(), 200);
+  assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Elle GmbH', email, password: 'sifre123456', agb: true }, headers: H })).status(), 200); await require('./_turkce')(email);
   await p.request.put(B + '/api/state', { headers: H, data: { tp_setup_done: true, tp_depots: [{ key: 'KÖLN', code: 'KÖ', addr: 'Industriestr. 1, 50667 Köln', plan: true }] } });
-  await p.goto(B + '/uygulama'); await p.waitForTimeout(600);
+  await p.goto(B + '/planer'); await p.waitForTimeout(600);
   const msg = () => p.locator('#orderMsg').innerText();
 
   // 1) dosyadan okunan müşteriler listeye öğrenilir
@@ -46,7 +46,8 @@ const H = { 'X-Requested-With': 'app' };
   // 4) planlamaya al
   await p.click('#manPlan'); await p.waitForTimeout(400);
   const m4 = await msg(); console.log('planlama:', m4);
-  assert.match(m4, /3 satır okundu \(elle giriş\)/); assert.match(m4, /256 kg/);
+  // elle eklenenler aynı günün dosya siparişlerine eklenir, onları silmez (3 dosya + 3 elle satır)
+  assert.match(m4, /6 satır okundu \(dosya \+ elle giriş\)/); assert.match(m4, /846 kg/);
 
   // 5) ertesi gün: liste boş, geçen seferkiler tek tıkla
   const d0 = await p.inputValue('#date'); const d1 = new Date(new Date(d0 + 'T12:00:00').getTime() + 864e5).toISOString().slice(0, 10);

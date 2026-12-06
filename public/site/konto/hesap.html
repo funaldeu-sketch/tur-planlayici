@@ -14,7 +14,7 @@
 <header class="top"><div class="wrap">
   <a class="brand" href="/">{{LOGO}}{{MARKA}}</a>
   <nav class="links" aria-label="Hauptnavigation">
-    <a class="btn primary" href="/uygulama">Zum Planer</a>
+    <a class="btn primary" href="/planer">Zum Planer</a>
   </nav>
 </div></header>
 <main class="konto-main"><div class="wrap">
@@ -28,7 +28,7 @@
   <p class="muted">Firmeneinstellungen, Kundenliste, Aufträge und gespeicherte Standorte als eine JSON-Datei.</p>
   <a class="btn ghost" href="/api/disa-aktar" download>Meine Daten herunterladen</a>
 
-  <form data-api="/api/hesap-sil" data-next="/giris?silindi=1" novalidate>
+  <form data-api="/api/hesap-sil" data-next="/anmelden?silindi=1" novalidate>
     <h2 class="sec">Konto löschen</h2>
     <p class="muted" id="silNot">Löscht der Inhaber des Firmenkontos, werden alle Daten der Firma und alle Benutzer endgültig gelöscht. Löscht ein anderer Benutzer, wird nur sein eigener Benutzer gelöscht. Aus den Sicherungen verschwinden die Daten spätestens nach 14 Tagen. Nicht rückgängig zu machen.</p>
     <label for="password">Ihr Passwort</label>
