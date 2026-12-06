@@ -74,11 +74,23 @@ async function untranslated(p) {
       await db.query("UPDATE companies SET plan='pro' WHERE id=(SELECT company_id FROM users WHERE email=$1)", [demail]); await db.end(); }
     // önce boş hesapta sihirbaz
     await p.goto(B + '/uygulama'); await p.waitForTimeout(800);
-    for (let i = 0; i < 5; i++) {
+    // her adımda: önce boşken "Weiter" (hata mesajları da çevrilmiş olmalı), sonra doldurup ilerle; 4 adımın hepsi görülmeli
+    const doldur = [
+      async () => { await p.fill('.wiz [data-f="key"]', 'KÖLN'); await p.fill('.wiz [data-f="addr"]', 'Industriestr. 1, 50667 Köln, Deutschland'); },
+      async () => { await p.fill('.wiz [data-f="plate"]', 'K AB 1'); await p.fill('.wiz [data-f="cap"]', '7500'); await p.fill('.wiz [data-f="drivers"]', 'THOMAS'); },
+      async () => {}, async () => {}];
+    const adimlar = [];
+    for (let i = 0; i < 4; i++) {
+      adimlar.push(await p.locator('#wizTitle').innerText());
       note('sihirbaz ' + i, await untranslated(p));
-      const nx = p.locator('.wiz button:has-text("Weiter")'); if (!(await nx.count())) break;
-      await nx.first().click().catch(() => {}); await p.waitForTimeout(200);
+      const ph = await p.evaluate(() => [...document.querySelectorAll('.wiz [placeholder]')].map(e => e.placeholder).join(' | '));
+      assert.ok(!/AHMET|MEHMET|ör\./.test(ph), 'Almanca örnekler: ' + ph);
+      if (i < 2) { await p.click('.wiz .wiz-next'); await p.waitForTimeout(200); note('sihirbaz-hata ' + i, await untranslated(p)); }
+      await doldur[i]();
+      if (i < 3) { await p.click('.wiz .wiz-next'); await p.waitForTimeout(250); }
     }
+    assert.deepStrictEqual(adimlar.map(t => t.toLowerCase()), ['depots', 'fahrzeuge und fahrer', 'arbeitsregeln', 'fertig'], 'sihirbazın 4 adımı görülmeli: ' + adimlar);
+    await p.click('.wiz .wiz-later').catch(() => {}); await p.waitForTimeout(200);
     const day = new Date().toISOString().slice(0, 10);
     await p.request.put(B + '/api/state', { headers: H, data: {
       tp_setup_done: true, tp_src: 'manual',

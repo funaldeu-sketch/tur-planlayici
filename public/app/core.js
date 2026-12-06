@@ -82,7 +82,7 @@ function checkStop(s, plz){
   const pkC=pk.replace(/\s+/g,'');
   if(!s.ccKnown){ const g=guessCc(pkC); out.push({code:'country', text: String(s.country||'').trim()? `Ülke tanınmadı: "${s.country}"` : 'Ülke boş', guess:g}); }
   if(!pk) out.push({code:'pk', text:'Posta kodu boş'});
-  else if(PK_RE[s.cc] && !PK_RE[s.cc].test(pkC)) out.push({code:'pk', text:`Posta kodu ${s.cc.toUpperCase()} biçimine uymuyor: "${pk}"`, guess:guessCc(pkC)});
+  else if(PK_RE[s.cc] && !PK_RE[s.cc].test(pkC)) { const g=guessCc(pkC); out.push({code:'pk', text:`Posta kodu ${s.cc.toUpperCase()} biçimine uymuyor: "${pk}"`+(g&&g!==s.cc?`. ${g.toUpperCase()} posta koduna benziyor, ülkeyi kontrol edin.`:''), hint:g&&g!==s.cc?g:null}); }
   if(!city) out.push({code:'city', text:'Şehir boş'});
   const T=plz && plz[s.cc];
   if(T && pk && (!PK_RE[s.cc] || PK_RE[s.cc].test(pkC))){

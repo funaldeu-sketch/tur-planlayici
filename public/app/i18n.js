@@ -147,7 +147,7 @@
     'Planlamaya dahil': 'In Planung', 'CRM Tur': 'ERP-Tour', 'Durum': 'Status', 'Koordinat': 'Koordinate', 'enlem, boylam': 'Breite, Länge',
     'Koordinat bulunamazsa ya da yanlışsa Google Maps\'te yeri sağ tıklayıp koordinatı kopyalayın ve "enlem, boylam" olarak yazın. Program bunu o müşteri için hatırlar.': 'Fehlt die Koordinate oder ist sie falsch: In Google Maps mit Rechtsklick die Koordinate kopieren und als „Breite, Länge“ eintragen. Das Programm merkt sie sich für diesen Kunden.',
     'en yakın': 'nächstes', 'Adresine en yakın depo olarak atandı': 'Als nächstgelegenes Depot zugeordnet', 'Tur listede yok': 'Tour nicht in Liste', 'İlk durak': 'Erster Stopp',
-    'Ödeme notu: planlamada yok sayıldı': 'Zahlungshinweis: in der Planung ignoriert', 'Sabit tur': 'Feste Tour', 'Konum yok': 'Kein Standort', 'şehir': 'Ort',
+    'Ödeme notu: planlamada yok sayıldı': 'Zahlungshinweis: in der Planung ignoriert', 'Sabit tur': 'Feste Tour', 'Konum yok': 'Kein Standort', 'Manuel konum': 'Manueller Standort', 'Almanya': 'Deutschland', 'Hollanda': 'Niederlande', 'Fransa': 'Frankreich', 'Belçika': 'Belgien', 'Avusturya': 'Österreich', 'İsviçre': 'Schweiz', 'Norveç': 'Norwegen', 'Danimarka': 'Dänemark', 'Lüksemburg': 'Luxemburg', 'Polonya': 'Polen', 'İtalya': 'Italien', 'Çekya': 'Tschechien', 'İsveç': 'Schweden', 'İspanya': 'Spanien', 'şehir': 'Ort',
     'Şehir merkezi (adres bulunamadı)': 'Ortsmitte (Adresse nicht gefunden)', 'Posta kodu merkezi (adres bulunamadı)': 'PLZ-Mitte (Adresse nicht gefunden)', 'Geri al': 'Rückgängig', 'Oturum sona erdi, yeniden giriş yapın.': 'Sitzung abgelaufen, bitte erneut anmelden.', 'Konum değişikliği geri alındı.': 'Standortänderung rückgängig gemacht.', 'Ev numarası bulunamadı, konumu kontrol edin': 'Hausnummer nicht gefunden, Standort prüfen', 'Adres tam eşleşmedi, konumu kontrol edin': 'Adresse nicht eindeutig, Standort prüfen', 'kayıt': 'gespeichert', 'Kayıtlı konum': 'Gespeicherter Standort',
     'adres': 'Adresse', 'posta kodu': 'PLZ', 'manuel': 'manuell',
     'Müşteri kendisi alıyor': 'Selbstabholung', 'varmadan önce aranacak': 'vor Ankunft anrufen', 'Kısa turlar': 'Kurze Touren',
@@ -172,10 +172,16 @@
     'Sonra yaparım': 'Später', 'Geri': 'Zurück', 'İleri': 'Weiter', 'Kaydet ve başla': 'Speichern und starten',
     'Araçlarınızın sabah çıkıp akşam döndüğü depoları girin. Adresi "Sokak No, Posta kodu Şehir, Ülke" şeklinde yazın; program depoyu haritada bu adresle bulur.': 'Geben Sie die Depots ein, von denen Ihre Fahrzeuge morgens abfahren und zu denen sie abends zurückkehren. Adresse als „Straße Nr., PLZ Ort, Land“ – damit findet das Programm das Depot auf der Karte.',
     'Depo adı': 'Depotname', 'Adres': 'Adresse', 'Bu depo buradan planlanır': 'Dieses Depot wird hier geplant', 'ör. KÖLN': 'z. B. KÖLN', 'ör. Domstraße 1, 50668 Köln, Deutschland': 'z. B. Domstraße 1, 50668 Köln, Deutschland',
-    '+ Depo ekle ': '+ Depot hinzufügen', 'Sil': 'Löschen', 'ör. AHMET MEHMET': 'z. B. AHMET MEHMET', 'ör. K AB 123': 'z. B. K AB 123', 'Şoförler': 'Fahrer', 'Kapasite (kg)': 'Kapazität (kg)',
+    '+ Depo ekle ': '+ Depot hinzufügen', 'Sil': 'Löschen', 'ör. AHMET MEHMET': 'z. B. THOMAS STEFAN', 'ör. K AB 123': 'z. B. K AB 123', 'Şoförler': 'Fahrer', 'Kapasite (kg)': 'Kapazität (kg)',
     'Her araç için plaka, taşıyabileceği en fazla yük (kg) ve o aracı kullanabilen şoförleri yazın. Şoför adlarını boşlukla ayırın; bir şoför birden fazla araçta yazılabilir. Program her tura, o aracı kullanabilen ve o gün çalışan bir şoför verir.': 'Geben Sie für jedes Fahrzeug Kennzeichen, maximale Zuladung (kg) und die berechtigten Fahrer ein. Fahrernamen durch Leerzeichen trennen; ein Fahrer darf bei mehreren Fahrzeugen stehen. Jede Tour erhält einen berechtigten Fahrer, der an dem Tag arbeitet.',
     'Bu değerler her gün kullanılır; sonra planlayıcının 1. bölümünden değiştirebilirsiniz.': 'Diese Werte gelten täglich; Sie können sie später in Abschnitt 1 ändern.',
     'İlk araç çıkış saati': 'Abfahrt erstes Fahrzeug', 'Müşteriye en erken teslim': 'Früheste Lieferung beim Kunden', 'Durak başına süre (dk)': 'Standzeit je Stopp (Min.)',
+    'Durakta geçen süre (dk)': 'Standzeit je Stopp (Min.)', '+ her 100 kg için ek süre (dk)': '+ Zusatzzeit je 100 kg (Min.)',
+    'Uzak turlarda en uzun süre (saat)': 'Längste Dauer bei Ferntouren (Std.)', 'Harita süresine eklenecek pay (%)': 'Zuschlag auf die Kartenfahrzeit (%)',
+    '"Uzak tur": depodan kuş uçuşu 180 km\'den uzak durağı olan tur. "Pay": kamyon, trafik ve molalar için harita süresine eklenen yüzde.': '„Ferntour“: Tour mit einem Stopp, der Luftlinie mehr als 180 km vom Depot entfernt ist. „Zuschlag“: Prozentsatz, der für Lkw, Verkehr und Pausen auf die Kartenfahrzeit aufgeschlagen wird.',
+    'ör. 3500': 'z. B. 3500',
+    'Müşteri no, Müşteri adı, Ülke, Posta kodu, Şehir, Sokak (varsa), Tur (varsa), Ağırlık, Belge no, Not (teslim saati notları okunur).': 'Kundennr., Kundenname, Land, PLZ, Ort, Straße (falls vorhanden), Tour (falls vorhanden), Gewicht, Belegnr., Notiz (Hinweise zur Lieferzeit werden gelesen).',
+    'Her şeyi sonra planlayıcıdaki 1. ve 2. bölümden değiştirebilirsiniz.': 'Alles lässt sich später in Abschnitt 1 und 2 des Planers ändern.',
     'En uzun tur süresi (saat)': 'Längste Tourdauer (Std.)', 'Yol süresine eklenecek pay (%)': 'Zuschlag auf die Fahrzeit (%)',
     'En az bir depo girin.': 'Bitte mindestens ein Depot eingeben.', 'Her deponun bir adı olmalı.': 'Jedes Depot braucht einen Namen.', 'İki depo aynı adı taşıyamaz.': 'Zwei Depots dürfen nicht gleich heißen.',
     'En az bir depoda "Planla" işaretli olmalı.': 'Mindestens ein Depot muss „Planen“ markiert haben.', 'En az bir araç girin.': 'Bitte mindestens ein Fahrzeug eingeben.', 'Her aracın plakası olmalı.': 'Jedes Fahrzeug braucht ein Kennzeichen.',
@@ -204,7 +210,7 @@
     'GÜNLÜK MAL CIKIS DETAYLI KG RAPORU': 'TÄGLICHER WARENAUSGANG – KG-BERICHT', 'Taşı': 'Verschieben', 'Çıkış → dönüş': 'Abfahrt → Rückkehr', 'Belge': 'Beleg',
     'Durağı başka tura taşı (ya da satırı sürükleyip başka turun üzerine bırakın)': 'Stopp auf eine andere Tour verschieben (oder die Zeile auf eine andere Tour ziehen)',
     "WSC alımı genelde çarşamba veya perşembe; işaretlenince HTL satırı 'HTL +WSC+HTL' olur": "WSC-Abholung meist mittwochs oder donnerstags; markiert wird die HTL-Zeile zu 'HTL +WSC+HTL'",
-    'K AB 123\t12000\tAHMET MEHMET\nK AB 456\t3500\tALI (DEPO 2)': 'K AB 123\t12000\tAHMET MEHMET\nK AB 456\t3500\tALI (DEPOT 2)',
+    'K AB 123\t12000\tAHMET MEHMET\nK AB 456\t3500\tALI (DEPO 2)': 'K AB 123\t12000\tTHOMAS STEFAN\nK AB 456\t3500\tMARKUS (DEPOT 2)',
     'Tur Listesi': 'Tourenliste', 'KG Raporu': 'kg-Bericht', 'Maliyet': 'Kosten', 'Plaka': 'Kennzeichen', 'PK': 'PLZ', 'BelgeNo': 'Belegnr.',
     'YIL': 'JAHR', 'AY': 'MONAT', 'HAFTA': 'WOCHE', 'TONAJ': 'TONNAGE', 'Top Km': 'Gesamt km',
     'Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı.': 'Die Adressdienste antworten gerade nicht. Gespeicherte Kunden wurden mit gespeichertem Standort geplant.',
@@ -263,7 +269,7 @@
     ['[{0} yüklendi]', '[{0} geladen]'], ['{0}. satır', '{0}. Zeile'], ['{0} (örn. {1})', '{0} (z. B. {1})'],
     ['Seçilmesi gereken: {0}', 'Bitte auswählen: {0}'], ['Aynı sütun birden fazla alana seçilmiş: {0}', 'Dieselbe Spalte ist mehreren Feldern zugeordnet: {0}'],
     ['Veri kontrolü: {0} durağın adresinde sorun var', 'Datenprüfung: Adressprobleme bei {0} Stopps'], ['{0} kayıtlı adres düzeltmesi uygulanıyor.', '{0} gespeicherte Adresskorrekturen werden angewendet.'],
-    ['Ülke tanınmadı: "{0}"', 'Land nicht erkannt: „{0}“'], ['Posta kodu {0} biçimine uymuyor: "{1}"', 'PLZ passt nicht zum Format {0}: „{1}“'],
+    ['Ülke tanınmadı: "{0}"', 'Land nicht erkannt: „{0}“'], ['Posta kodu {0} biçimine uymuyor: "{1}"', 'PLZ passt nicht zum Format {0}: „{1}“'], ['{0} posta koduna benziyor, ülkeyi kontrol edin.', 'Sieht aus wie eine PLZ aus {0}, bitte Land prüfen.'],
     ['Posta kodu {0} {1} listesinde yok', 'PLZ {0} ist in der Liste {1} nicht vorhanden'], ['Posta kodu {0} "{1}" ile uyuşmuyor (listede: {2})', 'PLZ {0} passt nicht zu „{1}“ (laut Liste: {2})'],
     ['Adres: {0}', 'Adresse: {0}'], ['{0} deposu', 'Depot {0}'], ['{0} sa {1} dk', '{0} Std. {1} Min.'], ['{0} DEPO', 'DEPOT {0}'],
     ['· {0} durak · {1} kg', '· {0} Stopps · {1} kg'], ['Tur günü değil (normal günü: {0})', 'Kein Tourtag (üblich: {0})'],
@@ -315,7 +321,9 @@
   const EX = new Map(Object.entries(DE.exact).map(([k, v]) => [sq(k), v]));
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // Sabit kısmı kısa kalıplar (ör. 'Tur {0}', '{0} DEPO') yalnız metnin tamamına uygulanır, başka bir kalıbın değerine asla
-  const PAT = DE.pat.map(([k, v]) => [new RegExp('^' + reEsc(sq(k)).replace(/\\\{(\d)\\\}/g, '(.+?)') + '$', 's'), v, k, k.replace(/\{\d\}/g, '').replace(/[^\p{L}]/gu, '').length < 6]);
+  const PAT = DE.pat.map(([k, v]) => [new RegExp('^' + reEsc(sq(k)).replace(/\\\{(\d)\\\}/g, '(.+?)') + '$', 's'), v, k, k.replace(/\{\d\}/g, '').replace(/[^\p{L}]/gu, '').length < 6])
+    // en uzun sabit kısım önce: 'Tur süresi {0} saati aşıyor.' gibi özel kalıbı 'Tur {0}' yutmasın
+    .map((x, i) => [x, i, x[2].replace(/\{\d\}/g, '').length]).sort((a, b) => b[2] - a[2] || a[1] - b[1]).map(x => x[0]);
 
   // Müşteri/ERP verisi (ad, şehir, tur adı, plaka, şoför, not…) asla çevrilmez. Uygulama veri listesini setData ile verir.
   let dataFn = null, dataSet = null, guard = true;
