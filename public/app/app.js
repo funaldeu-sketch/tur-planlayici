@@ -25,7 +25,7 @@ const t_=s=>window.I18N?I18N.t(s):s, f_=(k,...a)=>window.I18N?I18N.f(k,...a):k.r
 let depots=LS.get('tp_depots',null)||(P.depots||[]).map(d=>({...d}));
 const depotByKey=k=>depots.find(d=>N(d.key)===N(k));
 const plannedKeys=()=>depots.filter(d=>d.plan).map(d=>d.key);
-function saveDepots(){ LS.set('tp_depots',depots); renderDepots(); renderFleet(); if(stops.length) readOrders(true); }
+function saveDepots(){ LS.set('tp_depots',depots); try{ tourMap=Core.parseTours(tourText,depKeys()); fixedSet=Core.parseFixed(tourText,depKeys()); $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); }catch(e){} /* ilk yüklemede tur listesi henüz yok */ renderDepots(); renderFleet(); if(stops.length) readOrders(true); }
 function renderDepots(){
   const tb=$('depotRows'); tb.innerHTML='';
   depots.forEach((d,i)=>{ const tr=document.createElement('tr');
@@ -121,10 +121,15 @@ function remindCheck(rows){ const box=$('remindBox'); const iso=$('date').value;
 }
 let lastRows=null;
 let tourText=deHead(LS.get('tp_tours2',null))||DEFAULT_TOURS;
-let  tourMap=Core.parseTours(tourText), fixedSet=Core.parseFixed(tourText);
-function setTours(t){ tourText=t; tourMap=Core.parseTours(t); fixedSet=Core.parseFixed(t); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length;
+const depKeys=()=>[...depots.map(d=>d.key),'SPEDITION'];   // boşlukla yazılmış satırda sondaki depo adı bunlarla eşleşir
+let  tourMap=Core.parseTours(tourText,depKeys()), fixedSet=Core.parseFixed(tourText,depKeys());
+function tourBad(){ const b=Core.tourRows(tourText,depKeys()).bad, e=$('tourBad'); if(!e) return; e.hidden=!b.length;
+  e.textContent=b.length? f_('Anlaşılamayan satırlar ({0}): {1}. Her satır: tur adı, sonra Depolar tablosundaki depo adı.', b.length, b.slice(0,5).join(' · ')+(b.length>5?' …':'')) : ''; }
+function setTours(t){ tourText=t; tourMap=Core.parseTours(t,depKeys()); fixedSet=Core.parseFixed(t,depKeys()); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; tourBad();
   if(stops.length){ const had=!!plan; readOrders(true); if(had) status('Tur listesi değişti; plan silindi. Lütfen yeniden planlayın.',null,'warn'); } }
-$('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length;
+$('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length; tourBad();
+// listede Tab tuşu sütun ayırır (alan değiştirmez)
+$('tourList').addEventListener('keydown',e=>{ if(e.key!=='Tab'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey) return; e.preventDefault(); const a=e.target, i=a.selectionStart; a.setRangeText('\t',i,a.selectionEnd,'end'); });
 $('tourSave').onclick=()=>{ setTours($('tourList').value); $('tourSave').textContent='Kaydedildi'; setTimeout(()=>$('tourSave').textContent='Listeyi kaydet',1500); };
 $('remindList').value=remindText;
 $('remindList').addEventListener('change',()=>{ remindText=$('remindList').value; LS.set('tp_remind',remindText===DEFAULT_REMIND?null:remindText); remindCheck(lastRows); });

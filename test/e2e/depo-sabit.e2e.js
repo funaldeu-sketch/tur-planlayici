@@ -33,6 +33,18 @@ const H = { 'X-Requested-With': 'app' };
   await p.reload(); await p.waitForTimeout(600);
   assert.match(await p.inputValue('#tourList'), /TOUR X\tSÜD/);  // sunucuya kaydedildi
 
+  // 3) listeyi elle, boşluklarla yazmak (Tab yok) ve sondaki FEST: doğru okunur
+  await p.click('a[href="#einstellungen"]'); await p.waitForTimeout(300);
+  await p.evaluate(() => { document.getElementById('erpBox').open = true; document.getElementById('tourList').closest('details').open = true; });
+  await p.fill('#tourList', 'TOUR DEPOT FEST\nTOUR A NORD\nTOUR X SÜD FEST\nkaputt');
+  await p.click('#tourSave'); await p.waitForTimeout(400);
+  assert.strictEqual(await p.locator('#tourCount').innerText(), '2');
+  assert.match(await p.locator('#tourBad').innerText(), /Nicht erkannte Zeilen \(1\): kaputt/);
+  assert.strictEqual(await dp(0), 'NORD (Tour fest)'); assert.strictEqual(await dp(1), 'SÜD (Tour fest)');
+  // Tab tuşu listede sütun ayırır
+  await p.fill('#tourList', ''); await p.focus('#tourList'); await p.keyboard.type('TOUR A'); await p.keyboard.press('Tab'); await p.keyboard.type('NORD');
+  assert.strictEqual(await p.inputValue('#tourList'), 'TOUR A\tNORD');
+
   assert.deepStrictEqual(errs, []);
   console.log('depo-sabit: tamam'); await br.close();
 })().catch(e => { console.error(e); process.exit(1); });
