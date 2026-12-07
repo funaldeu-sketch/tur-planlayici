@@ -1042,6 +1042,11 @@ function drawMap(){
     // 20.11.2026: CARTO artık API anahtarı istiyor; OSM döşemeleri bilgisayardan açılan dosyayı engelliyor → Esri sokak haritası
     // Aşama 4: kendi Protomaps harita dosyamız (PMTILES_FILE); yoksa geliştirme için Esri
     if(SV.tiles && window.protomapsL) protomapsL.leafletLayer({url:SV.tiles, flavor:'light', lang:'de', attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Protomaps'}).addTo(map);
+    // harita dosyası yalnız kendi bölgemizi kapsar: dışına kaydırılamaz, kapsamın tamamını gösterecek kadar uzaklaşılabilir (gri alan görünmez)
+    if(SV.tiles && Array.isArray(SV.tilesBbox)){ const [w,s_,e,n]=SV.tilesBbox, B=L.latLngBounds([s_,w],[n,e]);
+      map.setMaxBounds(B.pad(0.02)); map.options.maxBoundsViscosity=1;
+      const fit=()=>{ const z=map.getBoundsZoom(B,true); map.setMinZoom(Math.max(3,z)); if(map.getZoom()<map.getMinZoom()) map.setZoom(map.getMinZoom()); };
+      fit(); map.on('resize',fit); $('map').classList.add('pm'); $('map').lmap=map; }
     else if(SV.strict) map.attributionControl.addAttribution('Harita dosyası yüklenmedi');
     else L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Tiles &copy; Esri'}).addTo(map);
     layer=L.layerGroup().addTo(map); map.on('click',pickAt); }
