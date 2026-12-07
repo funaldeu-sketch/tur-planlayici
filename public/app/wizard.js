@@ -181,10 +181,9 @@
       if (!ds.some(d => d.plan)) return 'En az bir depoda "Planla" işaretli olmalı.';
       data.depots = ds;
       // depo adı değiştiyse turlar ve araçlar yeni adı alır (satırın ilk adı orig'de)
-      ds.forEach(d => { const nk = d.key.trim().toUpperCase(); if (d.orig && norm(d.orig) !== norm(nk)) {
-        data.tours.forEach(t => { if (norm(t.depot) === norm(d.orig)) t.depot = nk; });
-        data.fleet.forEach(v => { if (norm(v.depo) === norm(d.orig)) v.depo = nk; }); }
-        d.orig = nk; });
+      // önce eşleme kurulur, sonra tek geçişte uygulanır (A↔B yer değiştirmesi de doğru çalışır)
+      const ren = new Map(); ds.forEach(d => { const nk = d.key.trim().toUpperCase(); if (d.orig && norm(d.orig) !== norm(nk)) ren.set(norm(d.orig), nk); d.orig = nk; });
+      if (ren.size) { data.tours.forEach(t => { const x = ren.get(norm(t.depot)); if (x) t.depot = x; }); data.fleet.forEach(v => { const x = ren.get(norm(v.depo)); if (x) v.depo = x; }); }
     }
     if (step === S_TOUR && !data.noTours) {
       const ok = [...depotKeys(), 'SPEDITION'].map(norm), miss = data.tours.filter(t => !t.depot || !ok.includes(norm(t.depot)));
