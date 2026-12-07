@@ -9,6 +9,7 @@ const H = { 'X-Requested-With': 'app' };
 const PLZ = path.join(__dirname, '..', '..', 'public', 'app', 'plz', 'de.json');
 (async () => {
   const hadPlz = fs.existsSync(PLZ);
+  fs.mkdirSync(path.dirname(PLZ), { recursive: true });
   if (!hadPlz) fs.writeFileSync(PLZ, JSON.stringify({ '50667': [50.94, 6.955, 'Köln'], '50668': [50.95, 6.96, 'Köln'], '53111': [50.73, 7.1, 'Bonn'],
     '87766': [47.99, 10.24, 'Memmingerberg'], '80331': [48.137, 11.575, 'München'], '89537': [48.62, 10.24, 'Giengen'] }));
   const br = await chromium.launch(); const p = await (await br.newContext()).newPage();
@@ -75,6 +76,30 @@ const PLZ = path.join(__dirname, '..', '..', 'public', 'app', 'plz', 'de.json');
     await p.fill('#tourNew', 'WEST 1'); await p.selectOption('#tourNewDep', 'NORD'); await p.click('#tourAdd'); await p.waitForTimeout(200);
     assert.match(await list(), /WEST 1\tNORD/);
     assert.strictEqual(await p.locator('#tourCount').innerText(), '4');
+
+    // 5) anlaşılamayan satır tablo düzenlemesinde silinmez
+    await p.evaluate(() => { document.getElementById('tourTextBox').open = true; });
+    await p.fill('#tourList', (await list()) + '\nkaputt'); await p.click('#tourSave'); await p.waitForTimeout(200);
+    await p.locator('#tourRows tr').nth(0).locator('input[type=checkbox]').check(); await p.waitForTimeout(200);
+    assert.match(await list(), /\nkaputt$/);
+
+    // 6) depo adı değişince tur listesi de değişir
+    await p.fill('#dky0', 'NORDEN'); await p.press('#dky0', 'Tab'); await p.waitForTimeout(300);
+    assert.match(await list(), /WEST 1\tNORDEN/); assert.ok(!/\tNORD(\t|\n|$)/.test(await list()));
+
+    // 7) sihirbaz sayfa yenilenmeden açılınca güncel listeyi gösterir ve kaydedince bozmaz
+    await p.evaluate(() => openSetupWizard()); await p.waitForTimeout(300);
+    assert.strictEqual(await p.inputValue('.wiz [data-f="key"] >> nth=0'), 'NORDEN');
+    await next();
+    assert.strictEqual(await p.locator('.wiz [data-tdep]').count(), 4);
+    const names = await p.locator('.wiz-body tbody td:first-child').allInnerTexts();
+    assert.ok(names.some(t => /WEST 1/.test(t)), names.join('|'));
+    assert.strictEqual(await p.locator('.wiz [data-tdep]').nth(names.findIndex(t => /WEST 1/.test(t))).inputValue(), 'NORDEN');
+    const before = await list();
+    await next(); await next(); await next();
+    await Promise.all([p.waitForNavigation(), p.click('.wiz .wiz-next')]); await p.waitForTimeout(800);
+    const after = await list();
+    assert.deepStrictEqual(after.split('\n').sort(), before.split('\n').sort());
     assert.deepStrictEqual(errs, []);
     console.log('kurulum-turlar: tamam');
   } finally { await br.close(); if (!hadPlz) fs.unlinkSync(PLZ); }

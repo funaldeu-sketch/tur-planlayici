@@ -7,14 +7,17 @@
   const splitDrv = t => String(t || '').split(/\s*[,;\/\n]\s*/).map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  const curDepots = ST.tp_depots || P.depots || [];
+  // Veriler sihirbaz her açıldığında güncel durumdan kurulur (ST, planlayıcının LS.set ettiği nesnenin kendisi): ayarlarda yapılan değişiklikler kaybolmaz
+  let curDepots, curFleet, cs, data, emptyAccount;
   // örnek veri yalnız tamamen boş hesaba önerilir (müşteri, araç, tur listesi, sipariş yokken)
   const filled = v => v != null && (typeof v === 'string' ? v.trim() !== '' : typeof v === 'object' ? Object.keys(v).length > 0 : true);
-  const emptyAccount = !['tp_depots', 'tp_fleet3', 'tp_customers', 'tp_man_orders', 'tp_tours2', 'tp_manual'].some(k => filled(ST[k]))
+  function build() {
+  curDepots = ST.tp_depots || P.depots || [];
+  emptyAccount = !['tp_depots', 'tp_fleet3', 'tp_customers', 'tp_man_orders', 'tp_tours2', 'tp_manual'].some(k => filled(ST[k]))
     && !filled(P.depots) && !filled(P.fleet) && !filled(P.master);
-  const curFleet = ST.tp_fleet3 || P.fleet || [];
-  const cs = ST.tp_settings || {};
-  const data = {
+  curFleet = ST.tp_fleet3 || P.fleet || [];
+  cs = ST.tp_settings || {};
+  data = {
     depots: curDepots.length ? curDepots.map(d => ({ key: d.key, addr: d.addr, plan: d.plan !== false })) : [{ key: '', addr: '', plan: true }],
     fleet: curFleet.length ? curFleet.map(v => ({ plate: v.plate, cap: v.cap, depo: v.depo, drivers: (v.drivers || []).join(', '), on: v.on !== false })) : [{ plate: '', cap: '', depo: '', drivers: '', on: true }],
     rules: {
@@ -22,13 +25,16 @@
       drivePct: cs.drivePct ?? 15, svcKg: cs.svcKg ?? 0.5,
     },
   };
+  /* Turlar: ERP'deki her tur bir depoya bağlanır (tp_tours2). Mevcut liste varsa ondan başlar; anlaşılamayan satırlar da korunur. */
+  const tr = (typeof Core !== 'undefined' && ST.tp_tours2) ? Core.tourRows(ST.tp_tours2, [...curDepots.map(d => d.key), 'SPEDITION']) : { rows: [], bad: [] };
+  data.tours = tr.rows.map(r => ({ tour: r.tour, depot: r.depot, fixed: r.fixed, n: 0, sug: '' }));
+  data.badTours = tr.bad;
+  data.noTours = false;
+  }
+  build();
   const STEPS = ['Depolar', 'Turlar', 'Araçlar ve şoförler', 'Çalışma kuralları', 'Hazır'];
   const S_DEP = 0, S_TOUR = 1, S_FLEET = 2, S_RULES = 3;
   let step = 0;
-  /* Turlar: ERP'deki her tur bir depoya bağlanır (tp_tours2). Mevcut liste varsa ondan başlar. */
-  const curTours = (typeof Core !== 'undefined' && ST.tp_tours2) ? Core.tourRows(ST.tp_tours2, curDepots.map(d => d.key)).rows : [];
-  data.tours = curTours.map(r => ({ tour: r.tour, depot: r.depot, fixed: r.fixed, n: 0, sug: '' }));
-  data.noTours = false;
   // Tek depoda bütün turlar zaten o depodan çıkar: adım atlanır
   const skipTours = () => depotKeys().length <= 1;
 
@@ -42,7 +48,7 @@
   /* ---- Turlar adımı ---- */
   const plzCache = {};
   const loadPlz = cc => plzCache[cc] || (plzCache[cc] = fetch('/app/plz/' + cc + '.json').then(r => r.ok ? r.json() : null).catch(() => null));
-  const posOf = (tab, pk) => { if (!tab) return null; const k = String(pk || '').replace(/\s+/g, '').toUpperCase(); const v = tab[k] || tab[k.slice(0, 4)] || tab[k.slice(0, 5)]; return v ? { lat: v[0], lng: v[1] } : null; };
+  const posOf = (tab, pk) => { if (!tab) return null; const k = String(pk || '').replace(/\s+/g, '').toUpperCase(); const v = tab[k] || (/^\d{4}$/.test(k) && tab['0' + k]) || tab[k.slice(0, 4)] || tab[k.slice(0, 5)]; return v ? { lat: v[0], lng: v[1] } : null; };
   // Depo konumu: adresteki posta kodu + ülke (yaklaşık; öneri için yeter)
   async function depotPos() { const out = {};
     for (const d of data.depots) { const m = String(d.addr).match(/\b(\d{4,5})\b/); if (!m) continue;
@@ -67,7 +73,7 @@
     else { rd.onload = () => ok(Core.splitText(rd.result)); rd.readAsText(f); } }); }
   function renderTours(body) {
     const keys = depotKeys();
-    const opt = sel => `<option value="">${esc(I18N.t('— depo seçin —'))}</option>` + keys.map(k => `<option data-noi18n value="${esc(k)}" ${norm(k) === norm(sel) ? 'selected' : ''}>${esc(k)}</option>`).join('');
+    const opt = sel => `<option value="">${esc(I18N.t('— depo seçin —'))}</option>` + [...keys, 'SPEDITION', ...(sel && !keys.concat('SPEDITION').some(k => norm(k) === norm(sel)) ? [sel] : [])].map(k => `<option data-noi18n value="${esc(k)}" ${norm(k) === norm(sel) ? 'selected' : ''}>${esc(k)}</option>`).join('');
     body.innerHTML = `<p class="hint">Siparişlerinizde ERP'den gelen bir tur adı varsa (ör. "NORD 1"), her turun hangi depodan çıktığını burada bir kez belirleyin. Program bunu her gün kullanır; listede olmayan yeni bir tur en yakın depodan çıkar.</p>
       <div class="wiz-demo"><p><b>Turları dosyadan bulun:</b> ERP'nizden birkaç günlük sipariş listesini (Excel/CSV, tur sütunuyla) seçin. Program bütün turları listeler ve adreslere göre bir depo önerir; siz yalnız kontrol edersiniz.</p>
         <input type="file" accept=".xlsx,.xls,.csv,.txt" data-tfile aria-label="Sipariş dosyası"><span class="hint" data-tmsg></span></div>
@@ -211,7 +217,7 @@
     const body = { tp_depots: depots, tp_fleet3: fleet, tp_settings: settings, tp_setup_done: new Date().toISOString() };
     if (!skipTours() && !data.noTours && data.tours.length) {
       const head = document.documentElement.dataset.dil === 'tr' ? 'TUR\tDEPO\tSABİT' : 'TOUR\tDEPOT\tFEST';
-      body.tp_tours2 = [head, ...data.tours.map(t => [t.tour, keys.find(k => norm(k) === norm(t.depot)) || t.depot, t.fixed ? 'x' : ''].join('\t').replace(/\t$/, ''))].join('\n');
+      body.tp_tours2 = [head, ...data.tours.map(t => [t.tour, keys.find(k => norm(k) === norm(t.depot)) || t.depot, t.fixed ? 'x' : ''].join('\t').replace(/\t$/, '')), ...(data.badTours || [])].join('\n');
     }
     if (!ST.tp_absent) body.tp_absent = [];
     const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'app' }, body: JSON.stringify(body) });
@@ -230,7 +236,7 @@
   q('.wiz-back-btn').onclick = () => { if (step > 0) { step--; if (step === S_TOUR && skipTours()) step--; render(); } };
   q('.wiz-later').onclick = () => { box.remove(); };
 
-  function open() { step = 0; render(); document.body.appendChild(box); }
+  function open() { build(); step = 0; render(); document.body.appendChild(box); }
   window.openSetupWizard = open;
   const link = $('wizLink'); if (link) link.onclick = e => { e.preventDefault(); open(); };
 

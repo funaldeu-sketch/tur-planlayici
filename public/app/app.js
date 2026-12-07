@@ -32,7 +32,10 @@ function renderDepots(){
     tr.innerHTML=`<td><input type="checkbox" id="dpl${i}"></td><td class="mono"><input id="dky${i}" style="width:9em"></td><td><input id="dad${i}"></td><td><button class="ghost" type="button" aria-label="Depoyu sil">✕</button></td>`;
     tr.querySelector('#dky'+i).value=d.key; tr.querySelector('#dpl'+i).checked=d.plan; tr.querySelector('#dad'+i).value=d.addr;
     tr.querySelector('#dky'+i).onchange=e=>{ const nk=e.target.value.trim().toUpperCase(); if(!nk || depots.some(x=>x!==d && N(x.key)===N(nk))){ e.target.value=d.key; return; }
-      fleet.forEach(v=>{ if(N(v.depo)===N(d.key)) v.depo=nk; }); LS.set('tp_fleet3',fleet); d.key=nk; d.code=nk.slice(0,2); saveDepots(); };
+      fleet.forEach(v=>{ if(N(v.depo)===N(d.key)) v.depo=nk; }); LS.set('tp_fleet3',fleet);
+      const tr=Core.tourRows(tourText,depKeys()), old=d.key; d.key=nk; d.code=nk.slice(0,2);   // tur listesi de yeni depo adını alır
+      if(tr.rows.some(r=>N(r.depot)===N(old))){ tr.rows.forEach(r=>{ if(N(r.depot)===N(old)) r.depot=nk; }); setTours(toursFromRows(tr.rows,tr.bad)); }
+      saveDepots(); };
     tr.querySelector('button').onclick=()=>{ if(fleet.some(v=>N(v.depo)===N(d.key)) && !confirm(d.key+' deposunun araçları var. Depo yine de silinsin mi?')) return; depots.splice(i,1); saveDepots(); };
     tr.querySelector('#dpl'+i).onchange=e=>{ d.plan=e.target.checked; saveDepots(); };
     tr.querySelector('#dad'+i).onchange=e=>{ d.addr=e.target.value.trim(); saveDepots(); };
@@ -129,21 +132,21 @@ function tourBad(){ const tr=Core.tourRows(tourText,depKeys()), b=tr.bad, e=$('t
   if(u.length) t.push(f_('Depolar tablosunda olmayan depo: {0}. Bu turların siparişleri planlanmaz.', u.join(', ')));
   e.hidden=!t.length; e.textContent=t.join(' '); }
 /* Ayarlardaki tur tablosu: tur listesinin (tp_tours2) satırları; değişiklikler metne geri yazılır */
-function toursFromRows(rows){ const head=DE_UI? TOURS_HEAD_DE : TOURS_HEAD_TR; return [head,...rows.map(r=>[r.tour,r.depot,r.fixed?'x':''].join('\t').replace(/\t$/,''))].join('\n'); }
-function renderTourTable(){ const tb=$('tourRows'); if(!tb) return; const rows=Core.tourRows(tourText,depKeys()).rows, keys=depKeys(); tb.textContent='';
+function toursFromRows(rows,bad){ const head=DE_UI? TOURS_HEAD_DE : TOURS_HEAD_TR; return [head,...rows.map(r=>[r.tour,r.depot,r.fixed?'x':''].join('\t').replace(/\t$/,'')),...(bad||[])].join('\n'); }  // anlaşılamayan satırlar silinmez
+function renderTourTable(){ const tb=$('tourRows'); if(!tb) return; const TR=Core.tourRows(tourText,depKeys()), rows=TR.rows, bad=TR.bad, keys=depKeys(); tb.textContent='';
   const sel=(cur,s)=>{ const known=keys.some(k=>N(k)===N(cur)); [...keys,...(cur&&!known?[cur]:[])].forEach(k=>{ const o=document.createElement('option'); o.value=k; o.textContent=k; o.setAttribute('data-noi18n',''); s.appendChild(o); }); s.value=keys.find(k=>N(k)===N(cur))||cur; };
   rows.forEach((r,i)=>{ const tr=document.createElement('tr'); tr.innerHTML='<td class="tn"></td><td><select></select></td><td style="text-align:center"><input type="checkbox"></td><td><button type="button" class="ghost" aria-label="Sil">✕</button></td>';
     tr.querySelector('.tn').textContent=r.tour; tr.querySelector('.tn').setAttribute('data-noi18n','');
-    const s=tr.querySelector('select'); s.setAttribute('aria-label',t_('Depo')); sel(r.depot,s); s.onchange=()=>{ rows[i].depot=s.value; setTours(toursFromRows(rows)); };
-    const c=tr.querySelector('input'); c.checked=r.fixed; c.setAttribute('aria-label',t_('Sabit')); c.onchange=()=>{ rows[i].fixed=c.checked; setTours(toursFromRows(rows)); };
-    tr.querySelector('button').onclick=()=>{ rows.splice(i,1); setTours(toursFromRows(rows)); };
+    const s=tr.querySelector('select'); s.setAttribute('aria-label',t_('Depo')); sel(r.depot,s); s.onchange=()=>{ rows[i].depot=s.value; setTours(toursFromRows(rows,bad)); };
+    const c=tr.querySelector('input'); c.checked=r.fixed; c.setAttribute('aria-label',t_('Sabit')); c.onchange=()=>{ rows[i].fixed=c.checked; setTours(toursFromRows(rows,bad)); };
+    tr.querySelector('button').onclick=()=>{ rows.splice(i,1); setTours(toursFromRows(rows,bad)); };
     tb.appendChild(tr); });
   if(!rows.length){ const tr=document.createElement('tr'); const td=document.createElement('td'); td.colSpan=4; td.className='hint'; td.textContent=t_('Henüz tur yok. Siparişlerinizde tur adı yoksa bu listeye gerek yok.'); tr.appendChild(td); tb.appendChild(tr); }
   const nd=$('tourNewDep'); if(nd){ const v=nd.value; nd.textContent=''; keys.forEach(k=>{ const o=document.createElement('option'); o.value=k; o.textContent=k; o.setAttribute('data-noi18n',''); nd.appendChild(o); }); if(v && keys.includes(v)) nd.value=v; } }
 function setTours(t){ tourText=t; tourMap=Core.parseTours(t,depKeys()); fixedSet=Core.parseFixed(t,depKeys()); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable();
   if(stops.length){ const had=!!plan; readOrders(true); if(had) status('Tur listesi değişti; plan silindi. Lütfen yeniden planlayın.',null,'warn'); } }
 $('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable();
-$('tourAdd').onclick=()=>{ const v=$('tourNew').value.trim().replace(/\s+/g,' '), d=$('tourNewDep').value; if(!v||!d) return; const rows=Core.tourRows(tourText,depKeys()).rows.filter(r=>N(r.tour)!==N(v)); rows.push({tour:v,depot:d,fixed:false}); $('tourNew').value=''; setTours(toursFromRows(rows)); $('tourNew').focus(); };
+$('tourAdd').onclick=()=>{ const v=$('tourNew').value.trim().replace(/\s+/g,' '), d=$('tourNewDep').value; if(!v||!d) return; const TR=Core.tourRows(tourText,depKeys()), rows=TR.rows.filter(r=>N(r.tour)!==N(v)); rows.push({tour:v,depot:d,fixed:false}); $('tourNew').value=''; setTours(toursFromRows(rows,TR.bad)); $('tourNew').focus(); };
 $('tourNew').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('tourAdd').click(); } });
 // listede Tab tuşu sütun ayırır (alan değiştirmez)
 $('tourList').addEventListener('keydown',e=>{ if(e.key!=='Tab'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey) return; e.preventDefault(); const a=e.target, i=a.selectionStart; a.setRangeText('\t',i,a.selectionEnd,'end'); });
