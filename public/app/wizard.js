@@ -18,7 +18,7 @@
   curFleet = ST.tp_fleet3 || P.fleet || [];
   cs = ST.tp_settings || {};
   data = {
-    depots: curDepots.length ? curDepots.map(d => ({ key: d.key, addr: d.addr, plan: d.plan !== false })) : [{ key: '', addr: '', plan: true }],
+    depots: curDepots.length ? curDepots.map(d => ({ key: d.key, addr: d.addr, plan: d.plan !== false, orig: d.key })) : [{ key: '', addr: '', plan: true }],
     fleet: curFleet.length ? curFleet.map(v => ({ plate: v.plate, cap: v.cap, depo: v.depo, drivers: (v.drivers || []).join(', '), on: v.on !== false })) : [{ plate: '', cap: '', depo: '', drivers: '', on: true }],
     rules: {
       depart: cs.depart || '07:00', openT: cs.openT || '07:00', svc: cs.svc ?? 18, maxH: cs.maxH ?? 8, maxHFar: cs.maxHFar ?? 10,
@@ -180,9 +180,14 @@
       const k = ds.map(d => norm(d.key)); if (new Set(k).size !== k.length) return 'İki depo aynı adı taşıyamaz.';
       if (!ds.some(d => d.plan)) return 'En az bir depoda "Planla" işaretli olmalı.';
       data.depots = ds;
+      // depo adı değiştiyse turlar ve araçlar yeni adı alır (satırın ilk adı orig'de)
+      ds.forEach(d => { const nk = d.key.trim().toUpperCase(); if (d.orig && norm(d.orig) !== norm(nk)) {
+        data.tours.forEach(t => { if (norm(t.depot) === norm(d.orig)) t.depot = nk; });
+        data.fleet.forEach(v => { if (norm(v.depo) === norm(d.orig)) v.depo = nk; }); }
+        d.orig = nk; });
     }
     if (step === S_TOUR && !data.noTours) {
-      const miss = data.tours.filter(t => !t.depot);
+      const ok = [...depotKeys(), 'SPEDITION'].map(norm), miss = data.tours.filter(t => !t.depot || !ok.includes(norm(t.depot)));
       if (miss.length) return I18N.f('Her tura bir depo seçin. Depo seçilmemiş tur: {0}', miss.map(t => t.tour).join(', '));
     }
     if (step === S_FLEET) {

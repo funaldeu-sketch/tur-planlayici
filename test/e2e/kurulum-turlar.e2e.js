@@ -95,6 +95,13 @@ const PLZ = path.join(__dirname, '..', '..', 'public', 'app', 'plz', 'de.json');
     const names = await p.locator('.wiz-body tbody td:first-child').allInnerTexts();
     assert.ok(names.some(t => /WEST 1/.test(t)), names.join('|'));
     assert.strictEqual(await p.locator('.wiz [data-tdep]').nth(names.findIndex(t => /WEST 1/.test(t))).inputValue(), 'NORDEN');
+    // depo adı sihirbazda değişince turlar yeni adı alır; silinen depoya bağlı tur ilerlemeyi durdurur
+    await p.click('.wiz .wiz-back-btn'); await p.waitForTimeout(150);
+    await p.locator('.wiz [data-f="key"]').nth(1).fill('MITTE'); await next();
+    assert.ok((await p.locator('.wiz [data-tdep]').evaluateAll(es => es.map(e => e.value))).includes('MITTE'));
+    assert.ok(!(await p.locator('.wiz [data-tdep]').evaluateAll(es => es.map(e => e.value))).includes('SÜD'));
+    await p.click('.wiz .wiz-back-btn'); await p.waitForTimeout(150);
+    await p.locator('.wiz [data-f="key"]').nth(1).fill('SÜD'); await next();
     const before = await list();
     await next(); await next(); await next();
     await Promise.all([p.waitForNavigation(), p.click('.wiz .wiz-next')]); await p.waitForTimeout(800);
