@@ -77,6 +77,19 @@ const PLZ = path.join(__dirname, '..', '..', 'public', 'app', 'plz', 'de.json');
     assert.match(await list(), /WEST 1\tNORD/);
     assert.strictEqual(await p.locator('#tourCount').innerText(), '4');
 
+    // 4b) ayarlardan dosya: yalnız listede olmayan turlar önerilen depoyla eklenir, mevcutlara dokunulmaz
+    const csv2 = ['Kunde;PLZ;Ort;Tour;Gewicht', 'X1;80331;München;OST 9;10', 'X2;50668;Köln;TOUR A;10', 'X3;99999;Nirgendwo;LEER 1;10'].join('\n');
+    await p.setInputFiles('#tourFile', { name: 'neu.csv', mimeType: 'text/csv', buffer: Buffer.from(csv2) }); await p.waitForTimeout(600);
+    assert.match(await p.locator('#tourFileMsg').innerText(), /2 neue Touren übernommen.*Für 1 Tour wurde keine Adresse/);
+    assert.match(await list(), /OST 9\tSÜD/); assert.match(await list(), /LEER 1\tNORD/); assert.match(await list(), /TOUR A\tSÜD/);
+    assert.strictEqual(await p.locator('#tourRows tr.tour-new').count(), 2);
+    assert.match(await p.locator('#tourRows tr.tour-new').first().innerText(), /neu/);
+    await p.setInputFiles('#tourFile', { name: 'neu.csv', mimeType: 'text/csv', buffer: Buffer.from(csv2) }); await p.waitForTimeout(600);
+    assert.match(await p.locator('#tourFileMsg').innerText(), /Alle 3 Touren/);
+    // eklenenleri sil (sonraki adımlar 4 tur bekliyor)
+    for (const t of ['OST 9', 'LEER 1']) { await p.locator('#tourRows tr', { hasText: t }).locator('button').click(); await p.waitForTimeout(200); }
+    assert.strictEqual(await p.locator('#tourCount').innerText(), '4');
+
     // 5) anlaşılamayan satır tablo düzenlemesinde silinmez
     await p.evaluate(() => { document.getElementById('tourTextBox').open = true; });
     await p.fill('#tourList', (await list()) + '\nkaputt'); await p.click('#tourSave'); await p.waitForTimeout(200);
