@@ -35,7 +35,7 @@ const H = { 'X-Requested-With': 'app' };
 
   // 3) listeyi elle, boşluklarla yazmak (Tab yok) ve sondaki FEST: doğru okunur
   await p.click('a[href="#einstellungen"]'); await p.waitForTimeout(300);
-  await p.evaluate(() => { document.getElementById('erpBox').open = true; document.getElementById('tourList').closest('details').open = true; });
+  await p.evaluate(() => { document.getElementById('tourTextBox').open = true; });
   await p.fill('#tourList', 'TOUR DEPOT FEST\nTOUR A NORD\nTOUR X SÜD FEST\nkaputt');
   await p.click('#tourSave'); await p.waitForTimeout(400);
   assert.strictEqual(await p.locator('#tourCount').innerText(), '2');
