@@ -36,12 +36,32 @@ const OSRM_PARAMS = ['annotations', 'overview', 'geometries', 'sources', 'destin
 
 const STRICT = process.env.NODE_ENV === 'production';
 
+// Harita dosyasının kapsadığı alan (PMTiles v3 başlığı, bayt 102-117: min/max boylam-enlem ×1e7). Dosya değişince yeniden okunur.
+let bboxCache = { mtime: 0, bbox: null };
+function tilesBbox() {
+  try {
+    const st = fs.statSync(PMTILES_FILE);
+    if (st.mtimeMs === bboxCache.mtime) return bboxCache.bbox;
+    const fd = fs.openSync(PMTILES_FILE, 'r'), b = Buffer.alloc(127);
+    try { fs.readSync(fd, b, 0, 127, 0); } finally { fs.closeSync(fd); }
+    let bbox = null;
+    if (b.toString('latin1', 0, 7) === 'PMTiles' && b[7] === 3) {
+      const v = [102, 106, 110, 114].map(o => b.readInt32LE(o) / 1e7); // minLon, minLat, maxLon, maxLat
+      if (v[0] >= -180 && v[2] <= 180 && v[1] >= -90 && v[3] <= 90 && v[0] < v[2] && v[1] < v[3]) bbox = v;
+    }
+    bboxCache = { mtime: st.mtimeMs, bbox };
+    return bbox;
+  } catch (e) { return null; }
+}
+
 function info() {
+  const tiles = PMTILES_FILE && fs.existsSync(PMTILES_FILE) ? TILE_PATH : null;
   return {
     strict: STRICT,   // üretimde tarayıcı hiçbir durumda dış harita/adres/rota servisine gitmez
     route: !!OSRM_URL,
     geocode: !!GEOCODER_URL,
-    tiles: PMTILES_FILE && fs.existsSync(PMTILES_FILE) ? TILE_PATH : null,
+    tiles,
+    tilesBbox: tiles ? tilesBbox() : null,
   };
 }
 

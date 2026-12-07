@@ -258,3 +258,4 @@ td.geo-cell .ll-box input{width:170px;margin-top:4px}
 #map.picking,#map.picking .leaflet-interactive{cursor:crosshair}
 @keyframes pinPulse{0%{transform:scale(1)}40%{transform:scale(1.8)}100%{transform:scale(1)}}
 .leaflet-marker-icon.pulse .pin{animation:pinPulse .8s ease 2}
+#map.pm{background:#e2dfda} /* harita dosyasının kara rengi: kenarda gri boşluk görünmesin */

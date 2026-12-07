@@ -55,7 +55,7 @@ const mock = http.createServer((req, res) => {
       tp_man_orders: { [day]: [{ k: '1', kg: 300 }, { k: '2', kg: 200 }] } } });
     await p.goto(B + '/planer'); await p.waitForTimeout(800);
     const sv = await p.evaluate(() => window.__BOOT.services);
-    assert.deepStrictEqual(sv, { strict: true, route: true, geocode: false, tiles: '/harita/harita.pmtiles' });
+    assert.deepStrictEqual(sv, { strict: true, route: true, geocode: false, tiles: '/harita/harita.pmtiles', tilesBbox: null }); // bozuk dosya: kapsam okunamaz, harita sınırsız kalır
     await p.click('#manPlan'); await p.waitForTimeout(400);
     await p.click('#planBtn');
     await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 });
