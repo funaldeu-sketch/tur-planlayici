@@ -24,6 +24,19 @@
 
   <section id="abonelik" aria-labelledby="abonelikBaslik"><h2 class="sec" id="abonelikBaslik">Abonnement</h2></section>
 
+  <h2 class="sec">Passwort ändern</h2>
+  <form class="konto-form" data-api="/api/passwort-aendern" data-ok novalidate>
+    <label for="pwCurrent">Aktuelles Passwort</label>
+    <input id="pwCurrent" name="current" type="password" autocomplete="current-password" required>
+    <label for="pwNew">Neues Passwort (mindestens 10 Zeichen)</label>
+    <input id="pwNew" name="password" type="password" autocomplete="new-password" minlength="10" required>
+    <label for="pwNew2">Neues Passwort wiederholen</label>
+    <input id="pwNew2" name="password2" type="password" autocomplete="new-password" minlength="10" required>
+    <button type="submit" class="btn ghost">Passwort ändern</button>
+    <div class="err" role="alert"></div>
+    <p class="hinweis ok" role="status" hidden>Passwort geändert. Andere Geräte wurden abgemeldet.</p>
+  </form>
+
   <h2 class="sec">Ihre Daten herunterladen</h2>
   <p class="muted">Firmeneinstellungen, Kundenliste, Aufträge und gespeicherte Standorte als eine JSON-Datei.</p>
   <a class="btn ghost" href="/api/disa-aktar" download>Meine Daten herunterladen</a>

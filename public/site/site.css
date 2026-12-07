@@ -321,3 +321,4 @@ body.konto{min-height:100vh;display:flex;flex-direction:column}
 .konto-card .paketler{margin:6px 0 12px;padding-left:20px;font-size:15px;line-height:1.7}
 @media (max-width:560px){ .konto-main{padding:28px 0 12px} .konto-card{padding:22px 18px} }
 @media (max-width:420px){ body.konto nav.links .btn{display:inline-flex} }
+.konto-card .alt.sag{text-align:right;margin:4px 0 0}
