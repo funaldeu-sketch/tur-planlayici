@@ -52,10 +52,16 @@ const st=LS.get('tp_settings',{});
 if(st.depart) $('depart').value=st.depart; if(st.v>=5){ if(st.drivePct!=null) $('drivePct').value=st.drivePct; } if(st.v>=5){ if(st.svc!=null) $('svc').value=st.svc; if(st.svcKg!=null) $('svcKg').value=st.svcKg; } if(st.v>=3 && st.v<6 && String(st.bigTh)==='3500') st.bigTh='2800'; // kullanıcı kararı: 2,8 t ve üstü büyük araç
   if(st.v>=3){ if(st.maxH) $('maxH').value=st.maxH; if(st.maxHFar) $('maxHFar').value=st.maxHFar; ['openT','bigTh','gapBig','gapSmall','goal','tourPen'].forEach(k=>{ if(st[k]!=null && st[k]!=='') $(k).value=st[k]; }); }
 if(st.mode) document.querySelector(`input[name=mode][value=${st.mode}]`).checked=true;
-if(st.mode && st.mode!=='auto') $('erpBox').open=true;  // ERP turlarıyla çalışan firmada bu bölüm açık gelir
+/* Tek ERP tur seçimi → gizli mode + tourPen; tek bekleme alanı → gapSmall, gapBig = 2× (eski değerler, alan değişene kadar aynen kalır) */
+const erpSync=()=>{ const m=mode(); $('erpMode').value= m==='crm'?'crm' : m==='mix'?'mix' : (+$('tourPen').value===0?'auto0':'auto40'); };
+$('erpMode').onchange=()=>{ const v=$('erpMode').value, m=v.startsWith('auto')?'auto':v; document.querySelector(`input[name=mode][value=${m}]`).checked=true;
+  if(v==='auto0') $('tourPen').value='0'; else if(+$('tourPen').value===0) $('tourPen').value='40'; saveSettings(); };
+$('gapOne').value=$('gapSmall').value;
+$('gapOne').onchange=()=>{ const g=Math.max(0,+$('gapOne').value||0); $('gapSmall').value=g; $('gapBig').value=g*2; saveSettings(); };
 if(st.exZero===false) $('exZero').checked=false;
 $('date').value=new Date().toISOString().slice(0,10);
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
+erpSync();
 function saveSettings(){ LS.set('tp_settings',{v:6,tourPen:$('tourPen').value,drivePct:$('drivePct').value,svcKg:$('svcKg').value,goal:$('goal').value,openT:$('openT').value,bigTh:$('bigTh').value,gapBig:$('gapBig').value,gapSmall:$('gapSmall').value,depart:$('depart').value,svc:+$('svc').value,maxH:+$('maxH').value,maxHFar:+$('maxHFar').value,mode:mode(),exZero:$('exZero').checked}); }
 document.querySelectorAll('#tourPen,#drivePct,#svcKg,#goal,#depart,#openT,#bigTh,#gapBig,#gapSmall,#svc,#maxH,#maxHFar,input[name=mode],#exZero').forEach(e=>e.addEventListener('change',()=>{ saveSettings(); if(e.id==='exZero') readOrders(true); }));
 
@@ -135,17 +141,29 @@ function tourBad(){ const tr=Core.tourRows(tourText,depKeys()), b=tr.bad, e=$('t
 function toursFromRows(rows,bad){ const head=DE_UI? TOURS_HEAD_DE : TOURS_HEAD_TR; return [head,...rows.map(r=>[r.tour,r.depot,r.fixed?'x':''].join('\t').replace(/\t$/,'')),...(bad||[])].join('\n'); }  // anlaşılamayan satırlar silinmez
 function renderTourTable(){ const tb=$('tourRows'); if(!tb) return; const TR=Core.tourRows(tourText,depKeys()), rows=TR.rows, bad=TR.bad, keys=depKeys(); tb.textContent='';
   const sel=(cur,s)=>{ const known=keys.some(k=>N(k)===N(cur)); [...keys,...(cur&&!known?[cur]:[])].forEach(k=>{ const o=document.createElement('option'); o.value=k; o.textContent=k; o.setAttribute('data-noi18n',''); s.appendChild(o); }); s.value=keys.find(k=>N(k)===N(cur))||cur; };
-  rows.forEach((r,i)=>{ const tr=document.createElement('tr'); tr.innerHTML='<td class="tn"></td><td><select></select></td><td style="text-align:center"><input type="checkbox"></td><td><button type="button" class="ghost" aria-label="Sil">✕</button></td>';
+  rows.forEach((r,i)=>{ const tr=document.createElement('tr'); if(newTours.has(N(r.tour))) tr.className='tour-new'; tr.innerHTML='<td class="tn"></td><td><select></select></td><td style="text-align:center"><input type="checkbox"></td><td><button type="button" class="ghost" aria-label="Sil">✕</button></td>';
     tr.querySelector('.tn').textContent=r.tour; tr.querySelector('.tn').setAttribute('data-noi18n','');
+    if(newTours.has(N(r.tour))){ const b=document.createElement('span'); b.className='tag first'; b.textContent=t_('yeni'); tr.querySelector('.tn').append(' ',b); }
     const s=tr.querySelector('select'); s.setAttribute('aria-label',t_('Depo')); sel(r.depot,s); s.onchange=()=>{ rows[i].depot=s.value; setTours(toursFromRows(rows,bad)); };
     const c=tr.querySelector('input'); c.checked=r.fixed; c.setAttribute('aria-label',t_('Sabit')); c.onchange=()=>{ rows[i].fixed=c.checked; setTours(toursFromRows(rows,bad)); };
     tr.querySelector('button').onclick=()=>{ rows.splice(i,1); setTours(toursFromRows(rows,bad)); };
     tb.appendChild(tr); });
   if(!rows.length){ const tr=document.createElement('tr'); const td=document.createElement('td'); td.colSpan=4; td.className='hint'; td.textContent=t_('Henüz tur yok. Siparişlerinizde tur adı yoksa bu listeye gerek yok.'); tr.appendChild(td); tb.appendChild(tr); }
   const nd=$('tourNewDep'); if(nd){ const v=nd.value; nd.textContent=''; keys.forEach(k=>{ const o=document.createElement('option'); o.value=k; o.textContent=k; o.setAttribute('data-noi18n',''); nd.appendChild(o); }); if(v && keys.includes(v)) nd.value=v; } }
-function setTours(t){ tourText=t; tourMap=Core.parseTours(t,depKeys()); fixedSet=Core.parseFixed(t,depKeys()); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable();
+/* "Turları dosyadan yükle": dosyadaki, listede olmayan turlar önerilen depoyla eklenir; mevcut eşleşmelere dokunulmaz */
+const newTours=new Set();
+$('tourFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; const msg=$('tourFileMsg'); msg.textContent=t_('Okunuyor…');
+  try{ const found=await TourSuggest.fromGrid(await TourSuggest.readFile(f), depots), TR=Core.tourRows(tourText,depKeys()); let n=0, noSug=0;
+    found.forEach(x=>{ if(Core.tourDep(tourMap,x.tour)) return; const d=x.sug||MAIN(); if(!d) return; if(!x.sug) noSug++; TR.rows.push({tour:x.tour,depot:d,fixed:false}); newTours.add(N(x.tour)); n++; });
+    TR.rows.sort((a,b)=>a.tour.localeCompare(b.tour,'de'));
+    msg.textContent= n? f_('{0} yeni tur eklendi (işaretli). Depoyu kontrol edin.', n)+(noSug?' '+f_('{0} tur için adres bulunamadı, ana depo seçildi.', noSug):'') : f_('Dosyadaki {0} turun hepsi zaten listede.', found.length);
+    if(n) setTours(toursFromRows(TR.rows,TR.bad)); }
+  catch(x){ msg.textContent=x.message; } };
+/* ERP tur seçimi: tur listesi, siparişlerde tur sütunu ya da kayıtlı varsayılan dışı bir seçim varsa görünür */
+const erpVis=()=>{ const f=$('erpField'); if(!f) return; f.hidden=!(Object.keys(tourMap||{}).length || stops.some(s=>s.tur||(s.turs&&s.turs.length)) || $('erpMode').value!=='auto40'); };
+function setTours(t){ tourText=t; tourMap=Core.parseTours(t,depKeys()); fixedSet=Core.parseFixed(t,depKeys()); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable(); erpVis();
   if(stops.length){ const had=!!plan; readOrders(true); if(had) status('Tur listesi değişti; plan silindi. Lütfen yeniden planlayın.',null,'warn'); } }
-$('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable();
+$('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable(); erpVis();
 $('tourAdd').onclick=()=>{ const v=$('tourNew').value.trim().replace(/\s+/g,' '), d=$('tourNewDep').value; if(!v||!d) return; const TR=Core.tourRows(tourText,depKeys()), rows=TR.rows.filter(r=>N(r.tour)!==N(v)); rows.push({tour:v,depot:d,fixed:false}); $('tourNew').value=''; setTours(toursFromRows(rows,TR.bad)); $('tourNew').focus(); };
 $('tourNew').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('tourAdd').click(); } });
 // listede Tab tuşu sütun ayırır (alan değiştirmez)
@@ -191,7 +209,7 @@ function renderFleetSum(){
   const av=availSet();
   $('fleetSum').textContent=depots.map(d=>{ const vs=fleet.filter(v=>v.on && N(v.depo)===N(d.key)); if(!vs.length) return '';
     const dr=new Set(); vs.forEach(v=>(v.drivers||[]).forEach(x=>{ if(av.has(N(x))) dr.add(N(x)); }));
-    return `${d.key}: ${vs.length} araç, ${dr.size} şoför`; }).filter(Boolean).join(' · ');
+    return `${d.key}: `+f_('{0} araç',vs.length)+', '+f_('{0} şoför',dr.size); }).filter(Boolean).join(' · ');
 }
 function renderFleet(){
   const tb=$('fleetRows'); tb.innerHTML='';
@@ -512,7 +530,7 @@ function depotCell(td, s){
   if(!s.depo){ if(s.unknown) td.textContent=t_('en yakın depo'); return; }
   const a=document.createElement('span'); a.textContent=s.depo; a.setAttribute('data-noi18n',''); td.appendChild(a);
   if(sl){ const b=document.createElement('span'); b.className='dsrc'+(s.depoSrc==='kunde'?' fix':''); b.textContent=' '+t_(sl); td.appendChild(b); } }
-function renderStops(){
+function renderStops(){ try{ erpVis(); }catch(e){}
   try{ weekCheck(); }catch(e){}
   const tb=$('stopRows'); tb.innerHTML='';
   const inc=stops.filter(s=>s.include);

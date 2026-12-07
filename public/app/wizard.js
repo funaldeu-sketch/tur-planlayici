@@ -46,31 +46,15 @@
   function depotKeys() { return data.depots.map(d => d.key.trim().toUpperCase()).filter(Boolean); }
 
   /* ---- Turlar adımı ---- */
-  const plzCache = {};
-  const loadPlz = cc => plzCache[cc] || (plzCache[cc] = fetch('/app/plz/' + cc + '.json').then(r => r.ok ? r.json() : null).catch(() => null));
-  const posOf = (tab, pk) => { if (!tab) return null; const k = String(pk || '').replace(/\s+/g, '').toUpperCase(); const v = tab[k] || (/^\d{4}$/.test(k) && tab['0' + k]) || tab[k.slice(0, 4)] || tab[k.slice(0, 5)]; return v ? { lat: v[0], lng: v[1] } : null; };
-  // Depo konumu: adresteki posta kodu + ülke (yaklaşık; öneri için yeter)
-  async function depotPos() { const out = {};
-    for (const d of data.depots) { const m = String(d.addr).match(/\b(\d{4,5})\b/); if (!m) continue;
-      const cc = Core.cc((String(d.addr).split(',').pop() || '').trim()) || Core.guessCc(m[1]) || 'de'; const p = posOf(await loadPlz(cc), m[1]); if (p) out[d.key.trim().toUpperCase()] = p; }
-    return out; }
-  // Sipariş tablosundan turları bul; her tur için duraklarının çoğunluğunun en yakın olduğu depo önerilir
+  // Sipariş tablosundan turları bul ve depo öner (public/app/turoneri.js)
   async function toursFromGrid(grid) {
-    const g = Core.gridToRows(grid, null);
-    if (g.map == null || g.map.tur == null) throw new Error(I18N.t('Dosyada "Tur" sütunu bulunamadı. Başlık satırında Tour ya da Tur yazan bir sütun olmalı.'));
-    const dp = await depotPos(), keys = Object.keys(dp), by = new Map();
-    for (const r of g.rows) { const t = String(r.tur || '').trim(); if (!t) continue; const k = norm(t); if (!by.has(k)) by.set(k, { tour: t, n: 0, votes: {} }); const e = by.get(k); e.n++;
-      if (!keys.length) continue; const cc = Core.cc(r.country) || Core.guessCc(r.pk) || 'de', p = posOf(await loadPlz(cc), r.pk); if (!p) continue;
-      let best = null, bd = Infinity; for (const key of keys) { const x = Core.hav(p, dp[key]); if (x < bd) { bd = x; best = key; } } e.votes[best] = (e.votes[best] || 0) + 1; }
-    let added = 0;
-    for (const e of by.values()) { const sug = Object.entries(e.votes).sort((a, b) => b[1] - a[1])[0]; const cur = data.tours.find(t => norm(t.tour) === norm(e.tour));
-      if (cur) { cur.n = e.n; cur.sug = sug ? sug[0] : ''; if (!cur.depot && cur.sug) cur.depot = cur.sug; }
-      else { data.tours.push({ tour: e.tour, depot: sug ? sug[0] : '', fixed: false, n: e.n, sug: sug ? sug[0] : '' }); added++; } }
+    const found = await TourSuggest.fromGrid(grid, data.depots); let added = 0;
+    for (const e of found) { const cur = data.tours.find(t => norm(t.tour) === norm(e.tour));
+      if (cur) { cur.n = e.n; cur.sug = e.sug; if (!cur.depot && cur.sug) cur.depot = cur.sug; }
+      else { data.tours.push({ tour: e.tour, depot: e.sug, fixed: false, n: e.n, sug: e.sug }); added++; } }
     data.tours.sort((a, b) => a.tour.localeCompare(b.tour, 'de'));
     return added; }
-  function readFile(f) { return new Promise((ok, no) => { const rd = new FileReader();
-    if (/\.xlsx?$/i.test(f.name)) { rd.onload = () => { try { const wb = XLSX.read(rd.result, { type: 'array' }); ok(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }).map(r => r.map(c => typeof c === 'number' ? c : String(c).trim()))); } catch (e) { no(e); } }; rd.readAsArrayBuffer(f); }
-    else { rd.onload = () => ok(Core.splitText(rd.result)); rd.readAsText(f); } }); }
+  const readFile = f => TourSuggest.readFile(f);
   function renderTours(body) {
     const keys = depotKeys();
     const opt = sel => `<option value="">${esc(I18N.t('— depo seçin —'))}</option>` + [...keys, 'SPEDITION', ...(sel && !keys.concat('SPEDITION').some(k => norm(k) === norm(sel)) ? [sel] : [])].map(k => `<option data-noi18n value="${esc(k)}" ${norm(k) === norm(sel) ? 'selected' : ''}>${esc(k)}</option>`).join('');

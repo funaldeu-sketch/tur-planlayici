@@ -167,7 +167,7 @@ async function untranslated(p) {
       { const r = await tp.request.post(B + '/api/giris', { headers: H, data: { email: 'yok' + Date.now() + '@ornek.de', password: 'falsch12345' } });
         const e = (await r.json()).error; assert.ok(e && !/[çğışÇĞİŞ]|hatalı|şifre/i.test(e), 'API hata metni Almanca olmalı: ' + e); }
       for (const u of ['/impressum', '/datenschutz', '/agb', '/', '/anmelden', '/registrieren']) {
-        const t = await (await tp.request.get(B + u)).text(); assert.ok(!/Planlayıcı|[ğışİŞ]/.test(t.replace(/<script[\s\S]*?<\/script>/g, '')), u + ': Türkçe iz');
+        const t = await (await tp.request.get(B + u)).text(); assert.ok(!/Planlayıcı|[ğışİŞ]/.test(t.replace(/<script[\s\S]*?<\/script>/g, '')), u + ': Türkçe iz ' + (t.replace(/<script[\s\S]*?<\/script>/g, '').match(/.{40}(Planlayıcı|[ğışİŞ]).{20}/) || [])[0]);
       }
       for (const [eski, yeni] of [['/giris', '/anmelden'], ['/kayit?x=1', '/registrieren?x=1'], ['/hesap', '/konto'], ['/uygulama', '/planer'], ['/cikis', '/abmelden']]) {
         const r = await fetch(B + eski, { redirect: 'manual' }); assert.strictEqual(r.status, 301, eski); assert.strictEqual(r.headers.get('location'), yeni, eski);
