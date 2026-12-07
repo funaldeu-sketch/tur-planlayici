@@ -41,6 +41,8 @@ const H = { 'X-Requested-With': 'app' };
   assert.strictEqual(await p.locator('#tourCount').innerText(), '2');
   assert.match(await p.locator('#tourBad').innerText(), /Nicht erkannte Zeilen \(1\): kaputt/);
   assert.strictEqual(await dp(0), 'NORD (Tour fest)'); assert.strictEqual(await dp(1), 'SÜD (Tour fest)');
+  await p.fill('#tourList', 'TOUR;DEPOT\nTOUR A;NORD\nTOUR X;WEST'); await p.click('#tourSave'); await p.waitForTimeout(300);
+  assert.match(await p.locator('#tourBad').innerText(), /Depot nicht in der Depot-Tabelle: WEST/);
   // Tab tuşu listede sütun ayırır
   await p.fill('#tourList', ''); await p.focus('#tourList'); await p.keyboard.type('TOUR A'); await p.keyboard.press('Tab'); await p.keyboard.type('NORD');
   assert.strictEqual(await p.inputValue('#tourList'), 'TOUR A\tNORD');

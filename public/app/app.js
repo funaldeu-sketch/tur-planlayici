@@ -123,8 +123,11 @@ let lastRows=null;
 let tourText=deHead(LS.get('tp_tours2',null))||DEFAULT_TOURS;
 const depKeys=()=>[...depots.map(d=>d.key),'SPEDITION'];   // boşlukla yazılmış satırda sondaki depo adı bunlarla eşleşir
 let  tourMap=Core.parseTours(tourText,depKeys()), fixedSet=Core.parseFixed(tourText,depKeys());
-function tourBad(){ const b=Core.tourRows(tourText,depKeys()).bad, e=$('tourBad'); if(!e) return; e.hidden=!b.length;
-  e.textContent=b.length? f_('Anlaşılamayan satırlar ({0}): {1}. Her satır: tur adı, sonra Depolar tablosundaki depo adı.', b.length, b.slice(0,5).join(' · ')+(b.length>5?' …':'')) : ''; }
+function tourBad(){ const tr=Core.tourRows(tourText,depKeys()), b=tr.bad, e=$('tourBad'); if(!e) return;
+  const K=new Set(depKeys().map(N)), u=[...new Set(tr.rows.filter(r=>!K.has(N(r.depot))).map(r=>r.depot))];   // Tab/;/, ile yazılmış ama depo adı tabloda yok
+  const t=[]; if(b.length) t.push(f_('Anlaşılamayan satırlar ({0}): {1}. Her satır: tur adı, sonra Depolar tablosundaki depo adı.', b.length, b.slice(0,5).join(' · ')+(b.length>5?' …':'')));
+  if(u.length) t.push(f_('Depolar tablosunda olmayan depo: {0}. Bu turların siparişleri planlanmaz.', u.join(', ')));
+  e.hidden=!t.length; e.textContent=t.join(' '); }
 function setTours(t){ tourText=t; tourMap=Core.parseTours(t,depKeys()); fixedSet=Core.parseFixed(t,depKeys()); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; tourBad();
   if(stops.length){ const had=!!plan; readOrders(true); if(had) status('Tur listesi değişti; plan silindi. Lütfen yeniden planlayın.',null,'warn'); } }
 $('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length; tourBad();

@@ -257,6 +257,7 @@
     'Çok fazla istek; bir dakika sonra tekrar deneyin.': 'Zu viele Anfragen; bitte in einer Minute erneut versuchen.', 'Hanware': 'Hanware',
     '(arandı / bu hafta yok)': '(angerufen / diese Woche nicht)', '(arandı / bu hafta yok işaretle)': '(als angerufen / diese Woche nicht markieren)',
   }, pat: [
+    ['Depolar tablosunda olmayan depo: {0}. Bu turların siparişleri planlanmaz.', 'Depot nicht in der Depot-Tabelle: {0}. Aufträge dieser Touren werden nicht geplant.'],
     ['Anlaşılamayan satırlar ({0}): {1}. Her satır: tur adı, sonra Depolar tablosundaki depo adı.', 'Nicht erkannte Zeilen ({0}): {1}. Jede Zeile: Tourname, danach der Depotname aus der Depot-Tabelle.'],
     ['{0}: yeni konum kaydedildi. Rotayı güncellemek için yeniden planlayın.', '{0}: neuer Standort gespeichert. Für eine aktualisierte Route bitte neu planen.'],
     ['Deneme sürümü: {0} gün kaldı.', 'Testphase: noch {0} Tage.'],
