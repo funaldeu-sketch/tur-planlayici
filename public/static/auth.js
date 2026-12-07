@@ -3,7 +3,7 @@ document.querySelectorAll('form[data-api]').forEach(f => {
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const btn = f.querySelector('button'), err = f.querySelector('.err');
-    err.textContent = ''; btn.disabled = true;
+    err.textContent = ''; btn.disabled = true; { const ok = f.querySelector('.ok'); if (ok) ok.hidden = true; }
     try {
       const body = Object.fromEntries(new FormData(f).entries());
       if (body.password2 != null && body.password2 !== body.password) throw new Error('Die Passwörter stimmen nicht überein.');

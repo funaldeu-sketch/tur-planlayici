@@ -117,20 +117,28 @@ app.post('/api/passwort-vergessen', sameApp, async (req, res, next) => {
     if (auth.tooMany(key)) return res.status(429).json({ error: 'Çok fazla istek; bir dakika sonra tekrar deneyin.' });
     auth.noteFail(key); // her istek sayılır: IP başına 15 dakikada en çok 8
     if (!eposta.hazir()) return res.status(503).json({ error: 'Şifre sıfırlama e-postası henüz kullanılamıyor. Lütfen bizimle iletişime geçin.' });
-    const u = await pool.query('SELECT id FROM users WHERE lower(email)=$1', [email]);
-    if (u.rows[0]) {
-      const token = crypto.randomBytes(32).toString('base64url');
-      await pool.query('DELETE FROM password_resets WHERE user_id=$1 OR expires_at < now()', [u.rows[0].id]);
-      await pool.query(`INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1,$2, now() + make_interval(mins => $3))`, [shaHex(token), u.rows[0].id, RESET_DK]);
-      const link = String(process.env.SITE_URL).replace(/\/+$/, '') + '/passwort-neu?t=' + token;
-      const marka = (process.env.MARKA_ADI || '').trim() || 'Tourenfix';
-      await eposta.gonder({ to: email, subject: `${marka}: Passwort zurücksetzen`,
-        text: `Guten Tag,\n\nüber diesen Link können Sie ein neues Passwort für Ihr ${marka}-Konto festlegen. Der Link ist ${RESET_DK} Minuten gültig und kann einmal verwendet werden:\n\n${link}\n\nWenn Sie das nicht angefordert haben, ignorieren Sie diese E-Mail; Ihr Passwort bleibt unverändert.\n\n${marka}` })
-        .catch(e => console.error('sifre e-postasi:', e.message));
-    }
-    res.json({ ok: true }); // hesap var mı yok mu, yanıt aynı
+    res.json({ ok: true }); // hesap var mı yok mu, yanıt aynı ve aynı hızda: iş yanıttan sonra yapılır
+    sifreBaglantisi(email).catch(e => console.error('sifre baglantisi:', e.message));
   } catch (e) { next(e); }
 });
+// e-posta başına 15 dakikada en çok 3 bağlantı (çok IP'den tek kişiye e-posta yağmasın)
+const epostaSayac = new Map();
+async function sifreBaglantisi(email) {
+  const now = Date.now(), l = (epostaSayac.get(email) || []).filter(t => now - t < 15 * 60e3);
+  if (l.length >= 3) return;
+  l.push(now); epostaSayac.set(email, l);
+  if (epostaSayac.size > 10000) epostaSayac.clear();
+  const u = await pool.query('SELECT id FROM users WHERE lower(email)=$1', [email]);
+  if (u.rows[0]) {
+    const token = crypto.randomBytes(32).toString('base64url');
+    await pool.query('DELETE FROM password_resets WHERE user_id=$1 OR expires_at < now()', [u.rows[0].id]);
+    await pool.query(`INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1,$2, now() + make_interval(mins => $3))`, [shaHex(token), u.rows[0].id, RESET_DK]);
+    const link = String(process.env.SITE_URL).replace(/\/+$/, '') + '/passwort-neu?t=' + token;
+    const marka = (process.env.MARKA_ADI || '').trim() || 'Tourenfix';
+    await eposta.gonder({ to: email, subject: `${marka}: Passwort zurücksetzen`,
+      text: `Guten Tag,\n\nüber diesen Link können Sie ein neues Passwort für Ihr ${marka}-Konto festlegen. Der Link ist ${RESET_DK} Minuten gültig und kann einmal verwendet werden:\n\n${link}\n\nWenn Sie das nicht angefordert haben, ignorieren Sie diese E-Mail; Ihr Passwort bleibt unverändert.\n\n${marka}` });
+  }
+}
 app.post('/api/passwort-neu', sameApp, async (req, res, next) => {
   try {
     const token = String(req.body.token || ''), password = String(req.body.password || '');
@@ -153,6 +161,7 @@ app.post('/api/passwort-aendern', sameApp, auth.requireUser(true), async (req, r
     if (!auth.checkPassword(String(req.body.current || ''), u.rows[0].pass_hash)) { auth.noteFail(key); return res.status(401).json({ error: 'Mevcut şifre hatalı.' }); }
     if (password.length < 10) return res.status(400).json({ error: 'Şifre en az 10 karakter olmalı.' });
     await pool.query('UPDATE users SET pass_hash=$1 WHERE id=$2', [auth.hashPassword(password), req.user.id]);
+    await pool.query('DELETE FROM password_resets WHERE user_id=$1', [req.user.id]); // bekleyen sıfırlama bağlantıları da geçersiz
     await pool.query('DELETE FROM sessions WHERE user_id=$1', [req.user.id]); // diğer cihazlar çıkar
     await auth.createSession(res, req.user.id);
     res.json({ ok: true });

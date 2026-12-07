@@ -18,7 +18,7 @@ const ck = r => (r.headers.get('set-cookie') || '').split(';')[0];
 
 (async () => {
   const mails = [];
-  const mock = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { mails.push({ key: req.headers['api-key'], body: JSON.parse(b) }); res.writeHead(201, { 'content-type': 'application/json' }); res.end('{"messageId":"x"}'); }); }).listen(3963);
+  const mock = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { mails.push({ key: req.headers['api-key'], body: JSON.parse(b) }); setTimeout(() => { res.writeHead(201, { 'content-type': 'application/json' }); res.end('{"messageId":"x"}'); }, 300); }); }).listen(3963);
   const yok = await start(3961, { BREVO_API_KEY: '', MAIL_FROM: '', SITE_URL: '' });
   const var_ = await start(3962, { BREVO_API_KEY: 'test-anahtar', MAIL_FROM: 'Tourenfix <noreply@beispiel.de>', SITE_URL: 'https://beispiel.de', BREVO_URL: 'http://127.0.0.1:3963/v3/smtp/email' });
   const B1 = 'http://localhost:3961', B2 = 'http://localhost:3962';
@@ -55,8 +55,14 @@ const ck = r => (r.headers.get('set-cookie') || '').split(';')[0];
 
     // 4) servis var: aynı yanıt (hesap olsun olmasın), e-postada tek kullanımlık bağlantı
     const yokHesap = await post(B2, '/api/passwort-vergessen', { email: 'kimse' + Date.now() + '@ornek.de' });
-    assert.strictEqual(yokHesap.status, 200); assert.strictEqual(mails.length, 0, 'olmayan hesaba e-posta gitmemeli');
-    await p.goto(B2 + '/passwort-vergessen'); await p.fill('#email', email); await p.click('button[type=submit]'); await p.waitForTimeout(500);
+    assert.strictEqual(yokHesap.status, 200); await new Promise(r => setTimeout(r, 300)); assert.strictEqual(mails.length, 0, 'olmayan hesaba e-posta gitmemeli');
+    // Konto'da değiştirme bekleyen bağlantıyı geçersiz kılar; yanıt e-postayı beklemez (süreden hesap anlaşılmaz)
+    { const t = Date.now(); await post(B2, '/api/passwort-vergessen', { email }); assert.ok(Date.now() - t < 200, 'yanıt e-postayı beklememeli: ' + (Date.now() - t) + ' ms'); await new Promise(r => setTimeout(r, 400)); const t0 = new URL((mails.pop().body.textContent.match(/https:\/\/\S+/) || [])[0]).searchParams.get('t');
+      const sg = ck(await post(B2, '/api/giris', { email, password: 'zweites-pass-123' }));
+      assert.strictEqual((await post(B2, '/api/passwort-aendern', { current: 'zweites-pass-123', password: 'zweites-pass-456' }, sg)).status, 200);
+      assert.strictEqual((await post(B2, '/api/passwort-neu', { token: t0, password: 'boese-pass-1234' })).status, 400, 'eski bağlantı geçersiz olmalı');
+      assert.strictEqual((await post(B2, '/api/passwort-aendern', { current: 'zweites-pass-456', password: 'zweites-pass-123' }, ck(await post(B2, '/api/giris', { email, password: 'zweites-pass-456' })))).status, 200); }
+    await p.goto(B2 + '/passwort-vergessen'); await p.fill('#email', email); await p.click('button[type=submit]'); await p.waitForTimeout(600);
     assert.ok(await p.locator('.ok').isVisible()); assert.strictEqual(mails.length, 1);
     const m = mails[0]; assert.strictEqual(m.key, 'test-anahtar'); assert.strictEqual(m.body.to[0].email, email);
     assert.strictEqual(m.body.sender.email, 'noreply@beispiel.de'); assert.ok(!/[çğışİŞ]/.test(m.body.subject + m.body.textContent), 'e-posta Almanca olmalı');
