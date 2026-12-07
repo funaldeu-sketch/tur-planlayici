@@ -228,7 +228,8 @@
     'Tur Listesi': 'Tourenliste', 'KG Raporu': 'kg-Bericht', 'Maliyet': 'Kosten', 'Plaka': 'Kennzeichen', 'PK': 'PLZ', 'BelgeNo': 'Belegnr.',
     'YIL': 'JAHR', 'AY': 'MONAT', 'HAFTA': 'WOCHE', 'TONAJ': 'TONNAGE', 'Top Km': 'Gesamt km',
     'Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı.': 'Die Adressdienste antworten gerade nicht. Gespeicherte Kunden wurden mit gespeichertem Standort geplant.',
-    '(en yakın depo)': '(nächstes Depot)',
+    '(en yakın depo)': '(nächstes Depot)', '(müşteriye sabit)': '(Kunde fest)', '(tura sabit)': '(Tour fest)', 'en yakın depo': 'nächstes Depot', 'Tur listesine ekle': 'In Tour-Liste übernehmen', 'Tur listesi değişti; plan silindi. Lütfen yeniden planlayın.': 'Tour-Liste geändert; der Plan wurde verworfen. Bitte neu planen.',
+    'Bu turlar hangi depodan çıkıyor? Seçin, listeye eklensin:': 'Von welchem Depot fahren diese Touren? Auswählen und in die Liste übernehmen:',
     'Hanware beklenmeyen bir yanıt verdi (JSON değil).': 'Hanware hat unerwartet geantwortet (kein JSON).', 'Hanware yanıtları çok büyük.': 'Die Hanware-Antworten sind zu groß.',
     'Adres ya da kullanıcı adı değiştiği için Web-API şifresini yeniden girin.': 'Da Adresse oder Benutzername geändert wurden, bitte das Web-API-Passwort erneut eingeben.',
     'örn.': 'z. B.', 'Hanware': 'Hanware', 'Siparişleri Hanware\'den al': 'Aufträge aus Hanware holen', 'Bağlantı ayarları': 'Verbindungseinstellungen',
@@ -256,6 +257,8 @@
     'Çok fazla istek; bir dakika sonra tekrar deneyin.': 'Zu viele Anfragen; bitte in einer Minute erneut versuchen.', 'Hanware': 'Hanware',
     '(arandı / bu hafta yok)': '(angerufen / diese Woche nicht)', '(arandı / bu hafta yok işaretle)': '(als angerufen / diese Woche nicht markieren)',
   }, pat: [
+    ['Depolar tablosunda olmayan depo: {0}. Bu turların siparişleri planlanmaz.', 'Depot nicht in der Depot-Tabelle: {0}. Aufträge dieser Touren werden nicht geplant.'],
+    ['Anlaşılamayan satırlar ({0}): {1}. Her satır: tur adı, sonra Depolar tablosundaki depo adı.', 'Nicht erkannte Zeilen ({0}): {1}. Jede Zeile: Tourname, danach der Depotname aus der Depot-Tabelle.'],
     ['{0}: yeni konum kaydedildi. Rotayı güncellemek için yeniden planlayın.', '{0}: neuer Standort gespeichert. Für eine aktualisierte Route bitte neu planen.'],
     ['Deneme sürümü: {0} gün kaldı.', 'Testphase: noch {0} Tage.'],
     ['Deneme süreniz doldu. Verileriniz {0} tarihine kadar saklanır.', 'Ihre Testphase ist abgelaufen. Ihre Daten bleiben bis {0} gespeichert.'],

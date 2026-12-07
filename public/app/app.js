@@ -25,7 +25,7 @@ const t_=s=>window.I18N?I18N.t(s):s, f_=(k,...a)=>window.I18N?I18N.f(k,...a):k.r
 let depots=LS.get('tp_depots',null)||(P.depots||[]).map(d=>({...d}));
 const depotByKey=k=>depots.find(d=>N(d.key)===N(k));
 const plannedKeys=()=>depots.filter(d=>d.plan).map(d=>d.key);
-function saveDepots(){ LS.set('tp_depots',depots); renderDepots(); renderFleet(); if(stops.length) readOrders(true); }
+function saveDepots(){ LS.set('tp_depots',depots); try{ tourMap=Core.parseTours(tourText,depKeys()); fixedSet=Core.parseFixed(tourText,depKeys()); $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); }catch(e){} /* ilk yüklemede tur listesi henüz yok */ renderDepots(); renderFleet(); if(stops.length) readOrders(true); }
 function renderDepots(){
   const tb=$('depotRows'); tb.innerHTML='';
   depots.forEach((d,i)=>{ const tr=document.createElement('tr');
@@ -121,9 +121,18 @@ function remindCheck(rows){ const box=$('remindBox'); const iso=$('date').value;
 }
 let lastRows=null;
 let tourText=deHead(LS.get('tp_tours2',null))||DEFAULT_TOURS;
-let  tourMap=Core.parseTours(tourText), fixedSet=Core.parseFixed(tourText);
-function setTours(t){ tourText=t; tourMap=Core.parseTours(t); fixedSet=Core.parseFixed(t); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; if(stops.length) readOrders(true); }
-$('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length;
+const depKeys=()=>[...depots.map(d=>d.key),'SPEDITION'];   // boşlukla yazılmış satırda sondaki depo adı bunlarla eşleşir
+let  tourMap=Core.parseTours(tourText,depKeys()), fixedSet=Core.parseFixed(tourText,depKeys());
+function tourBad(){ const tr=Core.tourRows(tourText,depKeys()), b=tr.bad, e=$('tourBad'); if(!e) return;
+  const K=new Set(depKeys().map(N)), u=[...new Set(tr.rows.filter(r=>!K.has(N(r.depot))).map(r=>r.depot))];   // Tab/;/, ile yazılmış ama depo adı tabloda yok
+  const t=[]; if(b.length) t.push(f_('Anlaşılamayan satırlar ({0}): {1}. Her satır: tur adı, sonra Depolar tablosundaki depo adı.', b.length, b.slice(0,5).join(' · ')+(b.length>5?' …':'')));
+  if(u.length) t.push(f_('Depolar tablosunda olmayan depo: {0}. Bu turların siparişleri planlanmaz.', u.join(', ')));
+  e.hidden=!t.length; e.textContent=t.join(' '); }
+function setTours(t){ tourText=t; tourMap=Core.parseTours(t,depKeys()); fixedSet=Core.parseFixed(t,depKeys()); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; tourBad();
+  if(stops.length){ const had=!!plan; readOrders(true); if(had) status('Tur listesi değişti; plan silindi. Lütfen yeniden planlayın.',null,'warn'); } }
+$('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length; tourBad();
+// listede Tab tuşu sütun ayırır (alan değiştirmez)
+$('tourList').addEventListener('keydown',e=>{ if(e.key!=='Tab'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey) return; e.preventDefault(); const a=e.target, i=a.selectionStart; a.setRangeText('\t',i,a.selectionEnd,'end'); });
 $('tourSave').onclick=()=>{ setTours($('tourList').value); $('tourSave').textContent='Kaydedildi'; setTimeout(()=>$('tourSave').textContent='Listeyi kaydet',1500); };
 $('remindList').value=remindText;
 $('remindList').addEventListener('change',()=>{ remindText=$('remindList').value; LS.set('tp_remind',remindText===DEFAULT_REMIND?null:remindText); remindCheck(lastRows); });
@@ -200,6 +209,8 @@ let manOrders=LS.get('tp_man_orders',{});          // {tarih:[{k,kg,note}]}
 // numarasız müşteride ad + posta kodu: aynı adlı farklı şubeler (Köln, Bonn) ayrı kalır
 const custKey=r=>String(r.cust??'').trim()||('n:'+N(r.name)+'|'+N(String(r.pk??'').replace(/\s+/g,'')));
 const CUST_F=['cust','name','street','pk','city','country','tur'];
+/* depoyu hangi kural verdi: firmaya özel müşteri kuralı / Tur–Depo listesi / en yakın depo */
+const SRC_LABEL={kunde:'(müşteriye sabit)', tour:'(tura sabit)', auto:'(en yakın depo)'};
 function learnCustomers(rows){
   let n=0;
   rows.forEach(r=>{ if(!String(r.name??'').trim() || !String(r.pk??'').trim()) return; const k=custKey(r), old=custList[k]||{}, c={};
@@ -376,7 +387,8 @@ function readOrders(silent){
         +(unk.length?' '+f_('Listede olmayan turlar ({0}) adrese göre en yakın depoya verilecek.', unk.join(', ')):'')
         +(missF.length?' '+f_('Bulunamayan sütunlar: {0} (eşleştirme ekranına bakın).', missF.map(t_).join(', ')):'')
         +(nBad?' '+f_('{0} durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).', nBad):'');
-      box.textContent=''; const sp=document.createElement('span'); sp.setAttribute('data-noi18n',''); sp.textContent=msg; box.appendChild(sp); } };
+      box.textContent=''; const sp=document.createElement('span'); sp.setAttribute('data-noi18n',''); sp.textContent=msg; box.appendChild(sp); if(unk.length) box.appendChild(unkTourForm(unk)); }
+    else if(box.querySelector('.unk-tours')) { box.hidden=true; box.textContent=''; } };  // turlar listeye eklendi: eski uyarı kalmasın
     show(); runChecks().then(show);
   }catch(e){ box.className='msg err'; box.hidden=false; box.textContent=e.message; }
 }
@@ -464,6 +476,25 @@ function renderChecks(){
   const c=box.querySelector('[data-clear]'); if(c) c.onclick=()=>{ addrFix={}; LS.set('tp_addrfix',addrFix); readOrders(true); };
 }
 
+/* Listede olmayan turlar: plandan önce tek tıkla Tur–Depo listesine eklenir (en yakın depoya düşmesin) */
+function unkTourForm(unk){
+  const f=document.createElement('div'); f.className='unk-tours';
+  const h=document.createElement('div'); h.className='hint'; h.textContent=t_('Bu turlar hangi depodan çıkıyor? Seçin, listeye eklensin:'); f.appendChild(h);
+  const sels=unk.map(t=>{ const row=document.createElement('label'); row.className='unk-row'; const n=document.createElement('span'); n.textContent=t; n.setAttribute('data-noi18n','');
+    const sel=document.createElement('select'); const o0=document.createElement('option'); o0.value=''; o0.textContent=t_('en yakın depo'); sel.appendChild(o0);
+    depots.forEach(d=>{ const o=document.createElement('option'); o.value=d.key; o.textContent=d.key; o.setAttribute('data-noi18n',''); sel.appendChild(o); });
+    row.append(n,' ',sel); f.appendChild(row); return [t,sel]; });
+  const b=document.createElement('button'); b.type='button'; b.className='btn sm'; b.textContent=t_('Tur listesine ekle');
+  b.onclick=()=>{ let txt=tourText.replace(/\s+$/,''); if(!txt) txt=DE_UI? 'TOUR\tDEPOT' : 'TUR\tDEPO';
+    const first=txt.split('\n').find(l=>l.trim())||'', sep=first.includes('\t')? '\t' : [';',','].sort((a,c)=>first.split(c).length-first.split(a).length)[0];
+    const add=sels.filter(([,x])=>x.value).map(([t,x])=>t+sep+x.value); if(!add.length) return; setTours(txt+'\n'+add.join('\n')); };
+  f.appendChild(b); return f; }
+/* Durak listesinde depo ve onu hangi kuralın verdiği */
+function depotCell(td, s){
+  td.textContent=''; const sl=SRC_LABEL[s.autoDepo?'auto':s.depoSrc];
+  if(!s.depo){ if(s.unknown) td.textContent=t_('en yakın depo'); return; }
+  const a=document.createElement('span'); a.textContent=s.depo; a.setAttribute('data-noi18n',''); td.appendChild(a);
+  if(sl){ const b=document.createElement('span'); b.className='dsrc'+(s.depoSrc==='kunde'?' fix':''); b.textContent=' '+t_(sl); td.appendChild(b); } }
 function renderStops(){
   try{ weekCheck(); }catch(e){}
   const tb=$('stopRows'); tb.innerHTML='';
@@ -476,8 +507,7 @@ function renderStops(){
     tr.querySelector('.nm').textContent=s.name; tr.querySelector('.nt').textContent=s.notes.join(' · '); ['.nm','.nt','.loc','.tr'].forEach(q=>tr.querySelector(q).setAttribute('data-noi18n',''));
     tr.querySelector('.loc').textContent=`${s.pk} ${s.city}${s.cc!=='de'?' ('+s.cc.toUpperCase()+')':''}`;
     tr.querySelector('.tr').textContent=s.tur;
-    tr.querySelector('.dp').textContent = s.depo ? s.depo+(s.autoDepo?' *':'') : (s.unknown?'en yakın':'');
-    if(s.autoDepo) tr.querySelector('.dp').title='Adresine en yakın depo olarak atandı';
+    depotCell(tr.querySelector('.dp'), s);
     const stt=tr.querySelector('.stt'); const tags=[];
     if(s.unknown && String(s.tur||'').trim() && Object.keys(tourMap||{}).length) tags.push(['first','Tur listede yok']);
     if(s.issues&&s.issues.length) tags.push(['bad','Adres: '+s.issues.map(x=>x.text).join(', ')]);
@@ -652,9 +682,9 @@ async function runPlan(){
     const nearest=(s,list)=>list.reduce((b,d)=>{ const k=Core.hav(s,d.pos); return !b||k<b.k?{d,k}:b; },null);
     let movedAway=[];
     todo.forEach(s=>{ if(s.lat==null) return;
-      if(!s.depo){ const n=nearest(s,all); if(!n) return; s.depo=n.d.key; s.autoDepo=true;
+      if(!s.depo){ const n=nearest(s,all); if(!n) return; s.depo=n.d.key; s.autoDepo=true; s.depoSrc='auto';
         if(!n.d.plan){ s.include=false; s.reason=`En yakın depo: ${n.d.key} (merkez planlamıyor)`; movedAway.push(s.name); } }
-      else if(!depotByKey(s.depo)||!depotByKey(s.depo).plan){ const n=nearest(s,plannedD); if(n){ s.depo=n.d.key; s.autoDepo=true; } } // elle işaretlenmiş durak
+      else if(!depotByKey(s.depo)||!depotByKey(s.depo).plan){ const n=nearest(s,plannedD); if(n){ s.depo=n.d.key; s.autoDepo=true; s.depoSrc='auto'; } } // elle işaretlenmiş durak
     });
     renderStops();
     // 4) her depo ayrı planlanır
@@ -846,7 +876,7 @@ function savePlan(){ clearTimeout(planSaveT); planSaveT=setTimeout(()=>{ try{
   const R=x=>typeof x==='number'? Math.round(x*1e4)/1e4 : x;
   const sp={v:1, date:plan.date, at:new Date().toISOString(), maxH:plan.maxH, maxHFar:plan.maxHFar, openH:plan.openH, depart:plan.depart,
     groups:plan.groups.map(g=>({ depot:{key:g.depot.key, addr:g.depot.addr, code:g.depot.code, plan:g.depot.plan}, dp:g.dp,
-      pts:g.pts.map((p,i)=>i? {key:p.key, lat:p.lat, lng:p.lng, geo:p.geo, depo:p.depo, autoDepo:p.autoDepo, far:p.far} : null),
+      pts:g.pts.map((p,i)=>i? {key:p.key, lat:p.lat, lng:p.lng, geo:p.geo, depo:p.depo, autoDepo:p.autoDepo, depoSrc:p.depoSrc, far:p.far} : null),
       veh:g.veh.map(v=>v.plate), svc:g.svc.map(R), dF:g.dF,
       htl:g.htl? {...g.htl, vehicle:g.htl.vehicle? g.htl.vehicle.plate : null} : null,
       routes:g.routes.map(r=>{ const o={}; for(const k in r){ if(k!=='g' && k!=='second') o[k]=r[k]; } o.second=r.second? g.routes.indexOf(r.second) : -1; return o; }) }))};
@@ -859,7 +889,7 @@ function restorePlan(){ try{
   const mat=LS.get(MAT_KEY,null); if(!mat || mat.date!==sp.date || !mat.groups || mat.groups.length!==sp.groups.length) return false;
   const byKey=new Map(stops.map(s=>[s.key,s])), groups=[];
   for(let gi=0; gi<sp.groups.length; gi++){ const sg=sp.groups[gi], mg=mat.groups[gi];
-    const pts=[sg.dp]; for(let i=1;i<sg.pts.length;i++){ const q=sg.pts[i], s=q && byKey.get(q.key); if(!s || (q.geo==='manuel' && !manual[s.key])) return false; if(manual[s.key]) Object.assign(s,{depo:q.depo, autoDepo:q.autoDepo, far:q.far}); else Object.assign(s,q); pts.push(s); }  // elle konum (iğne sürükleme) her zaman kazanır
+    const pts=[sg.dp]; for(let i=1;i<sg.pts.length;i++){ const q=sg.pts[i], s=q && byKey.get(q.key); if(!s || (q.geo==='manuel' && !manual[s.key])) return false; if(manual[s.key]) Object.assign(s,{depo:q.depo, autoDepo:q.autoDepo, depoSrc:q.depoSrc, far:q.far}); else Object.assign(s,q); pts.push(s); }  // elle konum (iğne sürükleme) her zaman kazanır
     const veh=sg.veh.map(pl=>fleet.find(v=>N(v.plate)===N(pl))); if(veh.some(v=>!v)) return false;
     const d=depotByKey(sg.depot.key), grp={depot:d? d : sg.depot, dp:sg.dp, pts, veh, svc:sg.svc, dF:sg.dF, D:mg.D, T:mg.T, routes:[],
       htl:sg.htl? {...sg.htl, vehicle:sg.htl.vehicle? fleet.find(v=>N(v.plate)===N(sg.htl.vehicle))||null : null} : null};
@@ -981,7 +1011,7 @@ function renderPlan(){
         tr.innerHTML=`<td class="seq" title="Sürükleyip başka tura ya da bu turda başka sıraya bırakın">⠿ ${j+1}</td><td class="mono" style="${isLate?'color:var(--danger);font-weight:600':''}">${fc(e.arr[j])}${p.deadline!=null?`<div class="hint">en geç ${clock(p.deadline)}</div>`:''}${p.open!=null?`<div class="hint">açılış ${clock(p.open)}</div>`:''}</td><td><div class="nm"></div><div class="note"></div></td><td class="loc"></td><td class="hint tr"></td><td class="num">${fmt(p.kg,1)}</td><td class="mono hint">${esc(p.belge.join(', '))}</td><td><select class="mv"></select></td>`;
         moveSelect(tr.querySelector('.mv'), g, r, k); dragRow(tr, g, r, k);
         tr.querySelector('.nm').textContent=p.name; tr.querySelector('.nm').setAttribute('data-noi18n',''); tr.querySelector('.loc').setAttribute('data-noi18n',''); { const nt=tr.querySelector('.note'); nt.textContent=p.notes.join(' / '); nt.setAttribute('data-noi18n',''); const ni=(p.noteInfo||[]).filter(x=>!isTimeInfo(x)); if(ni.length){ const i=document.createElement('span'); i.textContent=' → '+ni.map(t_).join(', '); nt.after(i); } }
-        { const c=tr.querySelector('.tr'); c.textContent=''; const a=document.createElement('span'); a.textContent=p.tur; a.setAttribute('data-noi18n',''); c.appendChild(a); if(p.autoDepo) c.appendChild(document.createTextNode(' '+t_('(en yakın depo)'))); }
+        { const c=tr.querySelector('.tr'); c.textContent=''; const a=document.createElement('span'); a.textContent=p.tur; a.setAttribute('data-noi18n',''); c.appendChild(a); const sl=SRC_LABEL[p.autoDepo?'auto':p.depoSrc]; if(sl){ const b=document.createElement('span'); b.className='dsrc'+(p.depoSrc==='kunde'?' fix':''); b.textContent=' '+t_(sl); c.appendChild(b); } }
         tr.querySelector('.loc').textContent=`${p.pk} ${p.city}${p.cc!=='de'?' ('+p.cc.toUpperCase()+')':''}`; tb.appendChild(tr); });
       const act=el.querySelector('.actions');
       mapsLinks(r).forEach((u,k,arr)=>{ const a=document.createElement('a'); a.className='btn'; a.href=u; a.target='_blank'; a.rel='noopener'; a.textContent=arr.length>1?`Google Maps ${k+1}. kısım`:'Google Maps\'te aç'; act.appendChild(a); });

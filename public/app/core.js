@@ -168,8 +168,9 @@ function groupStops(rows, opt){
     s.kg=Math.round(s.kg*100)/100; s.tur=s.turs.join(' / ');
     const tn=norm(s.tur);
     const pkDep2=pkDepot(s.pk)||custDepot(s.name,s.pk);
-    const t0=s.turs[0]||'', dep = pkDep2 ? pkDep2 : (streetDepot(t0,s.street) || (opt.tours ? tourDep(opt.tours,t0) : undefined));
-    s.depo = dep||''; s.autoDepo=false; s.fixed = !!(opt.fixed && opt.fixed.has(norm(t0)));
+    const t0=s.turs[0]||'', stDep2=streetDepot(t0,s.street), trDep=opt.tours ? tourDep(opt.tours,t0) : undefined;
+    const dep = pkDep2 || stDep2 || trDep;
+    s.depo = dep||''; s.autoDepo=false; s.depoSrc = pkDep2 ? 'kunde' : dep ? 'tour' : ''; s.fixed = !!(opt.fixed && opt.fixed.has(norm(t0)));
     s.unknown = !!opt.tours && !dep && !/abholung|selbst/.test(tn) && !/^sp[\.\s_]/i.test(t0.trim());
     const planned = opt.planned || [];
     const tSkip=RULES.tourSkip.find(x=>x._t===norm(t0) && (x.weekday==null || x.weekday===opt.weekday));
@@ -410,8 +411,26 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
   const va=assignVehicles(fin.map(r=>load(r.stops)),veh,avail), dm=matchDrivers(va.filter(v=>v>=0),veh,avail)||{};
   return fin.map((r,j)=>({...r, v:va[j], driver:va[j]>=0?(dm[va[j]]||''):'', km:len(r.stops), h:hrs(r.stops), kg:load(r.stops)})).sort((a,b)=>(b.fixed-a.fixed)||(b.km-a.km));
 }
-function parseFixed(text){ const f=new Set(); splitText(text).forEach(r=>{ if(r[0] && r[2] && /^(x|evet|sabit|ja|fest|1|✓)/i.test(r[2].trim()) && !/^(tur|tour)$/i.test(r[0].trim())) f.add(norm(r[0])); }); return f; }
-function parseTours(text){ const m={}; splitText(text).forEach(r=>{ if(!r[0]||!r[1]||/^(tur|tour)$/i.test(r[0].trim())) return; m[norm(r[0])]=r[1].trim().toUpperCase(); }); return m; }
+/* Tur–Depo listesi satırları. Her satır kendi ayırıcısıyla okunur (Tab, ; ya da ,); hiçbiri yoksa boşlukla yazılmış sayılır:
+   "AVUSTURYA FRISCH KÖLN FEST" → sondaki FEST/SABIT ayrılır, kalan sondan bilinen depo adıyla (depots) eşleştirilir.
+   Başlık satırı (TOUR DEPOT …) atlanır. bad: anlaşılamayan satırlar. */
+const FIX_RE=/^(x|evet|sabit|ja|fest|1|✓)/i;
+function tourRows(text, depots){
+  const rows=[], bad=[], dk=(depots||[]).map(d=>({key:String(d).trim().toUpperCase(), t:String(d).trim().split(/\s+/).map(norm)})).filter(d=>d.t.length&&d.t[0]).sort((a,b)=>b.t.length-a.t.length);
+  String(text||'').replace(/\r/g,'').split('\n').forEach(line=>{ const l=line.trim(); if(!l) return;
+    let tour, dep, fx=false;
+    const sep=['\t',';',','].find(s=>l.includes(s));
+    if(sep){ const r=splitText(l)[0]; tour=(r[0]||'').trim(); dep=(r[1]||'').trim(); fx=!!(r[2] && FIX_RE.test(r[2].trim())); }
+    else { const w=l.split(/\s+/); if(w.length>2 && /^(fest|sabit|fix|x)$/i.test(w[w.length-1])){ fx=true; w.pop(); }
+      const wn=w.map(norm), m=dk.find(d=>d.t.length<w.length && d.t.every((x,i)=>wn[w.length-d.t.length+i]===x));
+      if(m){ dep=m.key; tour=w.slice(0,w.length-m.t.length).join(' '); } else if(w.length>1 && !dk.length){ dep=w.pop(); tour=w.join(' '); } else { tour=l; dep=''; } }
+    if(/^(tur|tour)$/i.test(tour) || (/^(tur|tour)\b/i.test(l) && /depo/i.test(l) && !dep)) return;   // başlık
+    if(/^(tur|tour)\s+(depo|depot)$/i.test(tour+' '+dep) ) return;
+    if(!tour || !dep){ bad.push(l); return; }
+    rows.push({tour, depot:dep.toUpperCase(), fixed:fx}); });
+  return {rows, bad}; }
+function parseFixed(text, depots){ const f=new Set(); tourRows(text,depots).rows.forEach(r=>{ if(r.fixed) f.add(norm(r.tour)); }); return f; }
+function parseTours(text, depots){ const m={}; tourRows(text,depots).rows.forEach(r=>{ m[norm(r.tour)]=r.depot; }); return m; }
 /* Gerçek çıkış saatlerine göre teslim saati kaçan durakları düzelt: önce tur içi sıra, sonra daha uygun tura taşıma */
 function repair({routes,pts,T,D,veh,svcH,openH,maxH,maxHFar}){
   const lim=r=>r.some(q=>pts[q]&&pts[q].far)? Math.max(maxH,maxHFar||maxH) : maxH;
@@ -526,6 +545,6 @@ function pkOutside(pt, pk, table){
   const d0=hav(pt,{lat:own[0],lng:own[1]}); if(d0<=3) return {out:false, km:d0};
   let dn=Infinity, near=null; for(const k in table){ if(k===pk) continue; const e=table[k]; if(Math.abs(e[0]-pt.lat)>0.3) continue; const d=hav(pt,{lat:e[0],lng:e[1]}); if(d<dn){ dn=d; near=k; } }
   return {out: d0>2.5*dn, km:d0, near, nearKm:dn}; }
-return {addrMatch,pkOutside,streetKey,kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,gridToRows,groupStops,hav,solve};
+return {addrMatch,pkOutside,streetKey,kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,tourRows,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,gridToRows,groupStops,hav,solve};
 })();
 if(typeof module!=='undefined') module.exports=Core;
