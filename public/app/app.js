@@ -1031,7 +1031,7 @@ function renderPlan(){
     wrap.appendChild(h);
     g.routes.forEach(r=>{
       const v=vehOf(r), c=r.color, e=etas(r), cap=v?v.cap:0, over=v && r.kg>cap+0.5, near=false, limH=r.stops.some(k=>g.pts[k].far)? (plan.maxHFar||plan.maxH) : plan.maxH, late=!r.fixed && r.h>limH;
-      const el=document.createElement('article'); el.className='tour'; el.style.setProperty('--c',c);
+      const el=document.createElement('article'); el.className='tour'; el.style.setProperty('--c',c); el.id='tour-'+plan.groups.indexOf(g)+'-'+g.routes.indexOf(r);
       const tnm=tourExtra(r);
       el.innerHTML=`<div class="tour-head"><h3>Tur ${esc(r.label)}${tnm?' · '+esc(tnm):''}${r.fixed?' <span class="tag">sabit</span>':''}</h3><span class="veh"></span></div>
       <div class="stats"><div><span class="label">Yük</span><b style="${over?'color:var(--danger)':''}">${fmt(r.kg)} / ${v?fmt(cap):'–'} kg</b></div><div><span class="label">Yol</span><b>${fmt(r.km)} km</b></div><div><span class="label">Süre</span><b style="${late?'color:var(--danger)':''}">${durStr(r.h)}</b></div><div><span class="label">Çıkış → dönüş</span><b>${fc(e.dep)} → ${fc(e.back)}</b></div></div>
@@ -1216,7 +1216,37 @@ function kgRowsGeneric(){
   if(other) out.push([t_('DEPOSU BELİRSİZ'),other]); out.push([t_('MÜŞTERİ KENDİSİ ALIYOR'),selbst],[t_('SPEDİSYON'),sped]);
   return out.map(([a,b])=>[d,a,Math.round(b)]);
 }
+/* "Heute prüfen": günün sorunları tek satırda; etikete tıklayınca ilgili tura gidilir */
+function dayIssues(){
+  const out=[]; if(!plan) return out; const add=(key,text,ids,cls)=>{ const x=out.find(o=>o.key===key); if(x){ x.ids.push(...ids); x.n++; } else out.push({key,text,ids:[...ids],cls:cls||'bad',n:1}); };
+  const lbl=r=>'Tour '+r.label;
+  plan.groups.forEach((g,gi)=>g.routes.forEach((r,ri)=>{ const id='tour-'+gi+'-'+ri, v=vehOf(r), e=etas(r);
+    const limH=r.stops.some(k=>g.pts[k].far)? (plan.maxHFar||plan.maxH) : plan.maxH;
+    if(!v) add('noveh','',[id]); else if(!r.driver) add('nodrv','',[id]);
+    if(v && r.kg>v.cap+0.5) add('over','',[id]);
+    if(!r.fixed && r.h>limH) add('long','',[id],'warn');
+    const late=r.stops.filter((k,j)=>{ const p=g.pts[k]; return p.deadline!=null && e.arr[j]>p.deadline+1/60; }).length;
+    if(late) for(let i=0;i<late;i++) add('late','',[id],'warn'); }));
+  // €/kg: günün ortalamasının 2 katından pahalı tur
+  const ct=costTable(); if(ct && ct.raw.length>1 && ct.T.kg>0){ const avg=ct.T.tot/ct.T.kg; let k=0;
+    plan.groups.forEach((g,gi)=>g.routes.forEach((r,ri)=>{ const c=ct.raw[k++]; if(c && c.perKg>2*avg) add('cost:'+gi+'-'+ri, f_('Tur {0}: {1} €/kg (ort. {2})', r.label, fmt(c.perKg,2), fmt(avg,2)), ['tour-'+gi+'-'+ri], 'warn'); })); }
+  const noPos=stops.filter(s=>s.include && s.lat==null).length; if(noPos) out.push({key:'nopos',n:noPos,ids:[],cls:'bad',stops:true});
+  const T={ noveh:n=>f_('{0} tur araçsız',n), nodrv:n=>f_('{0} tur şoförsüz',n), over:n=>f_('{0} tur aşırı yüklü',n), long:n=>f_('{0} tur çok uzun',n), late:n=>f_('{0} durak gecikiyor',n), nopos:n=>f_('{0} durağın konumu yok (planlanmadı)',n) };
+  out.forEach(o=>{ if(T[o.key]) o.text=T[o.key](o.n); }); return out; }
+function renderDayCheck(){ const box=$('dayCheck'); if(!box) return; const has=!!(plan && allRoutes().length); box.hidden=!has; if(!has) return;
+  const is=dayIssues(); box.textContent=''; const h=document.createElement('span'); h.className='dc-title'; h.textContent=t_('Bugün kontrol et'); box.appendChild(h);
+  if(!is.length){ const ok=document.createElement('span'); ok.className='dc-chip ok'; ok.textContent='✓ '+t_('Her şey yolunda'); box.appendChild(ok); return; }
+  is.forEach(o=>{ const b=document.createElement('button'); b.type='button'; b.className='dc-chip '+o.cls; b.textContent=o.text; b.setAttribute('data-noi18n','');
+    b.onclick=()=>{ const ids=[...new Set(o.ids)]; const el=o.stops? $('stopsBox') : ids.length? $(ids[0]) : null; if(!el) return; el.scrollIntoView({behavior:'smooth',block:'start'});
+      ids.forEach(id=>{ const t=$(id); if(t){ t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); } }); };
+    box.appendChild(b); }); }
+/* Rapor bölümleri: açılır/kapanır, durum hatırlanır */
+const repOpen=Object.assign({tours:true,kg:false,cost:false}, LS.get('tp_rep_open',{}));
+document.querySelectorAll('.rep-sec').forEach(sec=>{ const k=sec.dataset.sec, b=sec.querySelector('.rep-tog');
+  const set=o=>{ sec.classList.toggle('closed',!o); b.setAttribute('aria-expanded',String(o)); }; set(repOpen[k]!==false);
+  b.onclick=()=>{ repOpen[k]=sec.classList.contains('closed'); set(repOpen[k]); LS.set('tp_rep_open',repOpen); }; });
 function renderReport(){
+  try{ renderDayCheck(); }catch(e){ console.warn(e); }
   try{ $('wscToday').checked=wscOn(); }catch(e){}
   const tr=tourRows(), kr=kgRows();
   $('repTours').innerHTML='<thead><tr><th>Tarih</th><th>No</th><th>TUR ROTASI</th><th>TUR SÜRÜCÜ</th><th>PLAKA</th><th>SAAT</th></tr></thead><tbody></tbody>';
@@ -1229,7 +1259,7 @@ function renderReport(){
   const ct=costTable(); const cEl=$('repCost');
   if(!ct){ cEl.innerHTML='<tbody><tr><td class="hint">Rotaları hesaplayınca tur maliyetleri burada oluşur.</td></tr></tbody>'; }
   else { cEl.innerHTML='<thead><tr></tr></thead><tbody></tbody><tfoot><tr></tr></tfoot>';
-    ct.head.forEach(h=>{ const th=document.createElement('th'); th.textContent=h; cEl.querySelector('thead tr').appendChild(th); });
+    ct.head.forEach((h,i)=>{ const th=document.createElement('th'); th.textContent=h; if(i>=3) th.className='kg'; cEl.querySelector('thead tr').appendChild(th); });
     ct.body.concat([ct.total]).forEach((r,ri)=>{ const tr=document.createElement('tr'); r.forEach((x,i)=>{ const td=document.createElement('td'); td.textContent=x; if(i>=3) td.className='kg'; tr.appendChild(td); }); if(ri===ct.body.length){ tr.style.fontWeight='700'; cEl.querySelector('tfoot').appendChild(tr); cEl.querySelector('tfoot tr').remove(); } else cEl.querySelector('tbody').appendChild(tr); });
     // en pahalı €/kg turu vurgula
     let mi=-1,mv=0; ct.raw.forEach((r,i)=>{ if(r.perKg>mv){ mv=r.perKg; mi=i; } }); if(mi>=0 && ct.raw.length>1) cEl.querySelectorAll('tbody tr')[mi].lastChild.classList.add('rep-red'); }
@@ -1238,6 +1268,9 @@ function renderReport(){
     if(FT.kgReport){ if(i===1){ t.children[2].classList.add('rep-red'); t.children[2].style.fontSize='1.25em'; } if(i===0) t.children[2].style.color='var(--ok)'; if(i===5) t.children[2].style.color='var(--accent-ink)'; }  // firmanın eski rapor biçimi
     else { if(i===0) t.style.fontWeight='600'; if(a===t_('DEPOSU BELİRSİZ')) t.children[2].classList.add('rep-red'); }
     kb.appendChild(t); });
+  $('repToursMeta').textContent= tr.length? f_('{0} tur',tr.length) : '';
+  $('repKgMeta').textContent= kr.length? fmt(kr[0][2])+' kg' : '';
+  $('repCostMeta').textContent= ct? fmt(ct.T.tot)+' € · Ø '+fmt(ct.T.kg?ct.T.tot/ct.T.kg:0,2)+' €/kg' : '';
 }
 const tsv=rows=>rows.map(r=>r.join('\t')).join('\n');
 $('repCopyTours').onclick=()=>copy(tsv([['Tarih','No','TUR ROTASI','TUR SÜRÜCÜ','PLAKA','SAAT'].map(t_),...tourRows()]),$('repCopyTours'));

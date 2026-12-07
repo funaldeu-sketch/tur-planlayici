@@ -157,6 +157,7 @@
 
     <section class="tours-wrap">
       <h2>Turlar</h2>
+      <div class="day-check" id="dayCheck" hidden></div>
       <div class="tours" id="tours"><div class="empty">Siparişler okundu. Turları ve rotaları oluşturmak için <b>Rotaları hesapla</b>'ya basın.</div></div>
     </section>
 
@@ -178,18 +179,26 @@
         <div class="row" style="justify-content:space-between;align-items:center">
           <h2>Günlük rapor</h2>
           <div class="actions">
-            <button type="button" id="repCopyTours">Tur listesini kopyala</button>
-            <button type="button" id="repCopyKg">KG raporunu kopyala</button>
             <button type="button" id="repDriveCopy" data-ft="drive" hidden>Drive satırlarını kopyala</button>
             <button type="button" id="repDrive" data-ft="drive" hidden>Drive'a kaydet</button>
             <button type="button" id="repXlsx">Excel'e aktar</button>
           </div>
         </div>
-        <div class="rep-grid">
-          <div style="min-width:0"><label data-ft="wsc" hidden class="chk" style="float:right;font-size:12.5px" title="WSC alımı genelde çarşamba veya perşembe; işaretlenince HTL satırı 'HTL +WSC+HTL' olur"><input type="checkbox" id="wscToday"> Bugün WSC alımı var</label><div class="label" style="margin-bottom:6px">Tur listesi <span class="hint" style="text-transform:none;letter-spacing:0;font-weight:400">— tur adı, şoför, plaka ve saat tıklanarak düzeltilebilir; kopyalama ve Excel düzeltilmiş hali kullanır</span></div><div style="overflow-x:auto"><table class="rep" id="repTours"></table></div></div>
-          <div style="min-width:0"><div class="label rep-red" style="margin-bottom:6px">Günlük mal çıkış detaylı kg raporu</div><table class="rep" id="repKg"></table></div>
+        <div class="rep-sec" data-sec="tours">
+          <div class="rep-head"><button type="button" class="rep-tog" aria-expanded="true"><span class="rep-title">Tur listesi</span><span class="rep-meta" id="repToursMeta" data-noi18n></span></button>
+            <span class="rep-act"><label data-ft="wsc" hidden class="chk" style="font-size:12.5px" title="WSC alımı genelde çarşamba veya perşembe; işaretlenince HTL satırı 'HTL +WSC+HTL' olur"><input type="checkbox" id="wscToday"> Bugün WSC alımı var</label><button type="button" class="btn sm" id="repCopyTours">Kopyala</button></span></div>
+          <div class="rep-body"><p class="hint" style="margin:0 0 8px">Tur adı, şoför, plaka ve saat tıklanarak düzeltilebilir; kopyalama ve Excel düzeltilmiş hali kullanır.</p><div class="rep-wrap"><table class="rep" id="repTours"></table></div></div>
         </div>
-        <div style="min-width:0"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><span class="label">Tur maliyetleri (tahmini)</span><button type="button" id="repCopyCost">Maliyet tablosunu kopyala</button></div><div style="overflow-x:auto"><table class="rep" id="repCost"></table></div></div>
+        <div class="rep-sec" data-sec="kg">
+          <div class="rep-head"><button type="button" class="rep-tog" aria-expanded="true"><span class="rep-title">Günlük mal çıkış detaylı kg raporu</span><span class="rep-meta" id="repKgMeta" data-noi18n></span></button>
+            <span class="rep-act"><button type="button" class="btn sm" id="repCopyKg">Kopyala</button></span></div>
+          <div class="rep-body"><div class="rep-wrap"><table class="rep" id="repKg"></table></div>
+            <p class="hint" style="margin:8px 0 0">KG raporu günün tüm siparişlerinden hesaplanır (planlanmayanlar dahil). Müşterinin kendisi aldığı ve spedisyonla giden siparişler ayrı satırda gösterilir.</p></div>
+        </div>
+        <div class="rep-sec" data-sec="cost">
+          <div class="rep-head"><button type="button" class="rep-tog" aria-expanded="true"><span class="rep-title">Tur maliyetleri (tahmini)</span><span class="rep-meta" id="repCostMeta" data-noi18n></span></button>
+            <span class="rep-act"><button type="button" class="btn sm" id="repCopyCost">Kopyala</button></span></div>
+          <div class="rep-body"><div class="rep-wrap"><table class="rep" id="repCost"></table></div>
         <details id="costBox">
           <summary>Maliyet varsayımları (sadece rapor için)</summary>
           <div class="row" style="margin-top:8px">
@@ -206,7 +215,8 @@
             </tbody></table></div>
           <p class="hint" style="margin:6px 0 0">Varsayılanlar tahmindir; kendi rakamlarınızı girin. Planlama bu rakamları kullanmaz, sadece günlük rapordaki maliyet tablosu.</p>
         </details>
-        <p class="hint" style="margin:0">KG raporu günün tüm siparişlerinden hesaplanır (planlanmayanlar dahil). Müşterinin kendisi aldığı ve spedisyonla giden siparişler ayrı satırda gösterilir.</p>
+          </div>
+        </div>
       </section>
   </div>
 
