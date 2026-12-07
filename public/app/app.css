@@ -185,7 +185,7 @@ table.rep td.kg.rep-red{background:#fbe9e5;border-radius:999px}
 .dc-chip.ok::before{display:none}
 .tour.flash{animation:tflash 1.4s ease}
 @keyframes tflash{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:none}}
-@media (max-width:600px){.rep-head{flex-wrap:wrap}.rep-act{width:100%;justify-content:flex-end}}
+@media (max-width:600px){.rep-head{flex-wrap:wrap}.rep-tog{flex-wrap:wrap;row-gap:2px}.rep-meta{white-space:normal}.rep-act{width:100%;justify-content:flex-end}}
 .rep-red{color:var(--danger)}
 footer{text-align:center}
 footer a{color:inherit}

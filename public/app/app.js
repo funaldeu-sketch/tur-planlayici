@@ -1219,7 +1219,6 @@ function kgRowsGeneric(){
 /* "Heute prüfen": günün sorunları tek satırda; etikete tıklayınca ilgili tura gidilir */
 function dayIssues(){
   const out=[]; if(!plan) return out; const add=(key,text,ids,cls)=>{ const x=out.find(o=>o.key===key); if(x){ x.ids.push(...ids); x.n++; } else out.push({key,text,ids:[...ids],cls:cls||'bad',n:1}); };
-  const lbl=r=>'Tour '+r.label;
   plan.groups.forEach((g,gi)=>g.routes.forEach((r,ri)=>{ const id='tour-'+gi+'-'+ri, v=vehOf(r), e=etas(r);
     const limH=r.stops.some(k=>g.pts[k].far)? (plan.maxHFar||plan.maxH) : plan.maxH;
     if(!v) add('noveh','',[id]); else if(!r.driver) add('nodrv','',[id]);
@@ -1268,8 +1267,8 @@ function renderReport(){
     if(FT.kgReport){ if(i===1){ t.children[2].classList.add('rep-red'); t.children[2].style.fontSize='1.25em'; } if(i===0) t.children[2].style.color='var(--ok)'; if(i===5) t.children[2].style.color='var(--accent-ink)'; }  // firmanın eski rapor biçimi
     else { if(i===0) t.style.fontWeight='600'; if(a===t_('DEPOSU BELİRSİZ')) t.children[2].classList.add('rep-red'); }
     kb.appendChild(t); });
-  $('repToursMeta').textContent= tr.length? f_('{0} tur',tr.length) : '';
-  $('repKgMeta').textContent= kr.length? fmt(kr[0][2])+' kg' : '';
+  { const nT=allRoutes().length; $('repToursMeta').textContent= nT? f_('{0} tur',nT) : ''; }
+  { const tot=stops.reduce((a,s)=>a+(s.kg||0),0); $('repKgMeta').textContent= kr.length? fmt(Math.round(tot))+' kg' : ''; }
   $('repCostMeta').textContent= ct? fmt(ct.T.tot)+' € · Ø '+fmt(ct.T.kg?ct.T.tot/ct.T.kg:0,2)+' €/kg' : '';
 }
 const tsv=rows=>rows.map(r=>r.join('\t')).join('\n');
