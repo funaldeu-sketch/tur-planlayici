@@ -193,6 +193,8 @@
     'Program turları serbestçe yeniden oluşturur': 'Programm bildet die Touren frei neu', 'Karma: ERP turları kalır, kapasite dolana kadar başka duraklar eklenir': 'Gemischt: ERP-Touren bleiben, bis zur Kapazität werden weitere Stopps ergänzt',
     'ERP turları aynen kalır, yalnız sıra optimize edilir': 'ERP-Touren bleiben unverändert, nur die Reihenfolge wird optimiert',
     'yeni': 'neu', 'Turları dosyadan yükle': 'Touren aus Datei laden',
+    'Bugün kontrol et': 'Heute prüfen', 'Her şey yolunda': 'Alles in Ordnung', 'Kopyala': 'Kopieren',
+    'Tur adı, şoför, plaka ve saat tıklanarak düzeltilebilir; kopyalama ve Excel düzeltilmiş hali kullanır.': 'Tourname, Fahrer, Kennzeichen und Uhrzeit lassen sich per Klick korrigieren; Kopieren und Excel nutzen die korrigierte Fassung.',
     'Sabit': 'Fest', 'Okunuyor…': 'Wird gelesen…', 'öneri': 'Vorschlag', '— depo seçin —': '— Depot wählen —', 'Tur adı elle ekle': 'Tourname von Hand', '+ Tur ekle': '+ Tour hinzufügen',
     'Sipariş dosyası': 'Auftragsdatei', 'Turları dosyadan bulun:': 'Touren aus einer Datei finden:', 'Sabit tur: bölünmez, yalnız sırası optimize edilir': 'Feste Tour: wird nicht aufgeteilt, nur die Reihenfolge wird optimiert',
     'Siparişlerimde tur adı yok (program turları kendisi oluşturur)': 'Meine Aufträge haben keinen Tournamen (das Programm bildet die Touren selbst)',
@@ -273,6 +275,8 @@
     'Çok fazla istek; bir dakika sonra tekrar deneyin.': 'Zu viele Anfragen; bitte in einer Minute erneut versuchen.', 'Hanware': 'Hanware',
     '(arandı / bu hafta yok)': '(angerufen / diese Woche nicht)', '(arandı / bu hafta yok işaretle)': '(als angerufen / diese Woche nicht markieren)',
   }, pat: [
+    ['{0} tur araçsız', '{0} Touren ohne Fahrzeug'], ['{0} tur şoförsüz', '{0} Touren ohne Fahrer'], ['{0} tur aşırı yüklü', '{0} Touren überladen'], ['{0} tur çok uzun', '{0} Touren zu lang'],
+    ['{0} durak gecikiyor', '{0} Stopps verspätet'], ['{0} durağın konumu yok (planlanmadı)', '{0} Stopps ohne Standort (nicht geplant)'], ['Tur {0}: {1} €/kg (ort. {2})', 'Tour {0}: {1} €/kg (Ø {2})'],
     ['{0} yeni tur eklendi (işaretli). Depoyu kontrol edin.', '{0} neue Touren übernommen (markiert). Bitte das Depot prüfen.'],
     ['{0} tur için adres bulunamadı, ana depo seçildi.', 'Für {0} Touren wurde keine Adresse gefunden; das Hauptdepot wurde gewählt.'],
     ['Dosyadaki {0} turun hepsi zaten listede.', 'Alle {0} Touren aus der Datei stehen schon in der Liste.'],
