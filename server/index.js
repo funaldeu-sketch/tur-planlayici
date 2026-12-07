@@ -9,6 +9,8 @@ const site = require('./site');
 const hanware = require('./hanware');
 const abonelik = require('./abonelik');
 const arayuz = require('./arayuz');
+const eposta = require('./eposta');
+const crypto = require('crypto');
 const vorlage = require('./vorlage');
 
 const PUB = path.join(__dirname, '..', 'public');
@@ -58,6 +60,8 @@ for (const [eski, yeni] of [['/giris', '/anmelden'], ['/kayit', '/registrieren']
 }
 app.get('/anmelden', (req, res) => req.user ? res.redirect('/planer') : res.type('html').send(site.konto('giris')));
 app.get('/registrieren', (req, res) => req.user ? res.redirect('/planer') : res.type('html').send(site.konto('kayit')));
+app.get('/passwort-vergessen', (req, res) => res.type('html').send(site.konto('sifre-unuttum')));
+app.get('/passwort-neu', (req, res) => res.type('html').send(site.konto('sifre-yeni')));
 app.get('/abmelden', async (req, res, next) => {
   try { await auth.destroySession(req, res); res.redirect('/anmelden'); } catch (e) { next(e); }
 });
@@ -98,6 +102,59 @@ app.post('/api/giris', sameApp, async (req, res, next) => {
       return res.status(401).json({ error: 'E-posta veya şifre hatalı.' });
     }
     await auth.createSession(res, r.rows[0].id);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+/* Şifre: unuttum (e-postayla tek kullanımlık bağlantı), yeni şifre, oturumdayken değiştirme */
+const shaHex = t => crypto.createHash('sha256').update(t).digest('hex');
+const RESET_DK = 60;
+app.post('/api/passwort-vergessen', sameApp, async (req, res, next) => {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    if (!validEmail(email)) return res.status(400).json({ error: 'Geçerli bir e-posta adresi yazın.' });
+    const key = req.ip + '|unuttum';
+    if (auth.tooMany(key)) return res.status(429).json({ error: 'Çok fazla istek; bir dakika sonra tekrar deneyin.' });
+    auth.noteFail(key); // her istek sayılır: IP başına 15 dakikada en çok 8
+    if (!eposta.hazir()) return res.status(503).json({ error: 'Şifre sıfırlama e-postası henüz kullanılamıyor. Lütfen bizimle iletişime geçin.' });
+    const u = await pool.query('SELECT id FROM users WHERE lower(email)=$1', [email]);
+    if (u.rows[0]) {
+      const token = crypto.randomBytes(32).toString('base64url');
+      await pool.query('DELETE FROM password_resets WHERE user_id=$1 OR expires_at < now()', [u.rows[0].id]);
+      await pool.query(`INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1,$2, now() + make_interval(mins => $3))`, [shaHex(token), u.rows[0].id, RESET_DK]);
+      const link = String(process.env.SITE_URL).replace(/\/+$/, '') + '/passwort-neu?t=' + token;
+      const marka = (process.env.MARKA_ADI || '').trim() || 'Tourenfix';
+      await eposta.gonder({ to: email, subject: `${marka}: Passwort zurücksetzen`,
+        text: `Guten Tag,\n\nüber diesen Link können Sie ein neues Passwort für Ihr ${marka}-Konto festlegen. Der Link ist ${RESET_DK} Minuten gültig und kann einmal verwendet werden:\n\n${link}\n\nWenn Sie das nicht angefordert haben, ignorieren Sie diese E-Mail; Ihr Passwort bleibt unverändert.\n\n${marka}` })
+        .catch(e => console.error('sifre e-postasi:', e.message));
+    }
+    res.json({ ok: true }); // hesap var mı yok mu, yanıt aynı
+  } catch (e) { next(e); }
+});
+app.post('/api/passwort-neu', sameApp, async (req, res, next) => {
+  try {
+    const token = String(req.body.token || ''), password = String(req.body.password || '');
+    if (password.length < 10) return res.status(400).json({ error: 'Şifre en az 10 karakter olmalı.' });
+    const r = await pool.query('UPDATE password_resets SET used_at=now() WHERE token_hash=$1 AND used_at IS NULL AND expires_at > now() RETURNING user_id', [shaHex(token)]);
+    if (!r.rows[0]) return res.status(400).json({ error: 'Bağlantı geçersiz ya da süresi dolmuş. Yeni bir bağlantı isteyin.' });
+    await pool.query('UPDATE users SET pass_hash=$1 WHERE id=$2', [auth.hashPassword(password), r.rows[0].user_id]);
+    await pool.query('DELETE FROM sessions WHERE user_id=$1', [r.rows[0].user_id]);
+    await pool.query('DELETE FROM password_resets WHERE user_id=$1', [r.rows[0].user_id]);
+    await auth.createSession(res, r.rows[0].user_id);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+app.post('/api/passwort-aendern', sameApp, auth.requireUser(true), async (req, res, next) => {
+  try {
+    const key = req.ip + '|degis|' + req.user.id;
+    if (auth.tooMany(key)) return res.status(429).json({ error: 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.' });
+    const password = String(req.body.password || '');
+    const u = await pool.query('SELECT pass_hash FROM users WHERE id=$1', [req.user.id]);
+    if (!auth.checkPassword(String(req.body.current || ''), u.rows[0].pass_hash)) { auth.noteFail(key); return res.status(401).json({ error: 'Mevcut şifre hatalı.' }); }
+    if (password.length < 10) return res.status(400).json({ error: 'Şifre en az 10 karakter olmalı.' });
+    await pool.query('UPDATE users SET pass_hash=$1 WHERE id=$2', [auth.hashPassword(password), req.user.id]);
+    await pool.query('DELETE FROM sessions WHERE user_id=$1', [req.user.id]); // diğer cihazlar çıkar
+    await auth.createSession(res, req.user.id);
     res.json({ ok: true });
   } catch (e) { next(e); }
 });

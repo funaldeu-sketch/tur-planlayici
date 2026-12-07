@@ -55,6 +55,16 @@ docker compose exec app node scripts/paket.js kisi@firma.de pilot      # süresi
 docker compose exec app node scripts/paket.js kisi@firma.de deneme 14  # denemeyi 14 gün uzat
 ```
 
+## Şifre
+
+Kullanıcı şifresini unutursa, sunucudan geçici bir şifre üretilir (yalnız terminalde görünür, tüm oturumları kapatır):
+
+```bash
+docker compose exec app node scripts/sifre-sifirla.js kisi@firma.de
+```
+
+Giriş yaptıktan sonra Konto → "Passwort ändern". Girişteki "Passwort vergessen?" bağlantısı e-postayla tek kullanımlık, 60 dakika geçerli bir bağlantı gönderir; bunun için `.env`'de `BREVO_API_KEY`, `MAIL_FROM` ve `SITE_URL` gerekir. Bunlar boşsa sayfa, e-posta sıfırlamanın henüz kullanılamadığını Almanca olarak söyler.
+
 ## Arayüz dili
 
 Uygulama herkese Almanca açılır; dil seçici yoktur. Çerez, tarayıcı dili ya da adres çubuğu dili değiştiremez ve sayfa HTML'i sunucuda Almancaya çevrilerek gönderilir. Türkçe arayüz yalnız sunucudan, kullanıcı bazında açılır (varsayılan kapalı):
