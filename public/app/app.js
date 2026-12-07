@@ -159,7 +159,8 @@ $('tourFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; 
     msg.textContent= n? f_('{0} yeni tur eklendi (işaretli). Depoyu kontrol edin.', n)+(noSug?' '+f_('{0} tur için adres bulunamadı, ana depo seçildi.', noSug):'') : f_('Dosyadaki {0} turun hepsi zaten listede.', found.length);
     if(n) setTours(toursFromRows(TR.rows,TR.bad)); }
   catch(x){ msg.textContent=x.message; } };
-const erpVis=()=>{ const f=$('erpField'); if(f) f.hidden=!Object.keys(tourMap||{}).length; };
+/* ERP tur seçimi: tur listesi, siparişlerde tur sütunu ya da kayıtlı varsayılan dışı bir seçim varsa görünür */
+const erpVis=()=>{ const f=$('erpField'); if(!f) return; f.hidden=!(Object.keys(tourMap||{}).length || stops.some(s=>s.tur||(s.turs&&s.turs.length)) || $('erpMode').value!=='auto40'); };
 function setTours(t){ tourText=t; tourMap=Core.parseTours(t,depKeys()); fixedSet=Core.parseFixed(t,depKeys()); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable(); erpVis();
   if(stops.length){ const had=!!plan; readOrders(true); if(had) status('Tur listesi değişti; plan silindi. Lütfen yeniden planlayın.',null,'warn'); } }
 $('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable(); erpVis();
@@ -529,7 +530,7 @@ function depotCell(td, s){
   if(!s.depo){ if(s.unknown) td.textContent=t_('en yakın depo'); return; }
   const a=document.createElement('span'); a.textContent=s.depo; a.setAttribute('data-noi18n',''); td.appendChild(a);
   if(sl){ const b=document.createElement('span'); b.className='dsrc'+(s.depoSrc==='kunde'?' fix':''); b.textContent=' '+t_(sl); td.appendChild(b); } }
-function renderStops(){
+function renderStops(){ try{ erpVis(); }catch(e){}
   try{ weekCheck(); }catch(e){}
   const tb=$('stopRows'); tb.innerHTML='';
   const inc=stops.filter(s=>s.include);

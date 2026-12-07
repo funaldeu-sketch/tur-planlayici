@@ -25,6 +25,12 @@ const H = { 'X-Requested-With': 'app' };
     assert.strictEqual(await p.locator('#report #costBox #cDiesel').count(), 1);
     // tur listesi boşken ERP seçimi görünmez
     assert.ok(await p.locator('#erpField').isHidden());
+    // tek depo, liste boş ama siparişlerde tur sütunu var → seçim yine görünür (crm/mix tur sütunuyla çalışır)
+    await p.goto(B + '/planer#planung'); await p.waitForTimeout(600);
+    await p.fill('#orderText', ['Kundennr\tName\tLand\tPLZ\tOrt\tStrasse\tTour\tGewicht', '1\tKunde Eins\tDeutschland\t50667\tKöln\tHohe Str. 1\tTOUR A\t300'].join('\n'));
+    await p.click('#loadOrders'); await p.waitForTimeout(500);
+    await p.goto(B + '/planer#einstellungen'); await p.waitForTimeout(300);
+    assert.ok(await p.locator('#erpField').isVisible(), 'siparişte tur varken ERP seçimi görünmeli');
     // araç özeti Almanca
     const sum = await p.locator('#fleetSum').innerText();
     assert.match(sum, /^NORD: 2 Fahrzeuge, 0 Fahrer$|^NORD: 2 Fahrzeuge, 2 Fahrer$/, sum);
