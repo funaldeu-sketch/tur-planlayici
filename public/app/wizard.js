@@ -22,8 +22,15 @@
       drivePct: cs.drivePct ?? 15, svcKg: cs.svcKg ?? 0.5,
     },
   };
-  const STEPS = ['Depolar', 'Araçlar ve şoförler', 'Çalışma kuralları', 'Hazır'];
+  const STEPS = ['Depolar', 'Turlar', 'Araçlar ve şoförler', 'Çalışma kuralları', 'Hazır'];
+  const S_DEP = 0, S_TOUR = 1, S_FLEET = 2, S_RULES = 3;
   let step = 0;
+  /* Turlar: ERP'deki her tur bir depoya bağlanır (tp_tours2). Mevcut liste varsa ondan başlar. */
+  const curTours = (typeof Core !== 'undefined' && ST.tp_tours2) ? Core.tourRows(ST.tp_tours2, curDepots.map(d => d.key)).rows : [];
+  data.tours = curTours.map(r => ({ tour: r.tour, depot: r.depot, fixed: r.fixed, n: 0, sug: '' }));
+  data.noTours = false;
+  // Tek depoda bütün turlar zaten o depodan çıkar: adım atlanır
+  const skipTours = () => depotKeys().length <= 1;
 
   const box = document.createElement('div');
   box.className = 'wiz-back';
@@ -31,6 +38,58 @@
   const q = s => box.querySelector(s);
 
   function depotKeys() { return data.depots.map(d => d.key.trim().toUpperCase()).filter(Boolean); }
+
+  /* ---- Turlar adımı ---- */
+  const plzCache = {};
+  const loadPlz = cc => plzCache[cc] || (plzCache[cc] = fetch('/app/plz/' + cc + '.json').then(r => r.ok ? r.json() : null).catch(() => null));
+  const posOf = (tab, pk) => { if (!tab) return null; const k = String(pk || '').replace(/\s+/g, '').toUpperCase(); const v = tab[k] || tab[k.slice(0, 4)] || tab[k.slice(0, 5)]; return v ? { lat: v[0], lng: v[1] } : null; };
+  // Depo konumu: adresteki posta kodu + ülke (yaklaşık; öneri için yeter)
+  async function depotPos() { const out = {};
+    for (const d of data.depots) { const m = String(d.addr).match(/\b(\d{4,5})\b/); if (!m) continue;
+      const cc = Core.cc((String(d.addr).split(',').pop() || '').trim()) || Core.guessCc(m[1]) || 'de'; const p = posOf(await loadPlz(cc), m[1]); if (p) out[d.key.trim().toUpperCase()] = p; }
+    return out; }
+  // Sipariş tablosundan turları bul; her tur için duraklarının çoğunluğunun en yakın olduğu depo önerilir
+  async function toursFromGrid(grid) {
+    const g = Core.gridToRows(grid, null);
+    if (g.map == null || g.map.tur == null) throw new Error(I18N.t('Dosyada "Tur" sütunu bulunamadı. Başlık satırında Tour ya da Tur yazan bir sütun olmalı.'));
+    const dp = await depotPos(), keys = Object.keys(dp), by = new Map();
+    for (const r of g.rows) { const t = String(r.tur || '').trim(); if (!t) continue; const k = norm(t); if (!by.has(k)) by.set(k, { tour: t, n: 0, votes: {} }); const e = by.get(k); e.n++;
+      if (!keys.length) continue; const cc = Core.cc(r.country) || Core.guessCc(r.pk) || 'de', p = posOf(await loadPlz(cc), r.pk); if (!p) continue;
+      let best = null, bd = Infinity; for (const key of keys) { const x = Core.hav(p, dp[key]); if (x < bd) { bd = x; best = key; } } e.votes[best] = (e.votes[best] || 0) + 1; }
+    let added = 0;
+    for (const e of by.values()) { const sug = Object.entries(e.votes).sort((a, b) => b[1] - a[1])[0]; const cur = data.tours.find(t => norm(t.tour) === norm(e.tour));
+      if (cur) { cur.n = e.n; cur.sug = sug ? sug[0] : ''; if (!cur.depot && cur.sug) cur.depot = cur.sug; }
+      else { data.tours.push({ tour: e.tour, depot: sug ? sug[0] : '', fixed: false, n: e.n, sug: sug ? sug[0] : '' }); added++; } }
+    data.tours.sort((a, b) => a.tour.localeCompare(b.tour, 'de'));
+    return added; }
+  function readFile(f) { return new Promise((ok, no) => { const rd = new FileReader();
+    if (/\.xlsx?$/i.test(f.name)) { rd.onload = () => { try { const wb = XLSX.read(rd.result, { type: 'array' }); ok(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }).map(r => r.map(c => typeof c === 'number' ? c : String(c).trim()))); } catch (e) { no(e); } }; rd.readAsArrayBuffer(f); }
+    else { rd.onload = () => ok(Core.splitText(rd.result)); rd.readAsText(f); } }); }
+  function renderTours(body) {
+    const keys = depotKeys();
+    const opt = sel => `<option value="">${esc(I18N.t('— depo seçin —'))}</option>` + keys.map(k => `<option data-noi18n value="${esc(k)}" ${norm(k) === norm(sel) ? 'selected' : ''}>${esc(k)}</option>`).join('');
+    body.innerHTML = `<p class="hint">Siparişlerinizde ERP'den gelen bir tur adı varsa (ör. "NORD 1"), her turun hangi depodan çıktığını burada bir kez belirleyin. Program bunu her gün kullanır; listede olmayan yeni bir tur en yakın depodan çıkar.</p>
+      <div class="wiz-demo"><p><b>Turları dosyadan bulun:</b> ERP'nizden birkaç günlük sipariş listesini (Excel/CSV, tur sütunuyla) seçin. Program bütün turları listeler ve adreslere göre bir depo önerir; siz yalnız kontrol edersiniz.</p>
+        <input type="file" accept=".xlsx,.xls,.csv,.txt" data-tfile aria-label="Sipariş dosyası"><span class="hint" data-tmsg></span></div>
+      ${data.tours.length ? `<div style="overflow-x:auto"><table class="wiz-t"><thead><tr><th>Tur</th><th>Depo</th><th title="Sabit tur: bölünmez, yalnız sırası optimize edilir">Sabit</th><th></th></tr></thead><tbody>${data.tours.map((t, i) => `
+        <tr><td data-noi18n>${esc(t.tour)}${t.n ? ` <span class="hint">(${t.n})</span>` : ''}</td>
+        <td><select data-tdep="${i}">${opt(t.depot)}</select>${t.sug && norm(t.sug) === norm(t.depot) ? ` <span class="hint">${esc(I18N.t('öneri'))}</span>` : ''}</td>
+        <td style="text-align:center"><input type="checkbox" data-tfix="${i}" ${t.fixed ? 'checked' : ''}></td>
+        <td><button type="button" class="ghost" data-del="${i}" aria-label="Sil">✕</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+      <div class="row"><input data-tnew placeholder="${esc(I18N.t('Tur adı elle ekle'))}" maxlength="60" style="max-width:240px"><button type="button" data-tadd>+ Tur ekle</button></div>
+      <label class="chk"><input type="checkbox" data-notours ${data.noTours ? 'checked' : ''}> Siparişlerimde tur adı yok (program turları kendisi oluşturur)</label>`;
+    body.querySelectorAll('[data-tdep]').forEach(el => el.onchange = () => { data.tours[+el.dataset.tdep].depot = el.value; render(); });
+    body.querySelectorAll('[data-tfix]').forEach(el => el.onchange = () => { data.tours[+el.dataset.tfix].fixed = el.checked; });
+    body.querySelector('[data-notours]').onchange = e => { data.noTours = e.target.checked; };
+    const addT = () => { const inp = body.querySelector('[data-tnew]'), v = inp.value.trim().replace(/\s+/g, ' '); if (!v) return;
+      if (!data.tours.some(t => norm(t.tour) === norm(v))) data.tours.push({ tour: v, depot: '', fixed: false, n: 0, sug: '' }); render();
+      const n = q('[data-tnew]'); if (n) n.focus(); };
+    body.querySelector('[data-tadd]').onclick = addT;
+    body.querySelector('[data-tnew]').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addT(); } };
+    body.querySelector('[data-tfile]').onchange = async e => { const f = e.target.files[0]; if (!f) return; const msg = body.querySelector('[data-tmsg]'); msg.textContent = ' ' + I18N.t('Okunuyor…');
+      try { const n = await toursFromGrid(await readFile(f)); data.noTours = false; render(); const m = q('[data-tmsg]'); if (m) m.textContent = ' ' + I18N.f('{0} yeni tur bulundu.', n); }
+      catch (x) { msg.textContent = ''; q('.wiz-err').textContent = x.message; q('.wiz-err').hidden = false; } };
+  }
 
   function render() {
     q('.wiz-steps').innerHTML = STEPS.map((s, i) => `<span class="${i === step ? 'on' : i < step ? 'done' : ''}">${i + 1}. ${s}</span>`).join('');
@@ -48,7 +107,9 @@
         <td style="text-align:center"><input type="checkbox" data-f="plan" data-i="${i}" ${d.plan ? 'checked' : ''}></td>
         <td>${data.depots.length > 1 ? `<button type="button" class="ghost" data-del="${i}" aria-label="Sil">✕</button>` : ''}</td></tr>`).join('')}</tbody></table>
         <button type="button" data-add>+ Depo ekle</button>`;
-    } else if (step === 1) {
+    } else if (step === S_TOUR) {
+      renderTours(body);
+    } else if (step === S_FLEET) {
       const keys = depotKeys();
       const opt = sel => keys.map(k => `<option ${norm(k) === norm(sel) ? 'selected' : ''}>${esc(k)}</option>`).join('');
       body.innerHTML = `<p class="hint">Her araç için plaka, taşıyabileceği en fazla yük (kg) ve o aracı kullanabilen şoförleri yazın. Şoför adlarını virgülle ayırın; bir şoför birden fazla araçta yazılabilir. Program her tura, o aracı kullanabilen ve o gün çalışan bir şoför verir.</p>
@@ -59,7 +120,7 @@
         <td><input data-f="drivers" data-i="${i}" value="${esc(v.drivers)}" placeholder="ör. Thomas Müller, Jan Weber"></td>
         <td>${data.fleet.length > 1 ? `<button type="button" class="ghost" data-del="${i}" aria-label="Sil">✕</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
         <button type="button" data-add>+ Araç ekle</button>`;
-    } else if (step === 2) {
+    } else if (step === S_RULES) {
       const r = data.rules;
       body.innerHTML = `<p class="hint">Bu değerler her gün kullanılır; sonra Ayarlar'dan değiştirebilirsiniz.</p>
         <div class="wiz-grid">
@@ -81,24 +142,25 @@
         <p class="hint">Her şeyi sonra Ayarlar'dan değiştirebilirsiniz.</p>`;
     }
     body.querySelectorAll('[data-f]').forEach(el => el.addEventListener('input', () => {
+      if (step === S_TOUR) return;
       const list = step === 0 ? data.depots : data.fleet, it = list[+el.dataset.i];
       it[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value;
     }));
     body.querySelectorAll('[data-r]').forEach(el => el.addEventListener('input', () => { data.rules[el.dataset.r] = el.value; }));
-    body.querySelectorAll('[data-del]').forEach(el => el.onclick = () => { (step === 0 ? data.depots : data.fleet).splice(+el.dataset.del, 1); render(); });
+    body.querySelectorAll('[data-del]').forEach(el => el.onclick = () => { (step === 0 ? data.depots : step === S_TOUR ? data.tours : data.fleet).splice(+el.dataset.del, 1); render(); });
     const demo = body.querySelector('[data-demo]');
     if (demo) demo.onclick = async () => {
       demo.disabled = true;
       try { await window.loadDemo(); } catch (x) { q('.wiz-err').textContent = x.message; q('.wiz-err').hidden = false; demo.disabled = false; }
     };
-    const add = body.querySelector('[data-add]');
+    const add = step === S_TOUR ? null : body.querySelector('[data-add]');
     if (add) add.onclick = () => {
       if (step === 0) data.depots.push({ key: '', addr: '', plan: true });
       else data.fleet.push({ plate: '', cap: '', depo: depotKeys()[0] || '', drivers: '', on: true });
       render();
       const ins = body.querySelectorAll('tbody tr:last-child input'); if (ins[0]) ins[0].focus();
     };
-    const first = body.querySelector('input'); if (first && step < 3) first.focus();
+    const first = body.querySelector('input'); if (first && step < S_RULES + 1 && step !== S_TOUR) first.focus();
   }
 
   function check() {
@@ -113,7 +175,11 @@
       if (!ds.some(d => d.plan)) return 'En az bir depoda "Planla" işaretli olmalı.';
       data.depots = ds;
     }
-    if (step === 1) {
+    if (step === S_TOUR && !data.noTours) {
+      const miss = data.tours.filter(t => !t.depot);
+      if (miss.length) return I18N.f('Her tura bir depo seçin. Depo seçilmemiş tur: {0}', miss.map(t => t.tour).join(', '));
+    }
+    if (step === S_FLEET) {
       const vs = data.fleet.filter(v => v.plate.trim() || String(v.cap).trim() || v.drivers.trim());
       if (!vs.length) return 'En az bir araç girin.';
       for (const v of vs) {
@@ -123,7 +189,7 @@
       }
       data.fleet = vs;
     }
-    if (step === 2) {
+    if (step === S_RULES) {
       const r = data.rules;
       if (!/^\d\d:\d\d$/.test(r.depart) || !/^\d\d:\d\d$/.test(r.openT)) return 'Saatleri girin.';
       if (!(+r.maxH >= 1)) return 'En uzun tur süresi en az 1 saat olmalı.';
@@ -143,6 +209,10 @@
     const settings = Object.assign({ tourPen: '40', goal: '25', bigTh: '2800', gapBig: '60', gapSmall: '30', mode: 'auto', exZero: true }, cs,
       { v: 6, depart: r.depart, openT: r.openT, svc: +r.svc, svcKg: String(r.svcKg), maxH: +r.maxH, maxHFar: +r.maxHFar, drivePct: String(r.drivePct) });
     const body = { tp_depots: depots, tp_fleet3: fleet, tp_settings: settings, tp_setup_done: new Date().toISOString() };
+    if (!skipTours() && !data.noTours && data.tours.length) {
+      const head = document.documentElement.dataset.dil === 'tr' ? 'TUR\tDEPO\tSABİT' : 'TOUR\tDEPOT\tFEST';
+      body.tp_tours2 = [head, ...data.tours.map(t => [t.tour, keys.find(k => norm(k) === norm(t.depot)) || t.depot, t.fixed ? 'x' : ''].join('\t').replace(/\t$/, ''))].join('\n');
+    }
     if (!ST.tp_absent) body.tp_absent = [];
     const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'app' }, body: JSON.stringify(body) });
     if (res.status === 401) { location.href = '/anmelden'; return; }
@@ -153,11 +223,11 @@
   q('.wiz-next').onclick = async () => {
     const e = check();
     if (e) { q('.wiz-err').textContent = e; q('.wiz-err').hidden = false; return; }
-    if (step < STEPS.length - 1) { step++; render(); return; }
+    if (step < STEPS.length - 1) { step++; if (step === S_TOUR && skipTours()) step++; render(); return; }
     q('.wiz-next').disabled = true;
     try { await save(); } catch (x) { q('.wiz-err').textContent = x.message; q('.wiz-err').hidden = false; q('.wiz-next').disabled = false; }
   };
-  q('.wiz-back-btn').onclick = () => { if (step > 0) { step--; render(); } };
+  q('.wiz-back-btn').onclick = () => { if (step > 0) { step--; if (step === S_TOUR && skipTours()) step--; render(); } };
   q('.wiz-later').onclick = () => { box.remove(); };
 
   function open() { step = 0; render(); document.body.appendChild(box); }

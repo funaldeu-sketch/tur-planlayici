@@ -25,7 +25,7 @@ const t_=s=>window.I18N?I18N.t(s):s, f_=(k,...a)=>window.I18N?I18N.f(k,...a):k.r
 let depots=LS.get('tp_depots',null)||(P.depots||[]).map(d=>({...d}));
 const depotByKey=k=>depots.find(d=>N(d.key)===N(k));
 const plannedKeys=()=>depots.filter(d=>d.plan).map(d=>d.key);
-function saveDepots(){ LS.set('tp_depots',depots); try{ tourMap=Core.parseTours(tourText,depKeys()); fixedSet=Core.parseFixed(tourText,depKeys()); $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); }catch(e){} /* ilk yüklemede tur listesi henüz yok */ renderDepots(); renderFleet(); if(stops.length) readOrders(true); }
+function saveDepots(){ LS.set('tp_depots',depots); try{ tourMap=Core.parseTours(tourText,depKeys()); fixedSet=Core.parseFixed(tourText,depKeys()); $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable(); }catch(e){} /* ilk yüklemede tur listesi henüz yok */ renderDepots(); renderFleet(); if(stops.length) readOrders(true); }
 function renderDepots(){
   const tb=$('depotRows'); tb.innerHTML='';
   depots.forEach((d,i)=>{ const tr=document.createElement('tr');
@@ -128,9 +128,23 @@ function tourBad(){ const tr=Core.tourRows(tourText,depKeys()), b=tr.bad, e=$('t
   const t=[]; if(b.length) t.push(f_('Anlaşılamayan satırlar ({0}): {1}. Her satır: tur adı, sonra Depolar tablosundaki depo adı.', b.length, b.slice(0,5).join(' · ')+(b.length>5?' …':'')));
   if(u.length) t.push(f_('Depolar tablosunda olmayan depo: {0}. Bu turların siparişleri planlanmaz.', u.join(', ')));
   e.hidden=!t.length; e.textContent=t.join(' '); }
-function setTours(t){ tourText=t; tourMap=Core.parseTours(t,depKeys()); fixedSet=Core.parseFixed(t,depKeys()); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; tourBad();
+/* Ayarlardaki tur tablosu: tur listesinin (tp_tours2) satırları; değişiklikler metne geri yazılır */
+function toursFromRows(rows){ const head=DE_UI? TOURS_HEAD_DE : TOURS_HEAD_TR; return [head,...rows.map(r=>[r.tour,r.depot,r.fixed?'x':''].join('\t').replace(/\t$/,''))].join('\n'); }
+function renderTourTable(){ const tb=$('tourRows'); if(!tb) return; const rows=Core.tourRows(tourText,depKeys()).rows, keys=depKeys(); tb.textContent='';
+  const sel=(cur,s)=>{ const known=keys.some(k=>N(k)===N(cur)); [...keys,...(cur&&!known?[cur]:[])].forEach(k=>{ const o=document.createElement('option'); o.value=k; o.textContent=k; o.setAttribute('data-noi18n',''); s.appendChild(o); }); s.value=keys.find(k=>N(k)===N(cur))||cur; };
+  rows.forEach((r,i)=>{ const tr=document.createElement('tr'); tr.innerHTML='<td class="tn"></td><td><select></select></td><td style="text-align:center"><input type="checkbox"></td><td><button type="button" class="ghost" aria-label="Sil">✕</button></td>';
+    tr.querySelector('.tn').textContent=r.tour; tr.querySelector('.tn').setAttribute('data-noi18n','');
+    const s=tr.querySelector('select'); s.setAttribute('aria-label',t_('Depo')); sel(r.depot,s); s.onchange=()=>{ rows[i].depot=s.value; setTours(toursFromRows(rows)); };
+    const c=tr.querySelector('input'); c.checked=r.fixed; c.setAttribute('aria-label',t_('Sabit')); c.onchange=()=>{ rows[i].fixed=c.checked; setTours(toursFromRows(rows)); };
+    tr.querySelector('button').onclick=()=>{ rows.splice(i,1); setTours(toursFromRows(rows)); };
+    tb.appendChild(tr); });
+  if(!rows.length){ const tr=document.createElement('tr'); const td=document.createElement('td'); td.colSpan=4; td.className='hint'; td.textContent=t_('Henüz tur yok. Siparişlerinizde tur adı yoksa bu listeye gerek yok.'); tr.appendChild(td); tb.appendChild(tr); }
+  const nd=$('tourNewDep'); if(nd){ const v=nd.value; nd.textContent=''; keys.forEach(k=>{ const o=document.createElement('option'); o.value=k; o.textContent=k; o.setAttribute('data-noi18n',''); nd.appendChild(o); }); if(v && keys.includes(v)) nd.value=v; } }
+function setTours(t){ tourText=t; tourMap=Core.parseTours(t,depKeys()); fixedSet=Core.parseFixed(t,depKeys()); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable();
   if(stops.length){ const had=!!plan; readOrders(true); if(had) status('Tur listesi değişti; plan silindi. Lütfen yeniden planlayın.',null,'warn'); } }
-$('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length; tourBad();
+$('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable();
+$('tourAdd').onclick=()=>{ const v=$('tourNew').value.trim().replace(/\s+/g,' '), d=$('tourNewDep').value; if(!v||!d) return; const rows=Core.tourRows(tourText,depKeys()).rows.filter(r=>N(r.tour)!==N(v)); rows.push({tour:v,depot:d,fixed:false}); $('tourNew').value=''; setTours(toursFromRows(rows)); $('tourNew').focus(); };
+$('tourNew').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('tourAdd').click(); } });
 // listede Tab tuşu sütun ayırır (alan değiştirmez)
 $('tourList').addEventListener('keydown',e=>{ if(e.key!=='Tab'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey) return; e.preventDefault(); const a=e.target, i=a.selectionStart; a.setRangeText('\t',i,a.selectionEnd,'end'); });
 $('tourSave').onclick=()=>{ setTours($('tourList').value); $('tourSave').textContent='Kaydedildi'; setTimeout(()=>$('tourSave').textContent='Listeyi kaydet',1500); };

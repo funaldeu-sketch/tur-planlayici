@@ -215,6 +215,22 @@
         </div>
         <div class="row"><button type="button" id="addDepot">+ Depo ekle</button></div>
         <div id="noDepot" class="msg warn" hidden>Henüz depo yok. "+ Depo ekle" ile deponuzu ekleyin ve adresini "Sokak No, PK Şehir, Ülke" şeklinde yazın.</div>
+        <h3 id="einstellungen-tourdepot" style="margin:14px 0 0">Turlar ve depolar (<span id="tourCount"></span> tur)</h3>
+        <p class="hint" style="margin:0">Siparişlerinizde ERP tur adı varsa her turun hangi depodan çıktığını burada seçin. Listede olmayan tur en yakın depodan çıkar. "Sabit" tur bölünmez ve başka turla karıştırılmaz; yalnız durak sırası optimize edilir.</p>
+        <div class="scroll" style="max-height:420px">
+          <table class="tour-t">
+            <thead><tr><th>Tur</th><th>Depo</th><th title="Bölünmez, yalnız sırası optimize edilir">Sabit</th><th></th></tr></thead>
+            <tbody id="tourRows"></tbody>
+          </table>
+        </div>
+        <div class="row tour-add" style="margin-top:6px"><input id="tourNew" placeholder="Yeni tur adı" maxlength="60" aria-label="Yeni tur adı"><select id="tourNewDep" aria-label="Depo"></select><button type="button" id="tourAdd">+ Tur ekle</button></div>
+        <div class="msg warn" id="tourBad" hidden></div>
+        <details id="tourTextBox">
+          <summary>Metin olarak düzenle ya da yapıştır</summary>
+          <p class="hint">Her satır: tur adı, depo (depo tablosundaki adlardan biri ya da SPEDITION) ve isteğe bağlı SABİT sütunu. Excel'den kopyalayıp yapıştırabilirsiniz.</p>
+          <textarea id="tourList" spellcheck="false" style="min-height:180px"></textarea>
+          <div class="row" style="margin-top:8px"><button type="button" id="tourSave">Listeyi kaydet</button><button type="button" id="tourReset">Varsayılana dön</button></div>
+        </details>
       </section>
 
       <section class="box" id="einstellungen-fahrzeuge">
@@ -281,13 +297,6 @@
           <div class="field"><span class="label">CRM tur bütünlüğü</span>
             <select id="tourPen"><option value="0">Serbest: müşteriler turlar arasında serbestçe taşınır</option><option value="40" selected>Korumalı: müşteri ancak ~40 km'den fazla kazanç varsa başka tura geçer</option><option value="120">Sıkı: CRM turları neredeyse hiç bölünmez</option></select>
           </div>
-          <details>
-            <summary>Tur – depo listesi (<span id="tourCount"></span> tur)</summary>
-            <p class="hint">Her satır: tur adı, depo (depo tablosundaki adlardan biri ya da SPEDITION) ve isteğe bağlı SABİT sütunu. SABİT sütununa "x" yazılan turlar (uzun mesafe turları) bölünmez ve başka turla karıştırılmaz; sadece durak sırası optimize edilir. Diğer turların durakları program tarafından yeniden gruplanır.</p>
-            <textarea id="tourList" spellcheck="false" style="min-height:180px"></textarea>
-            <div class="msg warn" id="tourBad" hidden></div>
-            <div class="row" style="margin-top:8px"><button type="button" id="tourSave">Listeyi kaydet</button><button type="button" id="tourReset">Varsayılana dön</button></div>
-          </details>
 
         </details>
       </section>
