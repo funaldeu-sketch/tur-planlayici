@@ -122,7 +122,8 @@ function remindCheck(rows){ const box=$('remindBox'); const iso=$('date').value;
 let lastRows=null;
 let tourText=deHead(LS.get('tp_tours2',null))||DEFAULT_TOURS;
 let  tourMap=Core.parseTours(tourText), fixedSet=Core.parseFixed(tourText);
-function setTours(t){ tourText=t; tourMap=Core.parseTours(t); fixedSet=Core.parseFixed(t); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; if(stops.length) readOrders(true); }
+function setTours(t){ tourText=t; tourMap=Core.parseTours(t); fixedSet=Core.parseFixed(t); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length;
+  if(stops.length){ const had=!!plan; readOrders(true); if(had) status('Tur listesi değişti; plan silindi. Lütfen yeniden planlayın.',null,'warn'); } }
 $('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length;
 $('tourSave').onclick=()=>{ setTours($('tourList').value); $('tourSave').textContent='Kaydedildi'; setTimeout(()=>$('tourSave').textContent='Listeyi kaydet',1500); };
 $('remindList').value=remindText;

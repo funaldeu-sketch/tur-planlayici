@@ -228,7 +228,7 @@
     'Tur Listesi': 'Tourenliste', 'KG Raporu': 'kg-Bericht', 'Maliyet': 'Kosten', 'Plaka': 'Kennzeichen', 'PK': 'PLZ', 'BelgeNo': 'Belegnr.',
     'YIL': 'JAHR', 'AY': 'MONAT', 'HAFTA': 'WOCHE', 'TONAJ': 'TONNAGE', 'Top Km': 'Gesamt km',
     'Adres servisleri şu an yanıt vermiyor. Kayıtlı müşteriler kayıtlı konumla planlandı.': 'Die Adressdienste antworten gerade nicht. Gespeicherte Kunden wurden mit gespeichertem Standort geplant.',
-    '(en yakın depo)': '(nächstes Depot)', '(müşteriye sabit)': '(Kunde fest)', '(tura sabit)': '(Tour fest)', 'en yakın depo': 'nächstes Depot', 'Tur listesine ekle': 'In Tour-Liste übernehmen',
+    '(en yakın depo)': '(nächstes Depot)', '(müşteriye sabit)': '(Kunde fest)', '(tura sabit)': '(Tour fest)', 'en yakın depo': 'nächstes Depot', 'Tur listesine ekle': 'In Tour-Liste übernehmen', 'Tur listesi değişti; plan silindi. Lütfen yeniden planlayın.': 'Tour-Liste geändert; der Plan wurde verworfen. Bitte neu planen.',
     'Bu turlar hangi depodan çıkıyor? Seçin, listeye eklensin:': 'Von welchem Depot fahren diese Touren? Auswählen und in die Liste übernehmen:',
     'Hanware beklenmeyen bir yanıt verdi (JSON değil).': 'Hanware hat unerwartet geantwortet (kein JSON).', 'Hanware yanıtları çok büyük.': 'Die Hanware-Antworten sind zu groß.',
     'Adres ya da kullanıcı adı değiştiği için Web-API şifresini yeniden girin.': 'Da Adresse oder Benutzername geändert wurden, bitte das Web-API-Passwort erneut eingeben.',
