@@ -259,3 +259,10 @@ td.geo-cell .ll-box input{width:170px;margin-top:4px}
 @keyframes pinPulse{0%{transform:scale(1)}40%{transform:scale(1.8)}100%{transform:scale(1)}}
 .leaflet-marker-icon.pulse .pin{animation:pinPulse .8s ease 2}
 #map.pm{background:#e2dfda} /* harita dosyasının kara rengi: kenarda gri boşluk görünmesin */
+/* depo kaynağı: müşteriye sabit / tura sabit / en yakın */
+.dsrc{color:var(--muted,#777)}
+.dsrc.fix{color:var(--accent);font-weight:600}
+.unk-tours{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.unk-tours .hint{flex-basis:100%}
+.unk-row{display:inline-flex;gap:6px;align-items:center;font-size:13px}
+.unk-row select{font:inherit;font-size:12px;padding:2px 4px}

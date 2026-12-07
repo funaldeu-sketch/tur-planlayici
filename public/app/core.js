@@ -168,8 +168,9 @@ function groupStops(rows, opt){
     s.kg=Math.round(s.kg*100)/100; s.tur=s.turs.join(' / ');
     const tn=norm(s.tur);
     const pkDep2=pkDepot(s.pk)||custDepot(s.name,s.pk);
-    const t0=s.turs[0]||'', dep = pkDep2 ? pkDep2 : (streetDepot(t0,s.street) || (opt.tours ? tourDep(opt.tours,t0) : undefined));
-    s.depo = dep||''; s.autoDepo=false; s.fixed = !!(opt.fixed && opt.fixed.has(norm(t0)));
+    const t0=s.turs[0]||'', stDep2=streetDepot(t0,s.street), trDep=opt.tours ? tourDep(opt.tours,t0) : undefined;
+    const dep = pkDep2 || stDep2 || trDep;
+    s.depo = dep||''; s.autoDepo=false; s.depoSrc = pkDep2 ? 'kunde' : dep ? 'tour' : ''; s.fixed = !!(opt.fixed && opt.fixed.has(norm(t0)));
     s.unknown = !!opt.tours && !dep && !/abholung|selbst/.test(tn) && !/^sp[\.\s_]/i.test(t0.trim());
     const planned = opt.planned || [];
     const tSkip=RULES.tourSkip.find(x=>x._t===norm(t0) && (x.weekday==null || x.weekday===opt.weekday));
