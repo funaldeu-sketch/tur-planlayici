@@ -21,6 +21,7 @@
   <small id="appSub" hidden>araç kapasitesine göre tur ve rota</small>
   <nav class="views" aria-label="Bölümler">
     <a href="#planung" data-view-link="plan" aria-current="page">Planlama</a>
+    <a href="#auswertung" data-view-link="stats">Analiz</a>
     <a href="#einstellungen" data-view-link="settings">Ayarlar</a>
   </nav>
   <div id="trialBar" class="msg" hidden></div>
@@ -225,6 +226,22 @@
       </section>
   </div>
 
+  <div class="view ana" id="viewStats" data-view="stats" hidden>
+    <div class="ana-top">
+      <div><h1>Analiz</h1><p class="hint" id="anaRange" data-noi18n></p></div>
+      <div class="seg" role="group" aria-label="Dönem"><button type="button" data-tage="7" aria-pressed="true">7 gün</button><button type="button" data-tage="30" aria-pressed="false">30 gün</button><button type="button" data-tage="365" aria-pressed="false">12 ay</button></div>
+    </div>
+    <div class="msg" id="anaMsg" hidden data-noi18n></div>
+    <section class="ana-kpis" id="anaKpis" aria-label="Göstergeler" data-noi18n></section>
+    <section class="box" id="anaAlertBox"><h2>Dikkat</h2><div class="ana-alerts" id="anaAlerts" data-noi18n></div></section>
+    <section class="box" id="anaTrendBox"><h2>Gidişat</h2><div class="ana-charts" id="anaCharts" data-noi18n></div></section>
+    <section class="box"><h2>Depolar ve turlar</h2>
+      <div class="rep-wrap"><table class="rep ana-table" id="anaDepots" data-noi18n></table></div>
+      <div class="rep-wrap" style="margin-top:12px"><table class="rep ana-table" id="anaTours" data-noi18n></table></div>
+      <p class="hint" style="margin:8px 0 0">Maliyetler, günlük rapordaki maliyet varsayımlarıyla tahmin edilir. Rakamlar rotası hesaplanan günlerden gelir.</p>
+    </section>
+  </div>
+
   <div class="view settings" id="viewSettings" data-view="settings" hidden>
     <nav class="set-nav" aria-label="Ayarlar">
       <h1>Ayarlar</h1>
@@ -382,6 +399,7 @@
 <script src="/app/turoneri.js"></script>
 <script src="/app/app.js"></script>
 <script src="/app/wizard.js"></script>
+<script src="/app/auswertung.js"></script>
 <script src="/app/layout.js"></script>
 </body>
 </html>

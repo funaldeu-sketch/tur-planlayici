@@ -9,13 +9,14 @@
 
   function show() {
     const h = location.hash.slice(1);
-    const v = /^(einstellungen|ayarlar)/.test(h) ? 'settings' : 'plan';
+    const v = /^(einstellungen|ayarlar)/.test(h) ? 'settings' : /^(auswertung|analiz)$/.test(h) ? 'stats' : 'plan';
     views.forEach(el => { el.hidden = el.dataset.view !== v; });
     links.forEach(a => { if (a.dataset.viewLink === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.body.dataset.view = v;
+    window.dispatchEvent(new CustomEvent('tp-view', { detail: v }));
     // harita gizliyken boyutunu bilemez; görünür olunca Leaflet'e haber ver
     if (v === 'plan') requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-    const target = h && !/^(einstellungen|ayarlar|planung|planlama)$/.test(h) ? $(h) : null;
+    const target = h && !/^(einstellungen|ayarlar|planung|planlama|auswertung|analiz)$/.test(h) ? $(h) : null;
     if (target && !target.closest('[hidden]')) target.scrollIntoView({ block: 'start' });
     else window.scrollTo(0, 0);
   }

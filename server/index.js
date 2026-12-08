@@ -13,6 +13,7 @@ const eposta = require('./eposta');
 const crypto = require('crypto');
 const vorlage = require('./vorlage');
 const arsiv = require('./arsiv');
+const analiz = require('./analiz');
 
 const PUB = path.join(__dirname, '..', 'public');
 const DEFAULT_PROFILE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'profiles', 'default.json'), 'utf8'));
@@ -254,6 +255,7 @@ app.put('/api/state', auth.requireUser(true), sameApp, async (req, res, next) =>
 
 /* Gün arşivi (ayrıntı 90 gün, adressiz özet 2 yıl) */
 app.use(arsiv.router(sameApp));
+app.use(analiz.router);
 
 /* Statik dosyalar (planlayıcı kodu, stil, giriş sayfası stili). Firma verisi içermez. */
 app.use('/app', express.static(path.join(PUB, 'app'), { index: false, maxAge: '1h' }));
