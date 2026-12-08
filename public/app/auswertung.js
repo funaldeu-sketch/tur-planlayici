@@ -78,13 +78,13 @@
   const li = (main, side) => { const l = el('li'); l.append(el('span', 'ana-li-main', main), el('span', 'ana-li-side', side)); return l; };
   function renderAlerts() {
     const box = $('anaAlerts'); box.textContent = ''; const A = data.alerts;
-    box.appendChild(card(t('Sipariş vermeyen düzenli müşteriler'), t('Son 4 haftanın en az 3\'ünde sipariş verdi, son 7 günde vermedi.'), A.missing, t('Düzenli müşterilerin hepsi sipariş verdi.'),
+    box.appendChild(card(t('Sipariş vermeyen düzenli müşteriler'), t('Son 4 haftanın en az 3\'ünde sipariş verdi, son 7 günde vermedi.'), A.missing, A.quiet ? t('Son 7 günde normalden çok az teslimat günü var (tatil?); bu kontrol atlandı.') : t('Düzenli müşterilerin hepsi sipariş verdi.'),
       x => li(x.name || x.cust, f('son: {0} · ort. {1} kg', dshort(x.last), fmt(x.avgKg)))));
     box.appendChild(card(t('Hacmi düşen müşteriler'), t('Son 4 hafta, önceki 8 haftanın 4 haftalık ortalamasından en az %30 az.'), A.falling, t('Belirgin düşüş yok.'),
       x => li(x.name || x.cust, f('{0} kg → {1} kg ({2} %)', fmt(x.before), fmt(x.now), fmt(x.pct)))));
     box.appendChild(card(t('Pahalı turlar'), data.target ? f('Maliyet / kg hedefin 1,5 katından fazla (hedef {0} €).', fmt(data.target, 3)) : t('Hedef için en az 10 günlük veri gerekir.'), A.expensive, data.target ? t('Hedefin çok üstünde tur yok.') : t('Henüz hedef yok.'),
       x => li(`${dshort(x.day)} · ${x.depot} · ${x.tour}`, f('{0} €/kg · {1} kg', fmt(x.eurKg, 3), fmt(x.kg)))));
-    box.appendChild(card(t('Birleştirilebilecek turlar'), t('Aynı gün aynı depodan, ikisi de yarıdan az dolu ve toplam yük büyük araca sığıyor.'), A.merge, t('Birleştirme adayı yok.'),
+    box.appendChild(card(t('Birleştirilebilecek turlar'), f('Aynı gün aynı depodan, ikisi de yarıdan az dolu; toplam yük büyük araca, toplam süre {0} saate sığıyor.', fmt(A.maxH, 1)), A.merge, t('Birleştirme adayı yok.'),
       x => li(`${dshort(x.day)} · ${x.depot} · ${x.tours.join(' + ')}`, f('{0} / {1} kg · küçük tur {2} €', fmt(x.kg), fmt(x.cap), fmt(x.cost)))));
   }
 

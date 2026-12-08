@@ -41,7 +41,7 @@ function trend(rows, from, to, weekly) {
 }
 
 /* Müşteri uyarıları: düzenli olup son 7 günde sipariş vermeyen; hacmi düşen */
-function customerAlerts(rows, t0) {
+function customerAlerts(rows, t0, quiet) {
   const by = new Map();
   rows.forEach(r => { if (!by.has(r.cust)) by.set(r.cust, { cust: r.cust, name: r.name, depot: r.depot, tour: r.tour, orders: [] }); const c = by.get(r.cust); c.orders.push(r); if (r.name) c.name = r.name; });
   const missing = [], falling = [];
@@ -51,7 +51,7 @@ function customerAlerts(rows, t0) {
     const last = c.orders.reduce((a, o) => (o.day > a ? o.day : a), '');
     const avgKg = c.orders.reduce((a, o) => a + o.kg, 0) / c.orders.length;
     const prevWeeks = [1, 2, 3, 4].filter(w => wk.has(w)).length;
-    if (!wk.has(0) && prevWeeks >= 3) { missing.push({ cust: c.cust, name: c.name, depot: c.depot, tour: c.tour, last, avgKg: Math.round(avgKg), weeks: prevWeeks }); continue; }
+    if (!quiet && !wk.has(0) && prevWeeks >= 3) { missing.push({ cust: c.cust, name: c.name, depot: c.depot, tour: c.tour, last, avgKg: Math.round(avgKg), weeks: prevWeeks }); continue; }
     const kgIn = (a, b) => c.orders.filter(o => { const d = ago(o); return d >= a && d < b; }).reduce((s, o) => s + o.kg, 0);
     const nIn = (a, b) => c.orders.filter(o => { const d = ago(o); return d >= a && d < b; }).length;
     const now = kgIn(0, 28), before = kgIn(28, 84) / 2;
@@ -62,18 +62,18 @@ function customerAlerts(rows, t0) {
   return { missing: missing.slice(0, 30), falling: falling.slice(0, 30) };
 }
 
-/* Pahalı turlar (hedefin 1,5 katı) ve birleştirme adayları (aynı gün, aynı depo, ikisi de yarıdan az dolu, toplam büyük araca sığar) */
-function tourAlerts(rows, target) {
+/* Pahalı turlar (hedefin 1,5 katı) ve birleştirme adayları (aynı gün, aynı depo, ikisi de yarıdan az dolu, toplam büyük araca ve en uzun tur süresine sığar) */
+function tourAlerts(rows, target, maxH = 8) {
   const expensive = target ? rows.filter(r => r.kg > 0 && r.cost / r.kg > target * 1.5)
     .map(r => ({ day: r.day, depot: r.depot, tour: r.tour, plate: r.plate, kg: Math.round(r.kg), eurKg: r2(r.cost / r.kg, 3) }))
-    .sort((a, b) => b.eurKg - a.eurKg).slice(0, 10) : [];
+    .sort((a, b) => b.eurKg - a.eurKg || (b.day > a.day ? 1 : b.day < a.day ? -1 : 0)).slice(0, 10) : [];
   const merge = [], byDay = new Map();
   rows.forEach(r => { if (!(r.cap > 0) || r.kg / r.cap >= 0.5) return; const k = r.day + '|' + r.depot; if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(r); });
   for (const rs of byDay.values()) {
     rs.sort((a, b) => a.kg - b.kg); const used = new Set();
     for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
       const a = rs[i], b = rs[j]; if (used.has(a) || used.has(b)) continue;
-      if (a.kg + b.kg <= Math.max(a.cap, b.cap)) { used.add(a); used.add(b);
+      if (a.kg + b.kg <= Math.max(a.cap, b.cap) && a.hours + b.hours <= maxH) { used.add(a); used.add(b);
         merge.push({ day: a.day, depot: a.depot, tours: [a.tour, b.tour], kg: Math.round(a.kg + b.kg), cap: Math.round(Math.max(a.cap, b.cap)), cost: Math.round(Math.min(a.cost, b.cost)) }); }
     }
   }
@@ -94,13 +94,19 @@ async function analiz(companyId, days, t0 = today()) {
   const target = k90.days >= 10 && k90.eurKg ? k90.eurKg : null;
   const cq = await pool.query(`SELECT to_char(day,'YYYY-MM-DD') AS day, cust, name, depot, tour, kg FROM day_customers
     WHERE company_id=$1 AND day BETWEEN $2 AND $3`, [companyId, iso(t0 - 83 * DAY), iso(to)]);
+  // firma son 7 günde normalden çok az teslimat yaptıysa (tatil, kapalı hafta) "sipariş vermedi" uyarısı anlamsız: atlanır
+  const dIn = (a, b) => new Set(all.filter(r => r.day > iso(t0 - b * DAY) && r.day <= iso(t0 - a * DAY)).map(r => r.day)).size;
+  const d0 = dIn(0, 7), dAvg = [1, 2, 3, 4].reduce((s, w) => s + dIn(w * 7, w * 7 + 7), 0) / 4;
+  const quiet = d0 < 2 || d0 < dAvg * 0.5;
+  const st = await pool.query("SELECT value->>'maxH' AS h FROM company_state WHERE company_id=$1 AND key='tp_settings'", [companyId]);
+  const maxH = Math.max(1, +(st.rows[0] && st.rows[0].h) || 8);
   const first = await pool.query(`SELECT to_char(min(day),'YYYY-MM-DD') AS d FROM day_tours WHERE company_id=$1`, [companyId]);
   return {
     days, from: iso(from), to: iso(to), firstDay: first.rows[0].d, target, targetDays: k90.days,
     now: kpis(cur), prev: prev.length ? kpis(prev) : null,
     trend: trend(cur, from, to, days > 60),
     depots: groupBy(cur, 'depot'), tours: groupBy(cur, 'tour').slice(0, 30),
-    alerts: { ...customerAlerts(cq.rows.map(r => ({ ...r, kg: +r.kg })), t0), ...tourAlerts(cur, target) },
+    alerts: { ...customerAlerts(cq.rows.map(r => ({ ...r, kg: +r.kg })), t0, quiet), ...tourAlerts(cur, target, maxH), quiet, maxH },
   };
 }
 

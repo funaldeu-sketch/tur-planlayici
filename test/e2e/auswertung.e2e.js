@@ -46,6 +46,17 @@ const ago = n => { const d = new Date(); d.setUTCHours(12, 0, 0, 0); d.setUTCDat
     assert.deepStrictEqual(a7.alerts.expensive.map(x => x.tour), ['Tour E']);
     assert.strictEqual(a7.alerts.merge.length, 1); assert.deepStrictEqual(a7.alerts.merge[0].tours.sort(), ['Tour C', 'Tour D']);
     assert.strictEqual(a7.trend.length, 6);
+    // birleştirme süreye de bakar: iki uzun yarı boş tur (5 + 5 saat > 8 saat) önerilmez
+    await pool.query("INSERT INTO day_tours (company_id, day, no, depot, tour, plate, cap, stops, kg, km, hours, cost) VALUES ($1,$2,6,'KÖLN','Tour F','K AB 6',3500,5,1000,90,5,70),($1,$2,7,'KÖLN','Tour G','K AB 7',3500,5,1100,95,5,75)", [cid, ago(2)]);
+    assert.strictEqual((await analiz(cid, 7)).alerts.merge.length, 1);
+    await pool.query("DELETE FROM day_tours WHERE company_id=$1 AND no IN (6,7)", [cid]);
+    // tatil haftası: firmanın son 7 günde tek teslimat günü varsa "sipariş vermedi" atlanır
+    const hol = (await pool.query("INSERT INTO companies (name) VALUES ('Urlaub Test') RETURNING id")).rows[0].id;
+    for (let n = 1; n <= 40; n++) { if (n <= 7 && n !== 3) continue;
+      await pool.query("INSERT INTO day_tours (company_id, day, no, kg, cost) VALUES ($1,$2,1,1000,50)", [hol, ago(n)]);
+      if (n > 7 && n % 7 === 1) await pool.query("INSERT INTO day_customers (company_id, day, cust, kg) VALUES ($1,$2,'X',100)", [hol, ago(n)]); }
+    const ah = await analiz(hol, 7); assert.strictEqual(ah.alerts.quiet, true); assert.deepStrictEqual(ah.alerts.missing, []);
+    await pool.query('DELETE FROM companies WHERE id=$1', [hol]);
     const a365 = await analiz(cid, 365); assert.ok(a365.trend.length >= 13 && a365.trend.length <= 15, 'haftalık ' + a365.trend.length);
     assert.strictEqual((await p.request.get(B + '/api/analiz?tage=12')).status(), 400);
 
