@@ -38,10 +38,15 @@
   <div id="saveWarn" class="msg err" hidden>Son değişiklikler sunucuya kaydedilemedi. İnternet bağlantınızı kontrol edin; sayfa açık kaldıkça tekrar denenir.</div>
   <div id="demoBar" class="msg warn" hidden></div>
 
+  <dialog class="past" id="pastDlg" aria-labelledby="pastTitle">
+    <div class="past-head"><div><h2 id="pastTitle">Geçmiş günler</h2><p class="hint" id="pastHint" data-noi18n></p></div><button type="button" class="btn sm" id="pastClose">Kapat</button></div>
+    <div class="past-body"><nav class="past-list" id="pastList" data-noi18n></nav><div class="past-detail" id="pastDetail" data-noi18n></div></div>
+  </dialog>
   <div class="view" id="viewPlan" data-view="plan">
     <div class="toolbar">
       <div class="field" style="flex:0 0 150px"><span class="label">Teslim tarihi</span><input id="date" type="date"></div>
       <button class="primary" id="planBtn" type="button">Rotaları hesapla</button>
+      <button type="button" id="pastBtn" title="Arşivlenmiş günlerin turları ve raporu">Geçmiş günler</button>
       <button id="seqBtn" type="button" disabled hidden title="Turların içeriğine ve araçlarına dokunmadan sadece durak sıralarını yeniden yapar">Sıralamaları yap</button>
       <span class="grow"></span>
       <button type="button" id="xlsxBtn" disabled>Excel'e aktar</button>
