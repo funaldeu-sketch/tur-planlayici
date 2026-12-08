@@ -336,3 +336,45 @@ dialog.past::backdrop{background:rgba(23,33,43,.45)}
 .past-sec[open]>summary::before{transform:rotate(90deg)}
 .past-sec>.rep-wrap{margin:0 14px 14px}
 @media (max-width:700px){dialog.past{max-height:96vh}.past-head{padding:12px 14px}.past-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:start;overflow-y:auto}.past-list{border-right:0;border-bottom:1px solid var(--line);max-height:30vh;min-height:64px;flex-shrink:0}.past-detail{overflow:visible;min-width:0;padding:12px 14px 20px}.past-kpi{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Analiz (Auswertung) */
+.ana{max-width:1240px;margin:0 auto;width:100%}
+.ana-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.ana-top h1{font-family:var(--f-display);font-size:30px;margin:0}.ana-top .hint{margin:2px 0 0}
+.seg{display:inline-flex;background:var(--grid);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;min-height:34px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(15,23,31,.12)}
+.ana-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+@media (max-width:1000px){.ana-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ana-kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ana-kpi>b{font-family:var(--f-mono);font-size:26px;letter-spacing:-.01em}
+.ana-delta{font-size:12.5px;font-weight:500}.ana-delta.good{color:var(--ok)}.ana-delta.bad{color:var(--danger)}.ana-delta.flat,.ana-delta.none{color:var(--muted)}
+.ana-target{font-size:12px;color:var(--muted)}
+.ana-tot{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;gap:8px 28px;background:var(--soft)}
+.ana-tot>div{display:flex;flex-direction:column}.ana-tot b{font-family:var(--f-mono);font-size:17px}
+.ana-alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.ana-alert{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel);min-width:0}
+.ana-alert.has{border-color:#ecd8a6;background:#fffbf0}
+.ana-alert-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ana-count{font-family:var(--f-mono);font-weight:600;background:var(--grid);border-radius:99px;padding:1px 9px;font-size:12.5px}
+.ana-alert.has .ana-count{background:var(--accent);color:var(--accent-ink)}
+.ana-alert .hint{margin:4px 0 8px;font-size:12.5px}
+.ana-alert ul{list-style:none;margin:0;padding:0}
+.ana-alert li{display:flex;flex-direction:column;gap:1px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;min-width:0}
+.ana-li-main{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ana-li-main{font-weight:500}.ana-li-side{color:var(--muted);font-family:var(--f-mono);font-size:12px;overflow-wrap:anywhere}
+.ana-alert details summary{cursor:pointer;color:var(--muted);font-size:12.5px;padding-top:6px}
+.ana-ok{color:var(--ok);margin:4px 0 0;font-size:13px}
+.ana-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.ana-chart{margin:0;min-width:0}.ana-chart figcaption{font-weight:600;margin-bottom:6px}
+.ana-plot{position:relative}
+.ana-svg{width:100%;height:auto;display:block;overflow:visible}
+.ana-grid{stroke:var(--line);stroke-width:1}
+.ana-ax{fill:var(--muted);font-size:11px;font-family:var(--f-body)}
+.ana-line{fill:none;stroke:#2563c9;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.ana-dot{fill:#2563c9;stroke:var(--panel);stroke-width:2}
+.ana-target-line{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:5 4}
+.ana-cross{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 3}
+.ana-tip{position:absolute;top:-6px;transform:translate(-50%,-100%);background:var(--ink);color:#fff;font-size:12px;padding:5px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.ana-table th{user-select:none}
+@media (max-width:600px){.ana-kpi>b{font-size:22px}.ana-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ana-charts{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:480px){.topbar{gap:6px}.views{gap:0}.views a{padding:7px 7px;font-size:13.5px}.topbar .avatar{width:34px;height:34px}}
