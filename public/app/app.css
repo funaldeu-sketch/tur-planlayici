@@ -311,3 +311,28 @@ td.geo-cell .ll-box input{width:170px;margin-top:4px}
 .tour-add button{flex:0 0 auto}
 .tour-t select{width:auto;min-width:140px}
 .tour-t tr.tour-new td{background:var(--soft)}
+/* Geçmiş günler (arşiv) */
+dialog.past{width:min(1180px,96vw);max-height:92vh;border:0;border-radius:16px;padding:0;background:var(--panel);color:var(--ink);box-shadow:0 30px 60px -20px rgba(15,23,31,.45);overflow:hidden}
+dialog.past[open]{display:flex;flex-direction:column}
+dialog.past::backdrop{background:rgba(23,33,43,.45)}
+.past-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.past-head h2{margin:0}.past-head .hint{margin:2px 0 0}
+.past-body{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:0;flex:1;overflow:hidden}
+.past-list{border-right:1px solid var(--line);overflow-y:auto;padding:8px;background:var(--soft)}
+.past-day{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;width:100%;padding:9px 12px;border-radius:10px;cursor:pointer}
+.past-day:hover{background:var(--grid)}
+.past-day.on{background:var(--panel);box-shadow:inset 3px 0 0 var(--accent),0 1px 0 var(--line)}
+.past-day:focus-visible{outline:2px solid var(--accent)}
+.past-detail{overflow-y:auto;padding:16px 20px 24px}
+.past-detail h3{font-family:var(--f-display);font-size:24px;margin:0 0 10px}
+.past-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px}
+.past-kpi>div{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column}
+.past-kpi b{font-family:var(--f-mono);font-size:17px}
+.past-detail .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.past-sec{border:1px solid var(--line);border-radius:12px;margin-top:10px;background:var(--panel)}
+.past-sec>summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;padding:10px 14px;list-style:none}
+.past-sec>summary::-webkit-details-marker{display:none}
+.past-sec>summary::before{content:'▸';color:var(--muted);transition:transform .15s}
+.past-sec[open]>summary::before{transform:rotate(90deg)}
+.past-sec>.rep-wrap{margin:0 14px 14px}
+@media (max-width:700px){.past-body{grid-template-columns:1fr;overflow-y:auto}.past-list{border-right:0;border-bottom:1px solid var(--line);max-height:30vh}.past-detail{overflow:visible}}

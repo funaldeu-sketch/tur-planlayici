@@ -918,7 +918,21 @@ function savePlan(){ clearTimeout(planSaveT); planSaveT=setTimeout(()=>{ try{
   // mesafe/süre matrisleri büyük ve elle düzeltmelerde değişmez: yalnız plan hesaplanınca ayrı anahtara yazılır
   if(!matSaved.has(plan)){ const R3=x=>Math.round(x*1e3)/1e3, mat={date:plan.date, groups:plan.groups.map(g=>({D:g.D.map(r=>r.map(R3)), T:g.T.map(r=>r.map(R3))}))};
     if(JSON.stringify(mat).length<4e6){ LS.set(MAT_KEY, mat); matSaved.add(plan); } else { LS.del(MAT_KEY); LS.del(PLAN_KEY); return; } }
-  LS.set(PLAN_KEY, sp); }catch(e){ console.warn('Plan kaydedilemedi', e); } }, 400); }
+  LS.set(PLAN_KEY, sp); archiveDay(); }catch(e){ console.warn('Plan kaydedilemedi', e); } }, 400); }
+/* ---------- gün arşivi: plan her kaydedildiğinde gün sunucuya yazılır (ayrıntı 90 gün, adressiz özet 2 yıl) ---------- */
+let archT=null;
+function archiveDay(){ clearTimeout(archT); archT=setTimeout(()=>{ try{
+  if(IS_DEMO || !plan || !allRoutes().length) return;
+  const day=plan.date||$('date').value; if(!/^\d{4}-\d{2}-\d{2}$/.test(day||'')) return;
+  const cr=costRows(); let i=0; const tours=[];
+  plan.groups.forEach(g=>g.routes.forEach(r=>{ const v=vehOf(r), c=cr[i++]||{};
+    tours.push({depot:g.depot.key, tour:c.tur||r.label, plate:v?v.plate:'', cap:v?v.cap:0, stops:r.stops.length, kg:r.kg, km:r.km, hours:r.h, cost:c.tot||0}); }));
+  const customers=stops.filter(s=>(s.kg||0)>0 || s.include).map(s=>({cust:String(s.cust||s.name||'').trim(), name:s.name||'', depot:s.depo||'', tour:(s.turs&&s.turs[0])||s.tur||'', kg:s.kg||0}));
+  const T=tours.reduce((a,t)=>({kg:a.kg+t.kg, km:a.km+t.km, cost:a.cost+t.cost, stops:a.stops+t.stops}),{kg:0,km:0,cost:0,stops:0});
+  const detail={v:1, date:day, at:new Date().toISOString(), sum:{tours:tours.length, ...T}, report:reportSheets(), plan:planSheets()};
+  fetch('/api/gun/'+day,{method:'PUT',headers:{'Content-Type':'application/json','X-Requested-With':'app'},body:JSON.stringify({detail,tours,customers})})
+    .then(r=>{ if(!r.ok) console.warn('Gün arşivlenemedi', r.status); }).catch(e=>console.warn('Gün arşivlenemedi', e));
+}catch(e){ console.warn('Gün arşivlenemedi', e); } }, 2500); }
 function restorePlan(){ try{
   const sp=LS.get(PLAN_KEY,null); if(!sp || sp.v!==1 || sp.date!==$('date').value || !stops.length) return false;
   const mat=LS.get(MAT_KEY,null); if(!mat || mat.date!==sp.date || !mat.groups || mat.groups.length!==sp.groups.length) return false;
@@ -1295,34 +1309,74 @@ $('repDrive').onclick=async()=>{
 };
 $('repCopyCost').onclick=()=>{ const ct=costTable(); if(ct) copy(tsv([ct.head.map(t_),...ct.body,[t_(ct.total[0]),...ct.total.slice(1)]]),$('repCopyCost')); };
 $('repCopyKg').onclick=()=>copy(t_('GÜNLÜK MAL CIKIS DETAYLI KG RAPORU')+'\n'+tsv(kgRows().map(([d,a,b])=>[d,a,fmt(b)+' KG'])),$('repCopyKg'));
+/* Excel sayfaları: rapor ve durak listesi. Gün arşivi aynı sayfaları saklar; arşivden Excel aynı biçimde iner. */
+function reportSheets(){
+  const out=[{name:t_('Tur Listesi'), rows:[['Tarih','No','TUR ROTASI','TUR SÜRÜCÜ','PLAKA','SAAT'].map(t_),...tourRows()], cols:[24,4,34,16,10,7]},
+    {name:t_('KG Raporu'), rows:[[t_('GÜNLÜK MAL CIKIS DETAYLI KG RAPORU')],...kgRows().map(([d,a,b])=>[d,a,b,'KG'])], cols:[12,24,10,4]},
+    {name:'Drive', rows:[DRIVE_HEAD.map(t_),...driveRows()], cols:[11,5,4,6,10,4,24,14,9,6,9,8,7]}];
+  const ct=costTable(); if(ct) out.push({name:t_('Maliyet'), rows:[ct.head.map(t_),...ct.raw.map(r=>[r.tur,r.arac,r.sofor,Math.round(r.kg),Math.round(r.km),+r.h.toFixed(1),Math.round(r.veh),Math.round(r.dr),Math.round(r.tot),+r.perKg.toFixed(2)]),[t_('TOPLAM'),'','',Math.round(ct.T.kg),Math.round(ct.T.km),+ct.T.h.toFixed(1),Math.round(ct.T.veh),Math.round(ct.T.dr),Math.round(ct.T.tot),ct.T.kg?+(ct.T.tot/ct.T.kg).toFixed(2):0]], cols:[30,10,12,8,7,9,14,10,10,7]});
+  return out; }
+function planSheets(){ if(!plan) return [];
+  const head=['Depo','Tur','CRM Tur','Plaka','Şoför','Sıra','Varış','MüsteriNo','Müşteri','PK','Şehir','Ülke','kg','BelgeNo','Not'].map(t_);
+  return plan.groups.map(g=>{ const rows=[head];
+    g.routes.forEach(r=>{ const v=vehOf(r), e=etas(r), dk=g.depot.key;
+      rows.push([dk,r.label,r.name||'',v?v.plate:'',r.driver||'',0,fc(e.dep),'',t_('DEPO çıkış'),'','','','','','']);
+      r.stops.forEach((k,j)=>{ const p=g.pts[k]; rows.push([dk,r.label,p.tur,v?v.plate:'',r.driver||'',j+1,fc(e.arr[j]),p.cust,p.name,p.pk,p.city,p.country,p.kg,p.belge.join(', '),p.notes.join(' / ')]); });
+      rows.push([dk,r.label,'',v?v.plate:'',r.driver||'','',fc(e.back),'',t_('DEPO dönüş'),'','','',r.kg,'',`${fmt(r.km)} km`]); });
+    return {name:g.depot.key.slice(0,31), rows, cols:[11,6,16,12,16,5,9,10,38,8,20,12,9,18,40]}; }); }
+function writeXlsx(sheets,file){ const wb=XLSX.utils.book_new(), used=new Set();
+  sheets.forEach(sh=>{ const ws=XLSX.utils.aoa_to_sheet(sh.rows); ws['!cols']=(sh.cols||[]).map(w=>({wch:w})); let n=String(sh.name||'Sheet').replace(/[\\\/?*\[\]:]/g,' ').slice(0,31)||'Sheet', i=2; while(used.has(n)) n=n.slice(0,28)+' '+(i++); used.add(n); XLSX.utils.book_append_sheet(wb,ws,n); });
+  XLSX.writeFile(wb,file); }
 $('repXlsx').onclick=()=>{
   if(typeof XLSX==='undefined'){ status('Excel kütüphanesi yüklenemedi; "kopyala" düğmeleriyle Excel\'e yapıştırabilirsiniz.',null,'warn'); return; }
-  const wb=XLSX.utils.book_new();
-  const ws1=XLSX.utils.aoa_to_sheet([['Tarih','No','TUR ROTASI','TUR SÜRÜCÜ','PLAKA','SAAT'].map(t_),...tourRows()]); ws1['!cols']=[{wch:24},{wch:4},{wch:34},{wch:16},{wch:10},{wch:7}]; XLSX.utils.book_append_sheet(wb,ws1,t_('Tur Listesi'));
-  const ws2=XLSX.utils.aoa_to_sheet([[t_('GÜNLÜK MAL CIKIS DETAYLI KG RAPORU')],...kgRows().map(([d,a,b])=>[d,a,b,'KG'])]); ws2['!cols']=[{wch:12},{wch:24},{wch:10},{wch:4}]; XLSX.utils.book_append_sheet(wb,ws2,t_('KG Raporu'));
-  { const wsD=XLSX.utils.aoa_to_sheet([DRIVE_HEAD.map(t_),...driveRows()]); wsD['!cols']=[{wch:11},{wch:5},{wch:4},{wch:6},{wch:10},{wch:4},{wch:24},{wch:14},{wch:9},{wch:6},{wch:9},{wch:8},{wch:7}]; XLSX.utils.book_append_sheet(wb,wsD,'Drive'); }
-  const ct=costTable(); if(ct){ const ws3=XLSX.utils.aoa_to_sheet([ct.head.map(t_),...ct.raw.map(r=>[r.tur,r.arac,r.sofor,Math.round(r.kg),Math.round(r.km),+r.h.toFixed(1),Math.round(r.veh),Math.round(r.dr),Math.round(r.tot),+r.perKg.toFixed(2)]),[t_('TOPLAM'),'','',Math.round(ct.T.kg),Math.round(ct.T.km),+ct.T.h.toFixed(1),Math.round(ct.T.veh),Math.round(ct.T.dr),Math.round(ct.T.tot),ct.T.kg?+(ct.T.tot/ct.T.kg).toFixed(2):0]]); ws3['!cols']=[{wch:30},{wch:10},{wch:12},{wch:8},{wch:7},{wch:9},{wch:14},{wch:10},{wch:10},{wch:7}]; XLSX.utils.book_append_sheet(wb,ws3,t_('Maliyet')); }
-  XLSX.writeFile(wb,`${DE_UI?'tagesbericht':'gunluk-rapor'}-${$('date').value||(DE_UI?'tag':'gun')}.xlsx`);
+  writeXlsx(reportSheets(),`${DE_UI?'tagesbericht':'gunluk-rapor'}-${$('date').value||(DE_UI?'tag':'gun')}.xlsx`);
 };
 
 $('printAllBtn').onclick=()=>{ if(plan) printTours(allRoutes()); };
 $('copyAllBtn').onclick=()=>{ if(plan) copy(allRoutes().map(driverText).join('\n-----------------\n'),$('copyAllBtn')); };
 $('xlsxBtn').onclick=()=>{
   if(!plan||typeof XLSX==='undefined') return;
-  const wb=XLSX.utils.book_new();
-  const head=['Depo','Tur','CRM Tur','Plaka','Şoför','Sıra','Varış','MüsteriNo','Müşteri','PK','Şehir','Ülke','kg','BelgeNo','Not'].map(t_);
-  const cols=[{wch:11},{wch:6},{wch:16},{wch:12},{wch:16},{wch:5},{wch:9},{wch:10},{wch:38},{wch:8},{wch:20},{wch:12},{wch:9},{wch:18},{wch:40}];
-  plan.groups.forEach(g=>{
-    const rows=[head];
-    g.routes.forEach(r=>{ const v=vehOf(r), e=etas(r), dk=g.depot.key;
-      rows.push([dk,r.label,r.name||'',v?v.plate:'',r.driver||'',0,fc(e.dep),'',t_('DEPO çıkış'),'','','','','','']);
-      r.stops.forEach((k,j)=>{ const p=g.pts[k]; rows.push([dk,r.label,p.tur,v?v.plate:'',r.driver||'',j+1,fc(e.arr[j]),p.cust,p.name,p.pk,p.city,p.country,p.kg,p.belge.join(', '),p.notes.join(' / ')]); });
-      rows.push([dk,r.label,'',v?v.plate:'',r.driver||'','',fc(e.back),'',t_('DEPO dönüş'),'','','',r.kg,'',`${fmt(r.km)} km`]);
-    });
-    const ws=XLSX.utils.aoa_to_sheet(rows); ws['!cols']=cols; XLSX.utils.book_append_sheet(wb,ws,g.depot.key.slice(0,31));
-  });
-  XLSX.writeFile(wb,`${DE_UI?'tourenplan':'tur-plani'}-${plan.date||(DE_UI?'tag':'gun')}.xlsx`);
+  writeXlsx(planSheets(),`${DE_UI?'tourenplan':'tur-plani'}-${plan.date||(DE_UI?'tag':'gun')}.xlsx`);
 };
+
+/* ---------- Geçmiş günler: arşivdeki günün raporu ve durak listeleri (salt okunur), Excel yeniden indirilebilir ---------- */
+(()=>{ const dlg=$('pastDlg'), btn=$('pastBtn'); if(!dlg||!btn) return;
+  const L=$('pastList'), D=$('pastDetail'); let days=[], cur=null;
+  const el=(tag,cls,txt)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; };
+  const short=iso=>{ try{ return new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'numeric',year:'numeric'}).format(new Date(iso+'T12:00:00')); }catch(e){ return iso; } };
+  const meta=d=>[f_('{0} tur',d.tours), fmt(d.kg)+' kg', fmt(d.km)+' km'].join(' · ');
+  function table(rows,numFrom){ const w=el('div','rep-wrap'), t=el('table','rep'); if(!rows.length) return w;
+    const th=el('thead'), hr=el('tr'); rows[0].forEach((h,i)=>{ const c=el('th',i>=numFrom?'kg':'',h); hr.appendChild(c); }); th.appendChild(hr); t.appendChild(th);
+    const tb=el('tbody'); rows.slice(1).forEach(r=>{ const tr=el('tr'); r.forEach((x,i)=>{ const c=el('td',typeof x==='number'&&i>=numFrom?'kg':'', typeof x==='number'? fmt(x,Number.isInteger(x)?0:2) : (x==null?'':String(x))); tr.appendChild(c); }); tb.appendChild(tr); }); t.appendChild(tb); w.appendChild(t); return w; }
+  function sec(title,sub,body,open){ const d=el('details','past-sec'); d.open=!!open; const s=el('summary'); s.appendChild(el('span','rep-title',title)); if(sub) s.appendChild(el('span','rep-meta',sub)); d.append(s,body); return d; }
+  function renderList(){ L.textContent='';
+    if(!days.length){ L.appendChild(el('p','hint',t_('Henüz arşivlenmiş gün yok. Rotaları hesapladığınız her gün burada otomatik saklanır.'))); return; }
+    days.forEach(d=>{ const b=el('button','past-day'+(cur===d.day?' on':'')); b.type='button'; b.dataset.day=d.day;
+      b.append(el('b',null,short(d.day)), el('span','rep-meta', meta(d)+(d.detail?'':' · '+t_('yalnız özet')))); b.onclick=()=>show(d); L.appendChild(b); }); }
+  async function show(d){ cur=d.day; renderList(); D.textContent='';
+    D.appendChild(el('h3',null,dateLong(d.day)));
+    const k=el('div','past-kpi'); [[t_('Turlar'),fmt(d.tours)],[t_('Duraklar'),fmt(d.stops)],['kg',fmt(d.kg)],['km',fmt(d.km)],[t_('Maliyet'),fmt(d.cost)+' €'],['€/kg',d.kg?fmt(d.cost/d.kg,2):'–']].forEach(([a,b])=>{ const c=el('div'); c.append(el('span','label',a), el('b',null,b)); k.appendChild(c); }); D.appendChild(k);
+    if(!d.detail){ D.appendChild(el('p','hint',f_('Bu günün ayrıntıları {0} gün sonra silindi; yalnız özet rakamlar duruyor.', detN))); return; }
+    const wait=el('p','hint',t_('Yükleniyor…')); D.appendChild(wait);
+    let data; try{ const r=await fetch('/api/gun/'+d.day); if(!r.ok) throw new Error(r.status); data=(await r.json()).data; }catch(e){ wait.textContent=t_('Arşiv okunamadı.'); return; }
+    if(cur!==d.day) return; wait.remove();
+    const acts=el('div','actions'); const x1=el('button','btn sm',t_('Günlük rapor (Excel)')), x2=el('button','btn sm',t_('Tur planı (Excel)')); x1.type=x2.type='button';
+    x1.onclick=()=>{ if(typeof XLSX!=='undefined') writeXlsx(data.report||[],`${DE_UI?'tagesbericht':'gunluk-rapor'}-${d.day}.xlsx`); };
+    x2.onclick=()=>{ if(typeof XLSX!=='undefined') writeXlsx(data.plan||[],`${DE_UI?'tourenplan':'tur-plani'}-${d.day}.xlsx`); };
+    acts.append(x1,x2); if(data.at) acts.appendChild(el('span','hint',f_('kayıt: {0}', new Date(data.at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})))); D.appendChild(acts);
+    (data.report||[]).filter(sh=>sh.name!=='Drive').forEach((sh,i)=>{ const kg=/kg/i.test(sh.name) && sh.rows.length && sh.rows[0].length===1;
+      const rows=kg? [['','', '', ''],...sh.rows.slice(1)] : sh.rows; const tb=table(rows, kg?2:(i===0?99:3)); if(kg) tb.querySelector('thead').remove();
+      D.appendChild(sec(kg? sh.rows[0][0] : sh.name, '', tb, i===0)); });
+    (data.plan||[]).forEach(sh=>{ const n=sh.rows.length-1; D.appendChild(sec(sh.name, f_('{0} satır',n), table(sh.rows,12), false)); }); }
+  let detN=90;
+  btn.onclick=async()=>{ D.textContent=''; L.textContent=''; L.appendChild(el('p','hint',t_('Yükleniyor…'))); if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');
+    try{ const r=await fetch('/api/gunler'); if(!r.ok) throw new Error(r.status); const j=await r.json(); days=j.days||[]; detN=j.detailDays||90;
+      $('pastHint').textContent=f_('Ayrıntılar {0} gün, özet rakamlar {1} gün saklanır.', detN, j.summaryDays||730); }
+    catch(e){ L.textContent=''; L.appendChild(el('p','hint',t_('Arşiv okunamadı.'))); return; }
+    renderList(); const first=days.find(d=>d.detail)||days[0]; if(first) show(first); };
+  $('pastClose').onclick=()=>dlg.close? dlg.close() : dlg.removeAttribute('open');
+  dlg.addEventListener('click',e=>{ if(e.target===dlg) $('pastClose').onclick(); });
+})();
 
 /* ---------- firmaya özel bölümleri göster/gizle ---------- */
 function applyFeatures(){

@@ -12,6 +12,7 @@ const arayuz = require('./arayuz');
 const eposta = require('./eposta');
 const crypto = require('crypto');
 const vorlage = require('./vorlage');
+const arsiv = require('./arsiv');
 
 const PUB = path.join(__dirname, '..', 'public');
 const DEFAULT_PROFILE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'profiles', 'default.json'), 'utf8'));
@@ -182,7 +183,7 @@ app.get('/api/disa-aktar', auth.requireUser(true), async (req, res, next) => {
     const c = await pool.query('SELECT name, profile, created_at FROM companies WHERE id=$1', [req.user.company_id]);
     const st = await pool.query('SELECT key, value, updated_at FROM company_state WHERE company_id=$1 ORDER BY key', [req.user.company_id]);
     const users = await pool.query('SELECT email, role, created_at FROM users WHERE company_id=$1 ORDER BY id', [req.user.company_id]);
-    const out = { exportedAt: new Date().toISOString(), company: c.rows[0], users: users.rows, state: Object.fromEntries(st.rows.map(r => [r.key, r.value])) };
+    const out = { exportedAt: new Date().toISOString(), company: c.rows[0], users: users.rows, state: Object.fromEntries(st.rows.map(r => [r.key, r.value])), archive: await arsiv.exportFor(req.user.company_id) };
     res.set('Cache-Control', 'no-store').attachment(`tur-planlayici-${new Date().toISOString().slice(0, 10)}.json`).type('application/json').send(JSON.stringify(out, null, 2));
   } catch (e) { next(e); }
 });
@@ -251,6 +252,9 @@ app.put('/api/state', auth.requireUser(true), sameApp, async (req, res, next) =>
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); next(e); } finally { client.release(); }
 });
 
+/* Gün arşivi (ayrıntı 90 gün, adressiz özet 2 yıl) */
+app.use(arsiv.router(sameApp));
+
 /* Statik dosyalar (planlayıcı kodu, stil, giriş sayfası stili). Firma verisi içermez. */
 app.use('/app', express.static(path.join(PUB, 'app'), { index: false, maxAge: '1h' }));
 app.use('/static', express.static(path.join(PUB, 'static'), { maxAge: '1h' }));
@@ -275,7 +279,7 @@ app.use((err, req, res, _next) => {
 const PORT = +process.env.PORT || 3000;
 if (require.main === module) {
   migrate()
-    .then(() => { abonelik.startCleanup(); })
+    .then(() => { abonelik.startCleanup(); arsiv.startCleanup(); })
     // 1000 duraklı mesafe tablosu adresi ~17 KB: Node'un 16 KB başlık sınırı yetmez (431), 64 KB'a çıkarıldı
     .then(() => require('http').createServer({ maxHeaderSize: 64 * 1024 }, app).listen(PORT, () => console.log(`Tur Planlayıcı çalışıyor: http://localhost:${PORT}`)))
     .catch(e => { console.error(e); process.exit(1); });
