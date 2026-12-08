@@ -1343,7 +1343,7 @@ $('xlsxBtn').onclick=()=>{
 (()=>{ const dlg=$('pastDlg'), btn=$('pastBtn'); if(!dlg||!btn) return;
   const L=$('pastList'), D=$('pastDetail'); let days=[], cur=null;
   const el=(tag,cls,txt)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; };
-  const short=iso=>{ try{ return new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'numeric',year:'numeric'}).format(new Date(iso+'T12:00:00')); }catch(e){ return iso; } };
+  const short=iso=>{ try{ return new Intl.DateTimeFormat(DE_UI?'de-DE':'tr-TR',{weekday:'short',day:'numeric',month:'numeric',year:'numeric'}).format(new Date(iso+'T12:00:00')); }catch(e){ return iso; } };
   const meta=d=>[f_('{0} tur',d.tours), fmt(d.kg)+' kg', fmt(d.km)+' km'].join(' · ');
   function table(rows,numFrom){ const w=el('div','rep-wrap'), t=el('table','rep'); if(!rows.length) return w;
     const th=el('thead'), hr=el('tr'); rows[0].forEach((h,i)=>{ const c=el('th',i>=numFrom?'kg':'',h); hr.appendChild(c); }); th.appendChild(hr); t.appendChild(th);

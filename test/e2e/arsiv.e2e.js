@@ -109,6 +109,15 @@ demoPlz['50829'] = [50.979, 6.889, 'Köln'];
     const old = p.locator('.past-day', { hasText: 'nur Kennzahlen' }); assert.strictEqual(await old.count(), 1);
     await old.click(); await p.waitForTimeout(300);
     assert.match(await p.locator('#pastDetail').innerText(), /nach 90 Tagen gelöscht/);
+    // telefon (375 px): gün listesi seçilebilir, ayrıntı taşmaz
+    await p.setViewportSize({ width: 375, height: 740 }); await p.waitForTimeout(200);
+    const m = await p.evaluate(() => { const b = document.querySelector('.past-body'), l = document.querySelector('.past-list'), d = document.querySelector('.past-detail');
+      return { bw: b.clientWidth, sw: b.scrollWidth, lh: l.getBoundingClientRect().height, dw: d.getBoundingClientRect().width }; });
+    assert.ok(m.lh >= 60, 'gün listesi yüksekliği: ' + JSON.stringify(m)); assert.ok(m.sw <= m.bw + 1 && m.dw <= m.bw + 1, 'taşma: ' + JSON.stringify(m));
+    await p.locator('.past-day').first().click(); await p.waitForTimeout(500);
+    assert.ok(await p.locator('#pastDetail .past-kpi').isVisible());
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/arsiv-telefon.png' });
+    await p.setViewportSize({ width: 1280, height: 900 });
     // veri dışa aktarma arşivi içerir
     const ex = await (await p.request.get(B + '/api/disa-aktar')).json();
     assert.ok(ex.archive && ex.archive.days.length === 2 && ex.archive.tours.length >= 3);

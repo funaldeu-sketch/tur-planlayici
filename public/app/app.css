@@ -335,4 +335,4 @@ dialog.past::backdrop{background:rgba(23,33,43,.45)}
 .past-sec>summary::before{content:'▸';color:var(--muted);transition:transform .15s}
 .past-sec[open]>summary::before{transform:rotate(90deg)}
 .past-sec>.rep-wrap{margin:0 14px 14px}
-@media (max-width:700px){.past-body{grid-template-columns:1fr;overflow-y:auto}.past-list{border-right:0;border-bottom:1px solid var(--line);max-height:30vh}.past-detail{overflow:visible}}
+@media (max-width:700px){dialog.past{max-height:96vh}.past-head{padding:12px 14px}.past-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:start;overflow-y:auto}.past-list{border-right:0;border-bottom:1px solid var(--line);max-height:30vh;min-height:64px;flex-shrink:0}.past-detail{overflow:visible;min-width:0;padding:12px 14px 20px}.past-kpi{grid-template-columns:repeat(3,minmax(0,1fr))}}
