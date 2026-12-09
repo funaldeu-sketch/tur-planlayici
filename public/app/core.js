@@ -130,6 +130,8 @@ function parseNote(text){
         if(NEG.test(p) && nm){ const x=tv(nm[1],nm[2]); if(x!=null){ setDl(x); hit=true; } } }
       if(!hit && new RegExp(TT).test(p.replace(/\d+\s*(?:kg|kilo|palet)\b/g,'')) && /\d/.test(p)){ r.other.push(raw); continue; }
     }
+    // yalın saat ("14.30", "14:30 Uhr"): o saat istenir; esnek kural ±30 dk (kullanıcı 10.12.2026)
+    { const b=p.match(/^\s*(?:saat\s*)?(\d{1,2})[:.](\d{2})\s*(?:uhr|h)?\s*$/); if(b){ const x=tv(b[1],b[2]); if(x!=null){ setOpen(x); setDl(x); continue; } } }
     // saat aralığı
     let m=p.match(new RegExp('(?:saat|zwischen|von|ab)?\\s*'+TT+'\\s*(?:-|–|ile|bis|und|ve)\\s*'+TT+"\\s*(?:'?\\s*(?:aras|uhr|saat)|$|\\s+teslim)"));
     if(m && /aras|zwischen|von|saat|uhr|teslim/.test(p)){ const a=tv(m[1],m[2]), b=tv(m[3],m[4]); if(a!=null && b!=null && b>a && b-a<=6){ setOpen(a); setDl(b); hit=true; } }
@@ -148,7 +150,8 @@ function parseNote(text){
     if(!hit) r.other.push(raw);
   }
   const c=x=>{ const h=Math.floor(x+1e-9), mm=Math.round((x-h)*60); return String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0'); };
-  if(r.open!=null && r.deadline!=null) r.info.push(c(r.open)+'–'+c(r.deadline)+' arası');
+  if(r.open!=null && r.deadline!=null && r.open===r.deadline) r.info.push(c(r.open)+' civarı');
+  else if(r.open!=null && r.deadline!=null) r.info.push(c(r.open)+'–'+c(r.deadline)+' arası');
   else if(r.open!=null) r.info.push(c(r.open)+"'dan sonra"); else if(r.deadline!=null) r.info.push('en geç '+c(r.deadline));
   if(r.call) r.info.push('varmadan önce aranacak'); if(r.pallets) r.info.push(r.pallets+' palet');
   return r;
@@ -210,7 +213,7 @@ function groupStops(rows, opt){
       if(q.call) s.call=true; s.noteInfo.push(...q.info); s.noteIgnored.push(...q.ignored);
       // nottaki ağırlık: CRM ağırlığı nottakinin %20'sinden azsa nottaki geçerli (ör. ERP 1 kg, not 2500 kg)
       if(q.kg && s.kg < q.kg*0.2){ s.kgCrm=s.kg; s.kg=q.kg; s.noteInfo.push('ağırlık nottan '+q.kg+' kg (CRM '+s.kgCrm+' kg)'); } }
-    if(s.open!=null && s.deadline!=null && s.open>=s.deadline){ s.open=null; s.openSoft=false; }
+    if(s.open!=null && s.deadline!=null && s.open>s.deadline){ s.open=null; s.openSoft=false; }
     // Notta farklı teslim adresi varsa (Lieferadresse … PK Şehir) onu kullan
     for(const n of s.notes){ const m=n.match(/lie+f+e+r+a?d+r?e*s+e?:?\s+(.*?)\b(\d{5})\s+([A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß.\- ]*?)(?=\s*[(,;]|\s+[a-zçğıöşü]|$)/i);
       if(m){ s.origAddr=`${s.pk} ${s.city}`; s.street=m[1].trim().replace(/[,;]\s*$/,""); s.pk=m[2]; s.city=m[3].trim(); s.cc='de'; s.altAddr=true; break; } }
@@ -263,6 +266,8 @@ function twStep(p,t,openH){ let L=0; if(openH!=null && t<openH) t=openH;
 function twMiss(p,arr){ if(!p) return 0; const tol=p.twSoft? TW_TOL : 1/60; if(p.deadline!=null && arr>p.deadline+tol) return arr-p.deadline; return 0; }
 function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH,openH,fix,bigTh,tourPen,bigPen,budgetMs,smallDepH}){
   // Uzak turlar (depodan 180 km'den uzak durak) için ayrı süre sınırı (kullanıcı, 19.11.2026: uzak turda 8 saat tam işletilmesin)
+  // Uzak tura (depodan 180 km'den uzak durağı olan) depoya yakın (50 km içi) müşteri eklenmez (kullanıcı 10.12.2026; yakınlık app'te p.near)
+  const nearI=pts.map((p,i)=>!!(i&&p&&p.near)), mixBad=r=>{ let f=false,nr=false; for(const q of r){ if(farI[q]) f=true; else if(nearI[q]) nr=true; } return f&&nr; };
   const farI=pts.map((p,i)=>!!(i&&p&&p.far)), lim=r=>r.some(q=>farI[q])? Math.max(maxH,maxHFar||maxH) : maxH;
   const n=pts.length-1, K=veh.length, Kmax=maxTours(veh,avail), dep0=departH==null?5:departH;
   const dl=pts.map((p,i)=>i&&p.deadline!=null?p.deadline:null);
@@ -332,7 +337,7 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
         // a) turun tamamını, yer olan başka bir araca ekle (bir araç/şoför boşa çıkar)
         for(const A of R){ if(A===B || A.fixed || A.v<0) continue;
           const ids=A.s.concat(B.s); if(ids.filter(q=>first[q]).length>1) continue;
-          const w=load(ids); if(w>Math.max(capOf(A),capOf(B))) continue;
+          const w=load(ids); if(w>Math.max(capOf(A),capOf(B)) || (mixBad(ids) && !mixBad(A.s) && !mixBad(B.s))) continue;
           const m=order(ids); if(hrs(m)>lim(m) || late(m)>late(A.s)+late(B.s)+1e-6) continue;
           const g=len(A.s)+len(B.s)-len(m)+FIXM+(B.v<0?1000:0) - bigPm(w)+bigPm(load(A.s))+bigPm(load(B.s));
           if(g>0 && (!best||g>best.g)) best={g,A,B,m,whole:true}; }
@@ -340,6 +345,7 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
         for(const s of B.s){ if(first[s]) continue; const rest=B.s.filter(x=>x!==s);
           for(const A of R){ if(A===B || A.fixed || A.v<0 || load(A.s)+kg[s]>capOf(A)) continue;
             const q0=A.s.length&&first[A.s[0]]?1:0;
+            if(mixBad(A.s.concat(s)) && !mixBad(A.s)) continue;
             for(let q=q0;q<=A.s.length;q++){ const t=A.s.slice(); t.splice(q,0,s); if(hrs(t)>lim(t)) continue;
               if(late(t)+late(rest)>late(A.s)+late(B.s)+1e-6) continue;
               const g=len(A.s)+len(B.s)-len(t)-len(rest)-SP+(rest.length?0:FIXM+(B.v<0?1000:0)) - bigPm(load(A.s)+kg[s])+bigPm(load(A.s)) - bigPm(load(rest))+bigPm(load(B.s));
@@ -403,7 +409,7 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
     for(const [sv,i,j] of sav){
       if(sv<=0) break;
       const A=routes.find(r=>r.s.includes(i)), B=routes.find(r=>r.s.includes(j));
-      if(A===B || A.kg+B.kg>capMax) continue;
+      if(A===B || A.kg+B.kg>capMax || mixBad(A.s.concat(B.s))) continue;
       if(sv - bigP(A.kg+B.kg) + bigP(A.kg) + bigP(B.kg) + TP*shared(A.s,B.s) <= 0) continue;
       const endA=[A.s[0],A.s[A.s.length-1]], endB=[B.s[0],B.s[B.s.length-1]];
       if(!endA.includes(i)||!endB.includes(j)) continue;
@@ -426,7 +432,7 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
     return routes.map(r=>{ const o=order(r); return {s:o,kg:load(o)}; }); };
 
   // Bir başlangıç planını tamamla: araç sayısına indir, gerekirse böl, araç ata, iyileştir. obj: seçim için toplam maliyet
-  const cost=(r,v)=> len(r) + 10*Math.max(0,load(r)-veh[v].cap*TOL) + 300*Math.max(0,hrs(r)-lim(r)) + 500*late(r) + (r.length? bigP(load(r)) + TP*frag(r) : 0);
+  const cost=(r,v)=> len(r) + (mixBad(r)?1e4:0) + 10*Math.max(0,load(r)-veh[v].cap*TOL) + 300*Math.max(0,hrs(r)-lim(r)) + 500*late(r) + (r.length? bigP(load(r)) + TP*frag(r) : 0);
   const NB=Math.min(10,Math.max(0,freeIds.length-1));
   const near=[]; if(NB) for(const i of freeIds) near[i]=freeIds.filter(j=>j!==i).sort((a,b)=>Ds[i][a]-Ds[i][b]).slice(0,NB);
   function finish(routes0,deep){
@@ -437,7 +443,7 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
       for(let x=0;x<routes.length;x++) for(let y=x+1;y<routes.length;y++){
         const ids=routes[x].s.concat(routes[y].s); if(ids.filter(q=>first[q]).length>1) continue;
         const m=order(ids), inc=len(m)-len(routes[x].s)-len(routes[y].s), okCap=routes[x].kg+routes[y].kg<=capMax;
-        const c=inc+500*late(m)+(okCap?0:1e6) + bigP(routes[x].kg+routes[y].kg)-bigP(routes[x].kg)-bigP(routes[y].kg) - TP*shared(routes[x].s,routes[y].s); if(!best||c<best.c) best={c,x,y,m};
+        const c=inc+500*late(m)+(okCap?0:1e6)+(mixBad(m)?1e4:0) + bigP(routes[x].kg+routes[y].kg)-bigP(routes[x].kg)-bigP(routes[y].kg) - TP*shared(routes[x].s,routes[y].s); if(!best||c<best.c) best={c,x,y,m};
       }
       if(!best) break;
       const kgSum=routes[best.x].kg+routes[best.y].kg; routes.splice(best.y,1); routes[best.x]={s:best.m,kg:kgSum};
@@ -576,7 +582,8 @@ function repair({routes,pts,T,D,veh,svcH,openH,maxH,maxHFar}){
     let best=null;
     for(const a of lateR) for(const s of a.stops){ if(pts[s].deadline==null && pts[s].open==null && a.stops.length>1) continue;
       const ra=a.stops.filter(x=>x!==s); const base=late(a.stops,a.dep);
-      for(const b of routes){ if(b===a || b.fixed || b.v<0) continue; if(load(b.stops)+pts[s].kg>veh[b.v].cap) continue; const bb=late(b.stops,b.dep);
+      for(const b of routes){ if(b===a || b.fixed || b.v<0) continue; if(load(b.stops)+pts[s].kg>veh[b.v].cap) continue;
+        if(pts[s].near && b.stops.some(q=>pts[q].far)) continue; const bb=late(b.stops,b.dep);
         for(let q=0;q<=b.stops.length;q++){ const rb=b.stops.slice(); rb.splice(q,0,s); if(hrs(rb)>lim(rb)) continue;
           const gain=(base+bb)-(late(ra,a.dep)+late(rb,b.dep)); if(gain<=1e-6) continue; const sc=gain*500-(dist(ra)+dist(rb)-dist(a.stops)-dist(b.stops)); if(sc<=1e-6) continue; if(!best||sc>best.sc) best={sc,a,b,ra,rb}; } } }
     if(best){ best.a.stops=best.ra; best.b.stops=best.rb; improved=changed=true; }

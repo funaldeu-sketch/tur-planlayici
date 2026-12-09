@@ -120,3 +120,27 @@ test('kapasite: süre çok kısa olsa da araç kapasitesi (%5 tolerans) aşılma
     assert.ok(all(x, rs), 'tüm duraklar planda');
   }
 });
+
+test('not: yalın saat ("14.30") o saat istenir, esnek ±30 dk', () => {
+  let r = Core.parseNote('14.30'); assert.strictEqual(r.open, 14.5); assert.strictEqual(r.deadline, 14.5); assert.deepStrictEqual(r.info, ['14:30 civarı']);
+  r = Core.parseNote('14:30 Uhr'); assert.strictEqual(r.open, 14.5);
+  r = Core.parseNote('Kasse 12.50 €'); assert.strictEqual(r.open, null);
+  r = Core.parseNote('40 Tane Kelle.'); assert.strictEqual(r.open, null);
+});
+
+test('uzak tur: depoya yakın (50 km içi) müşteri uzak tura eklenmez', () => {
+  // depo Köln; uzak: Würzburg yönü 2 durak (~230 km); yakın: Köln içi 3 durak; orta: Wuppertal yönü 2 durak
+  const dep = { lat: 50.94, lng: 6.96 }, P = [[49.79, 9.95], [49.74, 10.16], [50.87, 7.08], [50.86, 7.10], [50.88, 7.07], [51.26, 7.15], [51.18, 7.19]];   // yakın: Köln-Porz (Würzburg dönüş yolu üstünde)
+  const pts = [dep, ...P.map(([lat, lng]) => ({ lat, lng }))];
+  pts.forEach((p, i) => { if (i) { const km = Core.hav(dep, p); p.far = km > 180; p.near = km < 50; } });
+  const D = pts.map(a => pts.map(b => Core.hav(a, b) * 1.3)), T = D.map(r => r.map(x => x / 90));
+  const veh = [1100, 3000].map((cap, i) => ({ cap, drivers: ['D' + i] }));
+  for (const [mode, fix, tp] of [['auto', 60, 0], ['auto', 25, 0], ['mix', 60, 40]]) {
+    const groups = new Map([['FERN', [1, 2]], ['KOELN', [3, 4, 5]], ['WUP', [6, 7]]]);
+    pts.forEach((p, i) => { if (i) p.tur = i <= 2 ? 'FERN' : i <= 5 ? 'KOELN' : 'WUP'; p.turs = [p.tur]; });
+    const rs = Core.solve({ pts, D, T, kg: pts.map((p, i) => i ? 100 : 0), first: pts.map(() => false), svcH: pts.map((p, i) => i ? 0.1 : 0), veh, groups, maxH: 8, maxHFar: 10, mode, fix, tourPen: tp, bigTh: 2800, bigPen: 50, departH: 7, openH: 7 });
+    if (process.env.DBG) console.log(mode, fix, JSON.stringify(rs.map(r => r.stops)));
+    for (const r of rs) if (r.stops.some(i => pts[i].far)) assert.ok(!r.stops.some(i => pts[i].near), `${mode}/${fix}: yakın durak uzak turda: ${r.stops}`);
+    assert.strictEqual(rs.flatMap(r => r.stops).length, 7);
+  }
+});

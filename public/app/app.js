@@ -769,13 +769,13 @@ async function runPlan(){
       }
       if(!veh.length){ warn.push(f_('{0} deposunda aktif araç yok; {1} durak planlanamadı. Araç listesine {2} aracı ekleyin.',d.key,ok.length,d.key)); continue; }
       if(!Core.maxTours(veh,avail)){ warn.push(f_('{0} deposunda bugün çalışan şoför yok; {1} durak planlanamadı.',d.key,ok.length)); continue; }
-      const dp={...d.pos,name:d.key+' depo'}; ok.forEach(x=>{ x.far=Core.hav(dp,x)>180; });
+      const dp={...d.pos,name:d.key+' depo'}; ok.forEach(x=>{ const km=Core.hav(dp,x); x.far=km>180; x.near=km<50; });   // uzak tur / depoya yakın müşteri
       // Aynı adres (50 m içi) = tek durak (kullanıcı, 19.11.2026): planlama boyunca bölünmez; ek her müşteri +10 dk
       const SAME_EXTRA=10/60, cl=[];
       ok.forEach(x=>{ const c=cl.find(c=>c.fixed===!!x.fixed && Core.hav(c.m[0],x)<0.05); if(c) c.m.push(x); else cl.push({fixed:!!x.fixed,m:[x]}); });
       cl.forEach(c=>c.m.sort((a,b)=>(b.first-a.first)||((a.deadline??99)-(b.deadline??99))||((a.open??0)-(b.open??0))||(b.kg-a.kg)));
       const pts=[dp,...cl.map(c=>{ const a=c.m[0]; if(c.m.length===1) return a; const dl=c.m.map(x=>x.deadline).filter(x=>x!=null), op=c.m.map(x=>x.open).filter(x=>x!=null);
-        return {...a, kg:c.m.reduce((s,x)=>s+x.kg,0), first:c.m.some(x=>x.first), far:c.m.some(x=>x.far), deadline:dl.length?Math.min(...dl):null, open:op.length?Math.max(...op):null, members:c.m,
+        return {...a, kg:c.m.reduce((s,x)=>s+x.kg,0), first:c.m.some(x=>x.first), far:c.m.some(x=>x.far), near:c.m.some(x=>x.near), deadline:dl.length?Math.min(...dl):null, open:op.length?Math.max(...op):null, members:c.m,
           // esnek/kesin saat: belirleyici müşteriden (en geç teslim, en geç açılış); firma kuralı açılışı en büyüğü
           twSoft:dl.length? c.m.filter(x=>x.deadline===Math.min(...dl)).every(x=>x.twSoft) : false, openSoft:op.length? c.m.filter(x=>x.open===Math.max(...op)).every(x=>x.openSoft) : false,
           openHard:(h=>h.length?Math.max(...h):null)(c.m.map(x=>x.openHard).filter(x=>x!=null))}; })];
@@ -938,7 +938,7 @@ function savePlanNow(){ planSaveT=null; try{
   const R=x=>typeof x==='number'? Math.round(x*1e4)/1e4 : x;
   const sp={v:1, date:plan.date, at:new Date().toISOString(), maxH:plan.maxH, maxHFar:plan.maxHFar, openH:plan.openH, depart:plan.depart,
     groups:plan.groups.map(g=>({ depot:{key:g.depot.key, addr:g.depot.addr, code:g.depot.code, plan:g.depot.plan}, dp:g.dp,
-      pts:g.pts.map((p,i)=>i? {key:p.key, lat:p.lat, lng:p.lng, geo:p.geo, depo:p.depo, autoDepo:p.autoDepo, depoSrc:p.depoSrc, far:p.far} : null),
+      pts:g.pts.map((p,i)=>i? {key:p.key, lat:p.lat, lng:p.lng, geo:p.geo, depo:p.depo, autoDepo:p.autoDepo, depoSrc:p.depoSrc, far:p.far, near:p.near} : null),
       veh:g.veh.map(v=>v.plate), svc:g.svc.map(R), dF:g.dF,
       htl:g.htl? {...g.htl, vehicle:g.htl.vehicle? g.htl.vehicle.plate : null} : null,
       routes:g.routes.map(r=>{ const o={}; for(const k in r){ if(k!=='g' && k!=='second') o[k]=r[k]; } o.second=r.second? g.routes.indexOf(r.second) : -1; return o; }) }))};
@@ -1105,7 +1105,7 @@ function renderPlan(){
       r.stops.forEach((k,j)=>{ const p=g.pts[k]; const tr=document.createElement('tr');
         const arrClock=e.arr[j], isLate=Core.twMiss(p,arrClock)>0;
         tr.draggable=true; tr.dataset.k=k;
-        tr.innerHTML=`<td class="seq" title="Sürükleyip başka tura ya da bu turda başka sıraya bırakın">⠿ ${j+1} <button type="button" class="lk${(r.lock||[]).includes(k)?' on':''}"></button></td><td class="mono" style="${isLate?'color:var(--danger);font-weight:600':''}">${fc(e.arr[j])}${p.deadline!=null?`<div class="hint">en geç ${clock(p.deadline)}</div>`:''}${p.open!=null?`<div class="hint">açılış ${clock(p.open)}</div>`:''}</td><td><div class="nm"></div><div class="note"></div></td><td class="loc"></td><td class="hint tr"></td><td class="num">${fmt(p.kg,1)}</td><td class="mono hint">${esc(p.belge.join(', '))}</td><td><select class="mv"></select></td>`;
+        tr.innerHTML=`<td class="seq" title="Sürükleyip başka tura ya da bu turda başka sıraya bırakın">⠿ ${j+1} <button type="button" class="lk${(r.lock||[]).includes(k)?' on':''}"></button></td><td class="mono" style="${isLate?'color:var(--danger);font-weight:600':''}">${fc(e.arr[j])}${p.open!=null && p.open===p.deadline?`<div class="hint">${clock(p.open)} civarı</div>`:`${p.deadline!=null?`<div class="hint">en geç ${clock(p.deadline)}</div>`:''}${p.open!=null?`<div class="hint">açılış ${clock(p.open)}</div>`:''}`}</td><td><div class="nm"></div><div class="note"></div></td><td class="loc"></td><td class="hint tr"></td><td class="num">${fmt(p.kg,1)}</td><td class="mono hint">${esc(p.belge.join(', '))}</td><td><select class="mv"></select></td>`;
         moveSelect(tr.querySelector('.mv'), g, r, k); dragRow(tr, g, r, k); lockBtn(tr.querySelector('.lk'), g, r, k);
         tr.querySelector('.nm').textContent=p.name; tr.querySelector('.nm').setAttribute('data-noi18n',''); tr.querySelector('.loc').setAttribute('data-noi18n',''); { const nt=tr.querySelector('.note'); nt.textContent=p.notes.join(' / '); nt.setAttribute('data-noi18n',''); const ni=(p.noteInfo||[]).filter(x=>!isTimeInfo(x)); if(ni.length){ const i=document.createElement('span'); i.textContent=' → '+ni.map(t_).join(', '); nt.after(i); } }
         { const c=tr.querySelector('.tr'); c.textContent=''; const a=document.createElement('span'); a.textContent=p.tur; a.setAttribute('data-noi18n',''); c.appendChild(a); const sl=SRC_LABEL[p.autoDepo?'auto':p.depoSrc]; if(sl){ const b=document.createElement('span'); b.className='dsrc'+(p.depoSrc==='kunde'?' fix':''); b.textContent=' '+t_(sl); c.appendChild(b); } }
@@ -1146,7 +1146,7 @@ function pinDrag(mk, members){
     $('statusText').appendChild(u); });
   return mk; }
 /* teslim saati notu tur kartında saat sütununda zaten görünüyor; not satırında tekrar yazılmaz */
-const isTimeInfo=x=>/ arası$|'dan sonra$|^en geç /.test(String(x));
+const isTimeInfo=x=>/ arası$| civarı$|'dan sonra$|^en geç /.test(String(x));
 /* durak listesinden haritaya: konumu olan durağın iğnesine yakınlaş; konumu olmayan için haritaya tıklayarak yer seç */
 let pinByKey=new Map(), pickStop=null;
 function focusStop(s){
