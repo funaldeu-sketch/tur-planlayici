@@ -774,7 +774,10 @@ async function runPlan(){
       ok.forEach(x=>{ const c=cl.find(c=>c.fixed===!!x.fixed && Core.hav(c.m[0],x)<0.05); if(c) c.m.push(x); else cl.push({fixed:!!x.fixed,m:[x]}); });
       cl.forEach(c=>c.m.sort((a,b)=>(b.first-a.first)||((a.deadline??99)-(b.deadline??99))||((a.open??0)-(b.open??0))||(b.kg-a.kg)));
       const pts=[dp,...cl.map(c=>{ const a=c.m[0]; if(c.m.length===1) return a; const dl=c.m.map(x=>x.deadline).filter(x=>x!=null), op=c.m.map(x=>x.open).filter(x=>x!=null);
-        return {...a, kg:c.m.reduce((s,x)=>s+x.kg,0), first:c.m.some(x=>x.first), far:c.m.some(x=>x.far), deadline:dl.length?Math.min(...dl):null, open:op.length?Math.max(...op):null, members:c.m}; })];
+        return {...a, kg:c.m.reduce((s,x)=>s+x.kg,0), first:c.m.some(x=>x.first), far:c.m.some(x=>x.far), deadline:dl.length?Math.min(...dl):null, open:op.length?Math.max(...op):null, members:c.m,
+          // esnek/kesin saat: belirleyici müşteriden (en geç teslim, en geç açılış); firma kuralı açılışı en büyüğü
+          twSoft:dl.length? c.m.filter(x=>x.deadline===Math.min(...dl)).every(x=>x.twSoft) : false, openSoft:op.length? c.m.filter(x=>x.open===Math.max(...op)).every(x=>x.openSoft) : false,
+          openHard:(h=>h.length?Math.max(...h):null)(c.m.map(x=>x.openHard).filter(x=>x!=null))}; })];
       // Durak süresi: sabit + yüke göre. araç takip verisine göre turda sürüş dışı süre durak başına ~20 dk
       const svcH=pts.map((p,i)=>i? (p.svcMin!=null? p.svcMin : Math.min(60, svcMin + svcKg*p.kg/100))/60 + (p.members? SAME_EXTRA*(p.members.length-1) : 0) : 0);
       status(`${d.key}: yol mesafeleri hesaplanıyor…`, base);
