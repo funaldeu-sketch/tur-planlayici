@@ -29,6 +29,12 @@ app.use((req, res, next) => {
   };
   next();
 });
+/* İçerik güvenlik politikası: kod, stil, yazı tipi ve veri yalnız kendi sunucumuzdan. Satır içi betik (sayfa açılış verisi) şimdilik izinli.
+   Drive aktarımı (firmaya özel) script.google.com'a gider; harita yedeği (kendi harita dosyası yoksa) Esri döşemeleri. Geliştirmede dış OSM servisleri de. */
+const DEV_EXT = process.env.NODE_ENV === 'production' ? '' : ' https://router.project-osrm.org https://photon.komoot.io https://nominatim.openstreetmap.org';
+const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https://server.arcgisonline.com",
+  "font-src 'self' data:", "connect-src 'self' https://script.google.com https://script.googleusercontent.com" + DEV_EXT, "worker-src 'self' blob:",
+  "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'"].join('; ');
 app.disable('x-powered-by');
 app.set('trust proxy', process.env.TRUST_PROXY || 'loopback'); // Docker'da Caddy arkasında: uniquelocal
 
@@ -37,6 +43,7 @@ app.use((req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'same-origin',
+    'Content-Security-Policy': CSP,
   });
   next();
 });
@@ -65,8 +72,21 @@ app.get('/registrieren', (req, res) => req.user ? res.redirect('/planer') : res.
 app.get('/passwort-vergessen', (req, res) => res.type('html').send(site.konto('sifre-unuttum')));
 app.get('/passwort-neu', (req, res) => res.type('html').send(site.konto('sifre-yeni')));
 app.get('/abmelden', async (req, res, next) => {
+  // başka bir siteden tetiklenen çıkış yok sayılır (tarayıcı Sec-Fetch-Site gönderir)
+  if (req.get('Sec-Fetch-Site') === 'cross-site') return res.redirect('/planer');
   try { await auth.destroySession(req, res); res.redirect('/anmelden'); } catch (e) { next(e); }
 });
+
+/* Kayıt sınırı: aynı IP'den saatte KAYIT_SAAT_LIMIT (varsayılan 5) yeni hesap. Yerel (loopback) istekler sayılmaz: testler ve sunucunun kendisi. */
+const signups = new Map();
+const LOOP = /^(127\.|::1$|::ffff:127\.)/;
+function signupLimited(ip) {
+  if (!ip || LOOP.test(ip)) return false;
+  const lim = Math.max(1, +process.env.KAYIT_SAAT_LIMIT || 5), now = Date.now();
+  const l = (signups.get(ip) || []).filter(t => now - t < 3600e3); signups.set(ip, l);
+  return l.length >= lim;
+}
+setInterval(() => { const now = Date.now(); for (const [k, l] of signups) if (!l.some(t => now - t < 3600e3)) signups.delete(k); }, 600e3).unref();
 
 const validEmail = e => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
 
@@ -78,6 +98,7 @@ app.post('/api/kayit', sameApp, async (req, res, next) => {
   if (!validEmail(email)) return res.status(400).json({ error: 'Geçerli bir e-posta adresi yazın.' });
   if (password.length < 10) return res.status(400).json({ error: 'Şifre en az 10 karakter olmalı.' });
   if (![true, 'on', 'true'].includes(req.body.agb)) return res.status(400).json({ error: 'Kayıt için firma adına hareket ettiğinizi onaylayıp AGB\'yi kabul edin.' });
+  if (signupLimited(req.ip)) return res.status(429).json({ error: 'Bu bağlantıdan çok fazla kayıt yapıldı. Lütfen bir saat sonra tekrar deneyin.' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -87,9 +108,15 @@ app.post('/api/kayit', sameApp, async (req, res, next) => {
     const u = await client.query('INSERT INTO users (company_id, email, pass_hash, role, agb_accepted_at, agb_version) VALUES ($1,$2,$3,$4,now(),$5) RETURNING id',
       [c.rows[0].id, email, auth.hashPassword(password), 'owner', legal.AGB_VERSION]);
     await client.query('COMMIT');
+    if (req.ip && !LOOP.test(req.ip)) signups.get(req.ip).push(Date.now());
     await auth.createSession(res, u.rows[0].id);
     res.json({ ok: true });
-  } catch (e) { await client.query('ROLLBACK').catch(() => {}); next(e); } finally { client.release(); }
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    // aynı e-postayla aynı anda iki kayıt: ikincisi benzersizlik hatası alır, kullanıcıya normal mesaj
+    if (e && e.code === '23505') return res.status(409).json({ error: 'Bu e-posta ile zaten bir hesap var. Giriş yapın.' });
+    next(e);
+  } finally { client.release(); }
 });
 
 app.post('/api/giris', sameApp, async (req, res, next) => {
@@ -184,8 +211,9 @@ app.get('/api/disa-aktar', auth.requireUser(true), async (req, res, next) => {
     const c = await pool.query('SELECT name, profile, created_at FROM companies WHERE id=$1', [req.user.company_id]);
     const st = await pool.query('SELECT key, value, updated_at FROM company_state WHERE company_id=$1 ORDER BY key', [req.user.company_id]);
     const users = await pool.query('SELECT email, role, created_at FROM users WHERE company_id=$1 ORDER BY id', [req.user.company_id]);
-    const out = { exportedAt: new Date().toISOString(), company: c.rows[0], users: users.rows, state: Object.fromEntries(st.rows.map(r => [r.key, r.value])), archive: await arsiv.exportFor(req.user.company_id) };
-    res.set('Cache-Control', 'no-store').attachment(`tur-planlayici-${new Date().toISOString().slice(0, 10)}.json`).type('application/json').send(JSON.stringify(out, null, 2));
+    const co = { ...c.rows[0], profile: { ...(c.rows[0].profile || {}) } }; if (/^tur planlayıcı$/i.test(String(co.profile.title || '').trim())) co.profile.title = 'Tourenfix';
+    const out = { exportedAt: new Date().toISOString(), company: co, users: users.rows, state: Object.fromEntries(st.rows.map(r => [r.key, r.value])), archive: await arsiv.exportFor(req.user.company_id) };
+    res.set('Cache-Control', 'no-store').attachment(`tourenfix-${new Date().toISOString().slice(0, 10)}.json`).type('application/json').send(JSON.stringify(out, null, 2));
   } catch (e) { next(e); }
 });
 
@@ -283,7 +311,7 @@ if (require.main === module) {
   migrate()
     .then(() => { abonelik.startCleanup(); arsiv.startCleanup(); })
     // 1000 duraklı mesafe tablosu adresi ~17 KB: Node'un 16 KB başlık sınırı yetmez (431), 64 KB'a çıkarıldı
-    .then(() => require('http').createServer({ maxHeaderSize: 64 * 1024 }, app).listen(PORT, () => console.log(`Tur Planlayıcı çalışıyor: http://localhost:${PORT}`)))
+    .then(() => require('http').createServer({ maxHeaderSize: 64 * 1024 }, app).listen(PORT, () => console.log(`Tourenfix çalışıyor: http://localhost:${PORT}`)))
     .catch(e => { console.error(e); process.exit(1); });
 }
 

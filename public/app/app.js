@@ -59,7 +59,9 @@ $('erpMode').onchange=()=>{ const v=$('erpMode').value, m=v.startsWith('auto')?'
 $('gapOne').value=$('gapSmall').value;
 $('gapOne').onchange=()=>{ const g=Math.max(0,+$('gapOne').value||0); $('gapSmall').value=g; $('gapBig').value=g*2; saveSettings(); };
 if(st.exZero===false) $('exZero').checked=false;
-$('date').value=new Date().toISOString().slice(0,10);
+/* bugünün tarihi yerel saatle (UTC'ye göre gece 00-01/02 arası bir gün geride kalıyordu) */
+const todayIso=()=>{ const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+$('date').value=todayIso();
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
 erpSync();
 function saveSettings(){ LS.set('tp_settings',{v:6,tourPen:$('tourPen').value,drivePct:$('drivePct').value,svcKg:$('svcKg').value,goal:$('goal').value,openT:$('openT').value,bigTh:$('bigTh').value,gapBig:$('gapBig').value,gapSmall:$('gapSmall').value,depart:$('depart').value,svc:+$('svc').value,maxH:+$('maxH').value,maxHFar:+$('maxHFar').value,mode:mode(),exZero:$('exZero').checked}); }
@@ -411,7 +413,9 @@ function readOrders(silent){
     stops.forEach(s=>{ if(manual[s.key]){ s.lat=manual[s.key].lat; s.lng=manual[s.key].lng; s.geo='manuel'; } });
     weekCheck(); renderStops(); plan=null; renderPlan();
     const inc=stops.filter(s=>s.include), unk=[...new Set(stops.filter(s=>s.unknown && String(s.tur||'').trim()).map(s=>s.tur))];
-    const per=plannedKeys().map(k=>{ const c=inc.filter(s=>N(s.depo)===N(k)).length; return c?`${k} ${c}`:''; }).filter(Boolean).join(', ');
+    const perL=plannedKeys().map(k=>{ const c=inc.filter(s=>N(s.depo)===N(k)).length; return c?`${k} ${c}`:''; }).filter(Boolean);
+    const noDep=inc.filter(s=>!plannedKeys().some(k=>N(s.depo)===N(k))).length; if(perL.length && noDep) perL.push(f_('depo atanmamış {0}',noDep));
+    const per=perL.join(', ');
     if(missF.length) unk.length=0;
     const cur=stops;
     const show=()=>{ if(cur!==stops) return; const nBad=stops.filter(s=>s.include && s.issues && s.issues.length).length;
@@ -428,11 +432,12 @@ function readOrders(silent){
   }catch(e){ box.className='msg err'; box.hidden=false; box.textContent=e.message; }
 }
 $('loadOrders').onclick=()=>{ lastGrid=null; readOrders(); };
-$('date').addEventListener('change',()=>{ if(src==='manual'){ clearOrders(); renderMan(); } else if(src==='hanware'){ clearOrders(); lastGrid=null; lastDetect=null; } else if(lastGrid) readOrders(); });
+$('date').addEventListener('change',()=>{ if(src==='manual'){ clearOrders(); renderMan(); } else if(src==='hanware'){ clearOrders(); lastGrid=null; lastDetect=null; } else if(lastGrid){ // gün değişince kayıtlı plan silinmez; aynı güne dönülünce elle değişikliklerle geri gelir
+  restoringDay=true; try{ readOrders(); }finally{ restoringDay=false; } restorePlan(); } });
 $('orderText').addEventListener('input',()=>{ lastGrid=null; if(!busy) $('planBtn').disabled=!planReady(); });
 function readGridFile(f,cb){ const rd=new FileReader();
   if(/\.xlsx?$/i.test(f.name)){ rd.onload=()=>{ try{ const wb=XLSX.read(rd.result,{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; cb(null, XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}).map(r=>r.map(c=>typeof c==='number'?c:String(c).trim())), null); }catch(err){ cb(err); } }; rd.readAsArrayBuffer(f); }
-  else { rd.onload=()=>cb(null, Core.splitText(rd.result), rd.result); rd.readAsText(f); } }
+  else { rd.onload=()=>{ const txt=Core.decodeText(rd.result); cb(null, Core.splitText(txt), txt); }; rd.readAsArrayBuffer(f); } }
 $('fileIn').onchange=e=>{
   const f=e.target.files[0]; if(!f) return; e.target.value='';
   readGridFile(f,(err,grid,text)=>{ if(err){ $('orderMsg').className='msg err'; $('orderMsg').hidden=false; $('orderMsg').textContent='Excel dosyası okunamadı: '+err.message; return; }
@@ -1243,14 +1248,17 @@ function dayIssues(){
   // €/kg: günün ortalamasının 2 katından pahalı tur
   const ct=costTable(); if(ct && ct.raw.length>1 && ct.T.kg>0){ const avg=ct.T.tot/ct.T.kg; let k=0;
     plan.groups.forEach((g,gi)=>g.routes.forEach((r,ri)=>{ const c=ct.raw[k++]; if(c && c.perKg>2*avg) add('cost:'+gi+'-'+ri, f_('Tur {0}: {1} €/kg (ort. {2})', r.label, fmt(c.perKg,2), fmt(avg,2)), ['tour-'+gi+'-'+ri], 'warn'); })); }
+  const nAddr=stops.filter(s=>s.include && s.issues && s.issues.length).length; if(nAddr) out.push({key:'addr',n:nAddr,ids:[],cls:'bad',el:'checkBox'});
+  const unk=new Set(stops.filter(s=>s.unknown && String(s.tur||'').trim()).map(s=>N(s.tur))); if(unk.size) out.push({key:'unk',n:unk.size,ids:[],cls:'warn',stops:true});
+  const nSp=stops.filter(s=>{ const tn=String((s.turs&&s.turs[0])||s.tur||'').trim(); return /^sp[\.\s_]/i.test(tn) || N(s.depo)==='spedition'; }).length; if(nSp) out.push({key:'sped',n:nSp,ids:[],cls:'info',stops:true});
   const noPos=stops.filter(s=>s.include && s.lat==null).length; if(noPos) out.push({key:'nopos',n:noPos,ids:[],cls:'bad',stops:true});
-  const T={ noveh:n=>f_('{0} tur araçsız',n), nodrv:n=>f_('{0} tur şoförsüz',n), over:n=>f_('{0} tur aşırı yüklü',n), long:n=>f_('{0} tur çok uzun',n), late:n=>f_('{0} durak gecikiyor',n), nopos:n=>f_('{0} durağın konumu yok (planlanmadı)',n) };
+  const T={ noveh:n=>f_('{0} tur araçsız',n), nodrv:n=>f_('{0} tur şoförsüz',n), over:n=>f_('{0} tur aşırı yüklü',n), long:n=>f_('{0} tur çok uzun',n), late:n=>f_('{0} durak gecikiyor',n), nopos:n=>f_('{0} durağın konumu yok (planlanmadı)',n), addr:n=>f_('{0} durağın adresinde sorun var',n), unk:n=>f_('{0} tur listede yok',n), sped:n=>f_('{0} sipariş spedisyonla',n) };
   out.forEach(o=>{ if(T[o.key]) o.text=T[o.key](o.n); }); return out; }
 function renderDayCheck(){ const box=$('dayCheck'); if(!box) return; const has=!!(plan && allRoutes().length); box.hidden=!has; if(!has) return;
   const is=dayIssues(); box.textContent=''; const h=document.createElement('span'); h.className='dc-title'; h.textContent=t_('Bugün kontrol et'); box.appendChild(h);
   if(!is.length){ const ok=document.createElement('span'); ok.className='dc-chip ok'; ok.textContent='✓ '+t_('Her şey yolunda'); box.appendChild(ok); return; }
   is.forEach(o=>{ const b=document.createElement('button'); b.type='button'; b.className='dc-chip '+o.cls; b.textContent=o.text; b.setAttribute('data-noi18n','');
-    b.onclick=()=>{ const ids=[...new Set(o.ids)]; const el=o.stops? $('stopsBox') : ids.length? $(ids[0]) : null; if(!el) return; el.scrollIntoView({behavior:'smooth',block:'start'});
+    b.onclick=()=>{ const ids=[...new Set(o.ids)]; const el=o.el? $(o.el) : o.stops? $('stopsBox') : ids.length? $(ids[0]) : null; if(!el) return; el.scrollIntoView({behavior:'smooth',block:'start'});
       ids.forEach(id=>{ const t=$(id); if(t){ t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); } }); };
     box.appendChild(b); }); }
 /* Rapor bölümleri: açılır/kapanır, durum hatırlanır */
@@ -1425,7 +1433,7 @@ async function putState(body){
 // örnek veri yüklenirken mevcut değerler yedeklenir, "kendi verilerimle başla" bunları geri yükler (hesap boş değilse veri kaybolmasın)
 window.loadDemo=()=>{ if(LS.get('tp_demo',false)) return Promise.resolve();
   const backup=Object.fromEntries(DEMO_KEYS.filter(k=>k!=='tp_demo').map(k=>[k,LS.get(k,null)]));
-  return putState({...demoState(new Date().toISOString().slice(0,10)), tp_demo_backup:backup}); };
+  return putState({...demoState(todayIso()), tp_demo_backup:backup}); };
 window.clearDemo=()=>{ const b=LS.get('tp_demo_backup',null)||{};
   return putState({...Object.fromEntries(DEMO_KEYS.map(k=>[k, b[k]===undefined? null : b[k]])), tp_demo:null, tp_demo_backup:null}); };
 const IS_DEMO=!!LS.get('tp_demo',false);
@@ -1440,7 +1448,7 @@ if(src==='manual' && manItems().length && (IS_DEMO || LS.get(PLAN_KEY,null))){ r
 else if(P.sampleData && depots.length){
   $('orderText').value=P.sampleData; lastGrid=null; readOrders(true);
   $('orderMsg').className='msg warn'; $('orderMsg').hidden=false; $('orderMsg').textContent=(P.sampleNote||'Örnek veriler yüklü.')+' '+$('orderMsg').textContent+' Kendi verinizi yapıştırıp "Verileri oku"ya basın.';
-} else if((()=>{ const d=LS.get('tp_day_grid',null); const today=new Date().toISOString().slice(0,10);
+} else if((()=>{ const d=LS.get('tp_day_grid',null); const today=todayIso();
     if(!d || !d.grid || !d.date || d.date<today || d.src!==src) return false;
     $('date').value=d.date; lastGrid=d.grid; restoringDay=true; try{ readOrders(true); }finally{ restoringDay=false; } if(!stops.length) return false;
     if(!restorePlan()) status(f_('{0} tarihli siparişler geri yüklendi. Turlar için "Rotaları hesapla"ya basın.', d.date.split('-').reverse().join('.')),null,'ok'); return true; })()){

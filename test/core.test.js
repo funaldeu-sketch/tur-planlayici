@@ -49,3 +49,9 @@ test('çözücü araç kapasitesini aşmaz ve her durağı bir kez kullanır', (
   assert.deepStrictEqual(all, Array.from({ length: 12 }, (_, i) => i + 1));
   for (const r of routes) assert.ok(r.v < 0 || r.kg <= veh[r.v].cap, `tur ${r.kg} kg, araç ${veh[r.v].cap}`);
 });
+
+test('decodeText: UTF-8, BOM ve Windows-1252 (Almanca Excel CSV)', () => {
+  const Core = require('../public/app/core.js');
+  assert.strictEqual(Core.decodeText(Buffer.from('﻿KÖLN;Getränke;Straße', 'utf8')), 'KÖLN;Getränke;Straße');
+  assert.strictEqual(Core.decodeText(Buffer.from([0x4b, 0xd6, 0x4c, 0x4e, 0x3b, 0x47, 0x65, 0x74, 0x72, 0xe4, 0x6e, 0x6b, 0x65, 0x3b, 0xdf, 0x80])), 'KÖLN;Getränke;ß€');
+});
