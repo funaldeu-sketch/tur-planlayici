@@ -25,7 +25,7 @@ const arg = n => { const i = process.argv.indexOf('--' + n); return i > 0 ? proc
   } else {
     const pw = arg('password') || crypto.randomBytes(9).toString('base64url');
     const c = await pool.query('INSERT INTO companies (name, profile, plan) VALUES ($1,$2,$3) RETURNING id', [name, profile, 'pilot']);
-    await pool.query('INSERT INTO users (company_id, email, pass_hash, role) VALUES ($1,$2,$3,$4)', [c.rows[0].id, email, hashPassword(pw), 'owner']);
+    await pool.query('INSERT INTO users (company_id, email, pass_hash, role, email_verified_at) VALUES ($1,$2,$3,$4,now())', [c.rows[0].id, email, hashPassword(pw), 'owner']);
     console.log(`Oluşturuldu: firma #${c.rows[0].id} (${name}), kullanıcı ${email}` + (arg('password') ? '' : `, şifre: ${pw}`));
   }
   await pool.end();

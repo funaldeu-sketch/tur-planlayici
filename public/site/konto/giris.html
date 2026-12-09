@@ -21,6 +21,8 @@
 <form class="konto-card" data-api="/api/giris" novalidate>
   <p class="eyebrow">Anmelden</p>
   <h1>Willkommen zurück</h1>
+  <p class="hinweis ok" id="bestaetigt" role="status" hidden>Ihre E-Mail-Adresse ist bestätigt. Melden Sie sich an, um {{MARKA}} zu nutzen.</p>
+  <script>if(new URLSearchParams(location.search).get('bestaetigt')) document.getElementById('bestaetigt').hidden=false;</script>
   <p class="muted">Melden Sie sich bei Ihrem Konto an.</p>
   <p class="hinweis" id="silindi" hidden>Ihr Konto wurde gelöscht.</p>
   <script>if(/silindi=1/.test(location.search)) document.getElementById('silindi').hidden=false;</script>

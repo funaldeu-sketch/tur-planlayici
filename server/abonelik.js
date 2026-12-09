@@ -7,6 +7,7 @@ const { pool } = require('./db');
 /* Boş ya da geçersiz değer varsayılana düşer; değer sınırlara çekilir (boş bir .env satırı hesapları hemen sildirmesin) */
 const num = (v, d, min, max) => { const s = String(v ?? '').trim(); const n = s === '' ? NaN : Number(s); return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : d; };
 const GUN = () => num(process.env.DENEME_GUN, 14, 1, 90);
+const DOGRULAMA_SILME_GUN = () => num(process.env.DOGRULAMA_SILME_GUN, 7, 1, 90);
 const SILME_GUN = () => num(process.env.DENEME_SILME_GUN, 30, 7, 365);
 const DAY = 864e5;
 
@@ -35,9 +36,16 @@ async function cleanup() {
   const r = await pool.query(
     `DELETE FROM companies WHERE plan = 'deneme' AND trial_ends IS NOT NULL AND trial_ends < now() - make_interval(days => $1::int)`, [Math.floor(SILME_GUN())]);
   if (r.rowCount) console.log('Süresi dolan deneme hesapları silindi:', r.rowCount);
+  // e-postası hiç doğrulanmamış firmalar (tüm kullanıcıları doğrulanmamış, kayıt DOGRULAMA_SILME_GUN günden eski)
+  const v = await pool.query(
+    `DELETE FROM companies c WHERE c.created_at < now() - make_interval(days => $1::int)
+       AND EXISTS (SELECT 1 FROM users u WHERE u.company_id = c.id)
+       AND NOT EXISTS (SELECT 1 FROM users u WHERE u.company_id = c.id AND u.email_verified_at IS NOT NULL)`, [DOGRULAMA_SILME_GUN()]);
+  if (v.rowCount) console.log('E-postası doğrulanmayan hesaplar silindi:', v.rowCount);
+  await pool.query('DELETE FROM email_verifications WHERE expires_at < now()');
 }
 function startCleanup() {
-  console.log(`Deneme süresi: ${GUN()} gün; süresi dolan deneme ${SILME_GUN()} gün sonra silinir.`);
+  console.log(`Deneme süresi: ${GUN()} gün; süresi dolan deneme ${SILME_GUN()} gün, doğrulanmayan hesap ${DOGRULAMA_SILME_GUN()} gün sonra silinir.`);
   const run = () => cleanup().catch(e => console.error('Deneme temizliği:', e.message));
   run(); setInterval(run, 6 * 3600e3).unref();
 }

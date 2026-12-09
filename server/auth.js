@@ -52,19 +52,24 @@ async function loadUser(req, _res, next) {
     const t = readCookie(req);
     if (t) {
       const r = await pool.query(
-        `SELECT u.id, u.email, u.role, u.ui_tr, u.company_id, c.name AS company_name, c.plan, c.trial_ends
+        `SELECT u.id, u.email, u.role, u.ui_tr, u.company_id, c.name AS company_name, c.plan, c.trial_ends, u.email_verified_at
            FROM sessions s
            JOIN users u ON u.id = s.user_id
            JOIN companies c ON c.id = u.company_id
           WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha(t)]);
-      if (r.rows[0]) { req.user = r.rows[0]; req.user.account = require('./abonelik').status(r.rows[0].plan, r.rows[0].trial_ends); }
+      if (r.rows[0]) { req.user = r.rows[0]; req.user.account = require('./abonelik').status(r.rows[0].plan, r.rows[0].trial_ends); req.user.unverified = !r.rows[0].email_verified_at; }
     }
     next();
   } catch (e) { next(e); }
 }
 
-function requireUser(api) {
+/* Oturum gerekir. E-postası doğrulanmamış hesap yalnız allowUnverified rotalara girer; diğerleri doğrulama sayfasına gider. */
+function requireUser(api, allowUnverified) {
   return (req, res, next) => {
+    if (req.user && req.user.unverified && !allowUnverified) {
+      if (api) return res.status(403).json({ error: 'E-posta adresinizi henüz doğrulamadınız.', unverified: true });
+      return res.redirect('/bestaetigen');
+    }
     if (req.user) return next();
     if (api) return res.status(401).json({ error: 'Oturum yok' });
     res.redirect('/anmelden');

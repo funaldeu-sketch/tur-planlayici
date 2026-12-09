@@ -65,6 +65,10 @@ docker compose exec app node scripts/sifre-sifirla.js kisi@firma.de
 
 Giriş yaptıktan sonra Konto → "Passwort ändern". Girişteki "Passwort vergessen?" bağlantısı e-postayla tek kullanımlık, 60 dakika geçerli bir bağlantı gönderir; bunun için `.env`'de `BREVO_API_KEY`, `MAIL_FROM` ve `SITE_URL` gerekir. Bunlar boşsa sayfa, e-posta sıfırlamanın henüz kullanılamadığını Almanca olarak söyler.
 
+**E-posta doğrulaması:** `BREVO_API_KEY`, `MAIL_FROM` ve `SITE_URL` doluysa yeni kayıtta 14 günlük deneme ancak e-postadaki bağlantıya (48 saat geçerli) tıklanınca başlar; o zamana kadar uygulama "E-Mail bestätigen" sayfasını gösterir. Doğrulanmayan hesaplar `DOGRULAMA_SILME_GUN` (varsayılan 7) gün sonra silinir. Bu üç değer boşsa doğrulama kapalıdır. Brevo'da gönderen alan adı (tourenfix.de) doğrulanmalı: Brevo'nun verdiği doğrulama kodu, DKIM ve DMARC kayıtları INWX DNS'e eklenir.
+
+**Tek kullanımlık e-posta adresleri** kayıtta reddedilir. Liste `server/data/wegwerf-domains.txt` (github.com/disposable-email-domains, CC0); sunucu üretimde 30 günde bir kaynaktan yeniler (`WEGWERF_GUNCELLE=0` kapatır), indirme başarısızsa eldeki liste kalır. Kayıt sırasında dışarıya sorgu gitmez.
+
 ## Arayüz dili
 
 Uygulama herkese Almanca açılır; dil seçici yoktur. Çerez, tarayıcı dili ya da adres çubuğu dili değiştiremez ve sayfa HTML'i sunucuda Almancaya çevrilerek gönderilir. Türkçe arayüz yalnız sunucudan, kullanıcı bazında açılır (varsayılan kapalı):
