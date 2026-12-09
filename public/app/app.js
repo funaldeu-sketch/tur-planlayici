@@ -155,11 +155,21 @@ function renderTourTable(){ const tb=$('tourRows'); if(!tb) return; const TR=Cor
 /* "Turları dosyadan yükle": dosyadaki, listede olmayan turlar önerilen depoyla eklenir; mevcut eşleşmelere dokunulmaz */
 const newTours=new Set();
 $('tourFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; const msg=$('tourFileMsg'); msg.textContent=t_('Okunuyor…');
-  try{ const found=await TourSuggest.fromGrid(await TourSuggest.readFile(f), depots), TR=Core.tourRows(tourText,depKeys()); let n=0, noSug=0;
-    found.forEach(x=>{ if(Core.tourDep(tourMap,x.tour)) return; const d=x.sug||MAIN(); if(!d) return; if(!x.sug) noSug++; TR.rows.push({tour:x.tour,depot:d,fixed:false}); newTours.add(N(x.tour)); n++; });
+  try{ const found=await TourSuggest.fromGrid(await TourSuggest.readFile(f), depots), TR=Core.tourRows(tourText,depKeys()); let n=0, noSug=0, ch=0; const unk=new Set();
+    found.forEach(x=>{ if(x.depUnknown) unk.add(x.depUnknown);
+      // dosyada açıkça yazan depo (ayarlarda olmasa da: depo eklenene kadar planlanmaz, uyarı görünür) mevcut eşleşmeyi değiştirir; adres önerisi mevcut eşleşmeye dokunmaz
+      const fileDep=x.dep||x.depUnknown, cur=TR.rows.find(r=>N(r.tour)===N(x.tour));
+      if(cur){ let c=false; if(fileDep && N(cur.depot)!==N(fileDep)){ cur.depot=fileDep.toUpperCase(); c=true; } if(x.fixed!==undefined && !!cur.fixed!==!!x.fixed){ cur.fixed=!!x.fixed; c=true; }
+        if(c){ newTours.add(N(x.tour)); ch++; } return; }
+      if(Core.tourDep(tourMap,x.tour)) return; const d=fileDep? fileDep.toUpperCase() : (x.sug||MAIN()); if(!d) return; if(!fileDep && !x.sug) noSug++;
+      TR.rows.push({tour:x.tour,depot:d,fixed:!!x.fixed}); newTours.add(N(x.tour)); n++; });
     TR.rows.sort((a,b)=>a.tour.localeCompare(b.tour,'de'));
-    msg.textContent= n? f_('{0} yeni tur eklendi (işaretli). Depoyu kontrol edin.', n)+(noSug?' '+f_('{0} tur için adres bulunamadı, ana depo seçildi.', noSug):'') : f_('Dosyadaki {0} turun hepsi zaten listede.', found.length);
-    if(n) setTours(toursFromRows(TR.rows,TR.bad)); }
+    const parts=[]; if(n) parts.push(f_('{0} yeni tur eklendi (işaretli). Depoyu kontrol edin.', n)); if(ch) parts.push(f_('{0} tur dosyaya göre değişti (işaretli).', ch));
+    if(noSug) parts.push(f_('{0} tur için adres bulunamadı, ana depo seçildi.', noSug));
+    if(unk.size) parts.push(f_('Dosyadaki şu depolar ayarlarda yok: {0}. Bu turlar depo eklenene kadar planlanmaz; depoyu Einstellungen → Depots altında ekleyin.', [...unk].join(', ')));
+    if(!n && !ch) parts.unshift(f_('Dosyadaki {0} turun hepsi zaten listede.', found.length));
+    msg.textContent=parts.join(' ');
+    if(n||ch) setTours(toursFromRows(TR.rows,TR.bad)); }
   catch(x){ msg.textContent=x.message; } };
 /* ERP tur seçimi: tur listesi, siparişlerde tur sütunu ya da kayıtlı varsayılan dışı bir seçim varsa görünür */
 const erpVis=()=>{ const f=$('erpField'); if(!f) return; f.hidden=!(Object.keys(tourMap||{}).length || stops.some(s=>s.tur||(s.turs&&s.turs.length)) || $('erpMode').value!=='auto40'); };
