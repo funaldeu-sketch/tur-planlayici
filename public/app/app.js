@@ -855,7 +855,7 @@ function schedule(g, svcH){
   const prio=r=> fo.some(x=>(x.wd==null||x.wd===wd) && r.stops.some(k=>x.re.test(String(g.pts[k].pk).trim()))) ? 2 : far(r) ? 1 : 0;
   g.routes.sort((a,b)=>(hasV(b)-hasV(a))||(prio(b)-prio(a))||(isBig(b)-isBig(a))||(slack(a)-slack(b))||(b.h-a.h));
   let t=base; const vUsed=new Map(), again=[];
-  g.routes.forEach(r=>{ r.second=null; if(r.v<0) return; if(vUsed.has(r.v)){ again.push(r); return; } vUsed.set(r.v,r); r.big=isBig(r); r.slot=t; const f0=g.pts[r.stops[0]], o0=Math.max(openH, (f0&&f0.open!=null)? f0.open-(f0.openSoft?Core.TW_TOL:0) : 0); r.dep=Math.max(t, o0-(r.legsH[0]||0)); const e=routeTimes(r,svcH,openH,g.pts); r.h=e.back-r.dep; t=r.slot+(r.big?gB:gS); });
+  g.routes.forEach(r=>{ r.second=null; if(r.v<0) return; if(vUsed.has(r.v)){ again.push(r); return; } vUsed.set(r.v,r); r.big=isBig(r); r.slot=t; const f0=g.pts[r.stops[0]], o0=Math.max(openH, (f0&&f0.open!=null)? (f0.openSoft? Math.max(f0.open-Core.TW_TOL, f0.openHard!=null?f0.openHard:-1) : f0.open) : 0); r.dep=Math.max(t, o0-(r.legsH[0]||0)); const e=routeTimes(r,svcH,openH,g.pts); r.h=e.back-r.dep; t=r.slot+(r.big?gB:gS); });
   // elle aynı araç iki tura verildiyse: ikincisi, o aracın dönüşünden sonra 2. sefer
   again.forEach(r=>{ const x=vUsed.get(r.v); r.big=isBig(r); r.dep=routeTimes(x,svcH,openH,g.pts).back+gS; r.second=x; x.hasSecond=true; r.h=routeTimes(r,svcH,openH,g.pts).back-r.dep; vUsed.set(r.v,r); });
   // Araç/şoför kalmayan kısa turlar: erken dönen aracın 2. seferi olur (şoför günü en fazla 10 saat)

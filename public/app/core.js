@@ -202,7 +202,7 @@ function groupStops(rows, opt){
     s.include = !s.reason;
     s.first = s.notes.some(n=>/(ö|o)nce.{0,40}ba(s|ş)la|ilk (bu|durak)|zuerst/i.test(n));
     if(RULES.firstStop.some(x=>(x.weekday==null||x.weekday===opt.weekday) && (!x._n||x._n.test(norm(s.name))) && (!x._p||x._p.test(String(s.pk).trim())))) s.first=true;
-    s.svcMin = svcOf(s.name,s.pk); s.open = openOf(s.name,s.pk); s.openSoft=false; s.twSoft=false; s.deadline=null; s.call=false; s.noteInfo=[]; s.noteIgnored=[];
+    s.svcMin = svcOf(s.name,s.pk); s.open = openOf(s.name,s.pk); s.openHard=s.open; s.openSoft=false; s.twSoft=false; s.deadline=null; s.call=false; s.noteInfo=[]; s.noteIgnored=[];
     for(const n of s.notes){ if(/lie+f+e+r+a?d+r?e*s+e?/i.test(n)) continue; const q=parseNote(n);
       if(q.open!=null){ if(s.open==null || q.open>s.open) s.openSoft=true; s.open = s.open==null? q.open : Math.max(s.open,q.open); }
       if(q.deadline!=null) s.twSoft=true;
@@ -253,10 +253,10 @@ function assignVehicles(kgs, veh, avail){
 function maxTours(veh, avail){ const used=[]; veh.forEach((v,i)=>{ if(matchDrivers(used.concat(i),veh,avail)) used.push(i); }); return used.length; }
 /* Teslim saati adımı: [yeni saat, gecikme cezası (saat birimi; maliyette ×500 km)].
    Nottan gelen saat esnektir (kullanıcı 9.12.2026: "saatlere tamamen uyamayız"): ±30 dk serbest, ötesi müşteri başına en fazla ~20 km'lik ceza.
-   Firma kuralındaki açılış saati (customerOpen) kesindir. */
+   Firma kuralındaki açılış saati (customerOpen) kesindir; esnek açılış onun altına inmez. */
 const TW_TOL=0.5, TW_KM=20, TW_RATE=40;
 function twStep(p,t,openH){ let L=0; if(openH!=null && t<openH) t=openH;
-  const op=p&&p.open; if(op!=null){ const o=p.openSoft? op-TW_TOL : op; if(t<o){ L+=0.05*(o-t); t=o; } }
+  const op=p&&p.open; if(op!=null){ const o=p.openSoft? Math.max(op-TW_TOL, p.openHard!=null? p.openHard : -1) : op; if(t<o){ L+=0.05*(o-t); t=o; } }
   const d=p&&p.deadline; if(d!=null){ if(p.twSoft){ const x=t-(d+TW_TOL); if(x>0) L+=Math.min(TW_KM, TW_RATE*x)/500; } else if(t>d) L+=t-d; }
   return [t,L]; }
 /* Durak saatinden sapma (ekran uyarısı): erken/geç saat, yoksa 0 */

@@ -87,6 +87,7 @@ test('esnek saat: nottan gelen saat ±30 dk serbest, ötesi en fazla ~20 km ceza
   assert.strictEqual(Core.twStep(soft, 12.4, 7)[1], 0);                          // 24 dk geç: serbest
   assert.ok(Math.abs(Core.twStep(soft, 15, 7)[1] * 500 - 20) < 1e-9);             // 3 saat geç: tam 20 km
   assert.strictEqual(Core.twStep(hard, 12.5, 7)[1], 0.5);                         // kesin saat: saat başına 500 km
+  assert.deepStrictEqual(Core.twStep({ ...soft, open: 11.25, openHard: 11 }, 10.5, 7)[0], 11);   // firma kuralı 11:00 + not 11:15: en erken 11:00
   assert.strictEqual(Core.twMiss(soft, 12.4), 0); assert.ok(Core.twMiss(soft, 12.6) > 0); assert.ok(Core.twMiss(hard, 12.1) > 0);
 });
 
