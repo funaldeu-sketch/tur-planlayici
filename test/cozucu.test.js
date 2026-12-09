@@ -1,0 +1,67 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const Core = require('../public/app/core.js');
+
+/* Deneme günü: sabit tohumla Köln çevresinde kümeler, her küme bir ERP turu. Mesafe kuş uçuşu × 1,3, süre km / 55 km/sa. */
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }; }
+function day(seed, n) {
+  const r = rng(seed), depot = { lat: 50.988, lng: 6.887 };
+  const centers = Array.from({ length: 2 + Math.floor(r() * 4) }, (_, i) => ({ lat: 50.6 + r() * 1.1, lng: 6.2 + r() * 1.6, tur: 'T' + (i + 1) }));
+  const stops = Array.from({ length: n }, () => { const c = centers[Math.floor(r() * centers.length)], big = r() < 0.12;
+    const s = { lat: c.lat + (r() - 0.5) * 0.25, lng: c.lng + (r() - 0.5) * 0.35, kg: Math.round(big ? 300 + r() * 400 : 20 + r() * 150), tur: c.tur, turs: [c.tur], first: false, fixed: false };
+    r(); return s; });   // scripts/cozucu-kiyas.js ile aynı günler (orada bu çekiliş not için)
+  const nv = Math.max(3, Math.ceil(stops.reduce((a, s) => a + s.kg, 0) / 900) + 1);
+  const pts = [depot, ...stops], D = pts.map(a => pts.map(b => Core.hav(a, b) * 1.3)), T = D.map(x => x.map(v => v / 55));
+  return { pts, D, T, kg: pts.map((p, i) => i ? p.kg : 0), first: pts.map(() => false), svcH: pts.map((p, i) => i ? 0.3 : 0),
+    veh: [{ cap: 3000, drivers: [] }, ...Array.from({ length: nv }, () => ({ cap: 1100, drivers: [] }))], maxH: 8, maxHFar: 10, groups: new Map(), bigPen: 50, bigTh: 2800, departH: 7, openH: 7 };
+}
+const km = rs => rs.reduce((a, r) => a + r.km, 0);
+const all = (x, rs) => rs.flatMap(r => r.stops).sort((a, b) => a - b).join() === x.pts.slice(1).map((p, i) => i + 1).join();
+
+test('çözücü: serbest mod ERP turlarından başlayan plandan kötü değil (çoklu başlangıç + takas)', () => {
+  for (const [seed, n] of [[1, 19], [4, 25], [31, 25], [36, 25]]) {   // eski çözücü bu günlerde korumalı plandan kötüydü
+    const x = day(seed, n);
+    const free = Core.solve({ ...x, mode: 'auto', fix: 60, tourPen: 0 }), kept = Core.solve({ ...x, mode: 'auto', fix: 60, tourPen: 40 });
+    assert.ok(all(x, free), 'her durak bir kez');
+    assert.ok(free.length <= kept.length, `tur sayısı ${seed}`);
+    assert.ok(km(free) <= km(kept) + 0.5, `km ${seed}: serbest ${km(free).toFixed(0)} > korumalı ${km(kept).toFixed(0)}`);
+    for (const r of free) { assert.ok(r.kg <= x.veh[r.v].cap + 1e-6, 'kapasite'); assert.ok(r.h <= 8 + 1e-6, 'süre'); }
+  }
+});
+
+test('çözücü: takas, dolu araçta yer açarak tek taşımanın yapamadığını yapar', () => {
+  // A kümesi (depodan kuzey) ve B kümesi (doğu); H ağır müşteri B'nin yanında ama başlangıçta A ile aynı ERP turunda.
+  // 1100 kg'lık iki araç: H'nin B turuna geçmesi için B'den iki küçük durağın A'ya geçmesi gerekir.
+  const depot = { lat: 50.9, lng: 6.9 }, P = (lat, lng, kg, tur) => ({ lat, lng, kg, tur, turs: [tur], first: false, fixed: false });
+  const stops = [P(51.4, 6.9, 250, 'A'), P(51.42, 6.92, 200, 'A'), P(51.38, 6.88, 220, 'A'), P(51.2, 7.5, 600, 'A'),
+    P(51.22, 7.52, 300, 'B'), P(51.18, 7.48, 300, 'B'), P(51.21, 7.46, 150, 'B'), P(51.3, 7.2, 80, 'B'), P(51.31, 7.18, 80, 'B')];
+  const pts = [depot, ...stops], D = pts.map(a => pts.map(b => Core.hav(a, b) * 1.3)), T = D.map(x => x.map(v => v / 55));
+  const x = { pts, D, T, kg: pts.map((p, i) => i ? p.kg : 0), first: pts.map(() => false), svcH: pts.map((p, i) => i ? 0.3 : 0),
+    veh: [{ cap: 1100, drivers: [] }, { cap: 1100, drivers: [] }], maxH: 8, groups: new Map(), bigPen: 0, departH: 7, openH: 7 };
+  const rs = Core.solve({ ...x, mode: 'auto', fix: 60, tourPen: 0 });
+  assert.strictEqual(rs.length, 2); assert.ok(all(x, rs));
+  for (const r of rs) assert.ok(r.kg <= 1100 + 1e-6, 'kapasite ' + r.kg);
+  const tourOf = i => rs.findIndex(r => r.stops.includes(i));
+  assert.strictEqual(tourOf(4), tourOf(5), 'ağır müşteri B kümesiyle aynı turda');
+});
+
+test('çözücü: ERP turlarını koru seçeneğinde sığan ERP turu bölünmez', () => {
+  for (const [seed, n] of [[1, 15], [2, 19], [3, 25]]) {
+    const x = day(seed, n), rs = Core.solve({ ...x, mode: 'auto', fix: 60, tourPen: 40 });
+    const by = {}; x.pts.forEach((p, i) => { if (i) (by[p.tur] = by[p.tur] || []).push(i); });
+    for (const [t, ids] of Object.entries(by)) { const w = ids.reduce((a, i) => a + x.kg[i], 0); if (w > 1100) continue;
+      assert.strictEqual(new Set(ids.map(i => rs.findIndex(r => r.stops.includes(i)))).size, 1, `ERP turu ${t} bölündü (${seed})`); }
+  }
+});
+
+test('çözücü: 120 durak 5 saniyenin altında', () => {
+  const x = day(12, 120), t = Date.now(); const rs = Core.solve({ ...x, mode: 'auto', fix: 60, tourPen: 0 });
+  assert.ok(Date.now() - t < 5000, (Date.now() - t) + ' ms'); assert.ok(all(x, rs));
+});
+
+test('not: boşluklu tireli saat aralığı ve "haber edil…" okunur', () => {
+  let r = Core.parseNote('11.30 - 12.00 arasi varmasi isteniliyor'); assert.strictEqual(r.open, 11.5); assert.strictEqual(r.deadline, 12);
+  r = Core.parseNote('Lieferung 8 - 10 Uhr'); assert.strictEqual(r.open, 8); assert.strictEqual(r.deadline, 10);
+  assert.ok(Core.parseNote('haber edilebilirse').call); assert.ok(Core.parseNote('bitte vorher anrufen').call);
+  r = Core.parseNote('Kasse - bar zahlen'); assert.strictEqual(r.open, null); assert.strictEqual(r.call, false);
+});
