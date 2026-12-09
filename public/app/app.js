@@ -12,7 +12,7 @@ const LS=(()=>{ const st=BOOT.state||{}, dirty=new Set(); let tm=null;
       .catch(()=>{ Object.keys(body).forEach(k=>dirty.add(k)); const b=document.getElementById('saveWarn'); if(b) b.hidden=false; }); };
   addEventListener('pagehide',()=>flush(true));
   const q=k=>{ dirty.add(k); clearTimeout(tm); tm=setTimeout(flush,600); };
-  return { get(k,d){ const v=st[k]; return v===undefined||v===null? d : v; }, set(k,v){ st[k]=v; q(k); }, del(k){ delete st[k]; q(k); } }; })();
+  return { get(k,d){ const v=st[k]; return v===undefined||v===null? d : v; }, set(k,v){ st[k]=v; q(k); }, del(k){ delete st[k]; q(k); }, flush(){ clearTimeout(tm); flush(true); } }; })();
 const MAIN=()=> (P.mainDepot && depots.some(d=>N(d.key)===N(P.mainDepot))) ? P.mainDepot : (depots[0]?depots[0].key:'');
 const ADV=k=> !P.advancedDepots || P.advancedDepots.some(x=>N(x)===N(k));
 const N=Core.norm;
@@ -930,7 +930,10 @@ function demoHint(has){ const el=$('demoBar'); if(!el || el.hidden) return; cons
 /* ---------- günün planı: sayfa yenilenince elle düzeltmelerle birlikte geri gelir ---------- */
 const PLAN_KEY='tp_day_plan', MAT_KEY='tp_day_mat', matSaved=new WeakSet();
 let planSaveT=null;
-function savePlan(){ clearTimeout(planSaveT); planSaveT=setTimeout(()=>{ try{
+function savePlan(){ clearTimeout(planSaveT); planSaveT=setTimeout(savePlanNow, 400); }
+// sayfa kapanırken/yenilenirken bekleyen plan kaydı hemen yazılıp gönderilir (elle değişiklik kaybolmasın)
+addEventListener('pagehide',()=>{ if(planSaveT){ clearTimeout(planSaveT); planSaveT=null; savePlanNow(); LS.flush(); } });
+function savePlanNow(){ planSaveT=null; try{
   if(!plan || !allRoutes().length) return;
   const R=x=>typeof x==='number'? Math.round(x*1e4)/1e4 : x;
   const sp={v:1, date:plan.date, at:new Date().toISOString(), maxH:plan.maxH, maxHFar:plan.maxHFar, openH:plan.openH, depart:plan.depart,
@@ -942,7 +945,7 @@ function savePlan(){ clearTimeout(planSaveT); planSaveT=setTimeout(()=>{ try{
   // mesafe/süre matrisleri büyük ve elle düzeltmelerde değişmez: yalnız plan hesaplanınca ayrı anahtara yazılır
   if(!matSaved.has(plan)){ const R3=x=>Math.round(x*1e3)/1e3, mat={date:plan.date, groups:plan.groups.map(g=>({D:g.D.map(r=>r.map(R3)), T:g.T.map(r=>r.map(R3))}))};
     if(JSON.stringify(mat).length<4e6){ LS.set(MAT_KEY, mat); matSaved.add(plan); } else { LS.del(MAT_KEY); LS.del(PLAN_KEY); return; } }
-  LS.set(PLAN_KEY, sp); archiveDay(); }catch(e){ console.warn('Plan kaydedilemedi', e); } }, 400); }
+  LS.set(PLAN_KEY, sp); archiveDay(); }catch(e){ console.warn('Plan kaydedilemedi', e); } }
 /* ---------- gün arşivi: plan her kaydedildiğinde gün sunucuya yazılır (ayrıntı 90 gün, adressiz özet 2 yıl) ---------- */
 let archT=null;
 function archiveDay(){ clearTimeout(archT); archT=setTimeout(()=>{ try{

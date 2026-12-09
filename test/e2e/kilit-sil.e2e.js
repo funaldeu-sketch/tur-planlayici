@@ -38,7 +38,7 @@ demoPlz['50829'] = [50.979, 6.889, 'Köln'];
   const br = await chromium.launch();
   try {
     const ctx = await br.newContext({ viewport: { width: 1280, height: 900 }, locale: 'de-DE' });
-    const p = await ctx.newPage();
+    let p = await ctx.newPage();
     const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const H = { 'X-Requested-With': 'app' };
     assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Demo Test GmbH', email: 'demo' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }, headers: H })).status(), 200);
@@ -57,7 +57,7 @@ demoPlz['50829'] = [50.979, 6.889, 'Köln'];
     await p.click('#planBtn');
     await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 });
     await p.waitForTimeout(500);
-    const tour = p.locator('#tours .tour').filter({ has: p.locator('tr[data-k]') }).first();
+    let tour = p.locator('#tours .tour').filter({ has: p.locator('tr[data-k]') }).first();
     const rows = () => tour.locator('tr[data-k]');
     const keys = async () => rows().evaluateAll(t => t.map(x => x.dataset.k));
     const n0 = await rows().count(); assert.ok(n0 >= 4, 'turda en az 4 durak: ' + n0);
@@ -81,6 +81,13 @@ demoPlz['50829'] = [50.979, 6.889, 'Köln'];
     // elle kilitleme: ikinci durak
     await rows().nth(1).locator('.lk').click(); await p.waitForTimeout(200);
     assert.strictEqual(await rows().nth(1).locator('.lk').getAttribute('aria-pressed'), 'true');
+    // elle değişiklikten hemen sonra yenileme: bekleyen plan kaydı kaybolmaz (kilit de planla saklanır)
+    // sekme kapanınca bekleyen plan kaydı hemen gönderilir (zamanlayıcı sayfayla ölmez)
+    const lockedK = (await keys())[1]; await p.waitForTimeout(150);
+    await p.close({ runBeforeUnload: true }); p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+    await p.waitForTimeout(800); await p.goto(B + '/planer'); await p.waitForTimeout(1200);
+    tour = p.locator('#tours .tour').filter({ has: p.locator('tr[data-k]') }).first();
+    assert.strictEqual((await keys())[1], lockedK); assert.strictEqual(await rows().nth(1).locator('.lk').getAttribute('aria-pressed'), 'true', 'yeniden açınca kilit');
     assert.match(await rows().nth(1).locator('.lk').getAttribute('title'), /Position fixiert/);
 
     // 2) sil: ilk durak plandan çıkar, listede işaretsiz; Rückgängig geri getirir
