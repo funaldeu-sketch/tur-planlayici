@@ -22,6 +22,10 @@ const ALIAS = {
   date:['teslimtarihi','belgetarihi','lieferdatum','tarih','datum'],
   note:['not','notiz','bemerkung','note','aciklama']
 };
+/* Metin dosyası baytları: UTF-8 değilse Windows-1252 (Almanca Excel'in "CSV (Trennzeichen-getrennt)" kaydı) */
+function decodeText(buf){ const u8=buf instanceof Uint8Array? buf : new Uint8Array(buf);
+  try{ return new TextDecoder('utf-8',{fatal:true}).decode(u8).replace(/^\uFEFF/,''); }
+  catch(e){ try{ return new TextDecoder('windows-1252').decode(u8); }catch(e2){ return new TextDecoder('latin1').decode(u8); } } }
 function splitText(text){
   const lines=text.replace(/\r/g,'').split('\n').filter(l=>l.trim());
   if(!lines.length) return [];
@@ -84,7 +88,8 @@ function checkStop(s, plz){
   // Hollanda: ERP "5154" + "AP Elshout" diye bölebilir
   if(s.cc==='nl'){ const m=city.match(/^([A-Z]{2})\s+(.+)$/); if(/^\d{4}$/.test(pk) && m){ pk=pk+' '+m[1]; city=m[2]; } }
   const pkC=pk.replace(/\s+/g,'');
-  if(!s.ccKnown){ const g=guessCc(pkC); out.push({code:'country', text: String(s.country||'').trim()? `Ülke tanınmadı: "${s.country}"` : 'Ülke boş', guess:g}); }
+  // ülke boşsa ve posta kodu bir ülkeye uyuyorsa (çoğu ERP çıktısında ülke sütunu yok) uyarı yok: ülke posta kodundan alınır
+  if(!s.ccKnown){ const g=guessCc(pkC), empty=!String(s.country||'').trim(); if(!(empty && g && g===s.cc)) out.push({code:'country', text: empty? 'Ülke boş' : `Ülke tanınmadı: "${s.country}"`, guess:g}); }
   if(!pk) out.push({code:'pk', text:'Posta kodu boş'});
   else if(PK_RE[s.cc] && !PK_RE[s.cc].test(pkC)) { const g=guessCc(pkC); out.push({code:'pk', text:`Posta kodu "${pk}" geçersiz (${ccName(s.cc)}, örnek: ${PK_EX[s.cc]})`+(g&&g!==s.cc?`. Daha çok ${ccName(g)} posta koduna benziyor, ülkeyi kontrol edin.`:''), hint:g&&g!==s.cc?g:null}); }
   if(!city) out.push({code:'city', text:'Şehir boş'});
@@ -545,6 +550,6 @@ function pkOutside(pt, pk, table){
   const d0=hav(pt,{lat:own[0],lng:own[1]}); if(d0<=3) return {out:false, km:d0};
   let dn=Infinity, near=null; for(const k in table){ if(k===pk) continue; const e=table[k]; if(Math.abs(e[0]-pt.lat)>0.3) continue; const d=hav(pt,{lat:e[0],lng:e[1]}); if(d<dn){ dn=d; near=k; } }
   return {out: d0>2.5*dn, km:d0, near, nearKm:dn}; }
-return {addrMatch,pkOutside,streetKey,kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,tourRows,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,gridToRows,groupStops,hav,solve};
+return {addrMatch,pkOutside,streetKey,kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,tourRows,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,decodeText,gridToRows,groupStops,hav,solve};
 })();
 if(typeof module!=='undefined') module.exports=Core;

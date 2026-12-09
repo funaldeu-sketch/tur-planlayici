@@ -22,6 +22,6 @@
     return [...by.values()].map(e => { const s = Object.entries(e.votes).sort((a, b) => b[1] - a[1])[0]; return { tour: e.tour, n: e.n, sug: s ? s[0] : '' }; }); }
   function readFile(f) { return new Promise((ok, no) => { const rd = new FileReader();
     if (/\.xlsx?$/i.test(f.name)) { rd.onload = () => { try { const wb = XLSX.read(rd.result, { type: 'array' }); ok(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }).map(r => r.map(c => typeof c === 'number' ? c : String(c).trim()))); } catch (e) { no(e); } }; rd.readAsArrayBuffer(f); }
-    else { rd.onload = () => ok(Core.splitText(rd.result)); rd.onerror = () => no(rd.error); rd.readAsText(f); } }); }
+    else { rd.onload = () => ok(Core.splitText(Core.decodeText(rd.result))); rd.onerror = () => no(rd.error); rd.readAsArrayBuffer(f); } }); }
   window.TourSuggest = { fromGrid, readFile };
 })();

@@ -9,7 +9,7 @@
     "migrate": "node server/migrate.js",
     "seed": "node scripts/seed-company.js",
     "test": "node --test test/*.test.js",
-    "e2e": "node test/e2e/veri-girisi.e2e.js && node test/e2e/elle-giris.e2e.js && node test/e2e/elle-giris-bulgular.e2e.js && node test/e2e/servisler.e2e.js && node test/e2e/uretim-modu.e2e.js && node test/e2e/hesap.e2e.js && node test/e2e/almanca.e2e.js && node test/e2e/depo-sabit.e2e.js && node test/e2e/kurulum-turlar.e2e.js && node test/e2e/ayarlar.e2e.js && node test/e2e/rapor.e2e.js && node test/e2e/arsiv.e2e.js && node test/e2e/auswertung.e2e.js && node test/e2e/hanware.e2e.js && node test/e2e/site.e2e.js && node test/e2e/deneme.e2e.js && node test/e2e/ornek-veri.e2e.js && node test/e2e/sifre.e2e.js"
+    "e2e": "node test/e2e/veri-girisi.e2e.js && node test/e2e/elle-giris.e2e.js && node test/e2e/elle-giris-bulgular.e2e.js && node test/e2e/servisler.e2e.js && node test/e2e/uretim-modu.e2e.js && node test/e2e/hesap.e2e.js && node test/e2e/almanca.e2e.js && node test/e2e/depo-sabit.e2e.js && node test/e2e/kurulum-turlar.e2e.js && node test/e2e/ayarlar.e2e.js && node test/e2e/rapor.e2e.js && node test/e2e/arsiv.e2e.js && node test/e2e/auswertung.e2e.js && node test/e2e/hanware.e2e.js && node test/e2e/site.e2e.js && node test/e2e/deneme.e2e.js && node test/e2e/ornek-veri.e2e.js && node test/e2e/sifre.e2e.js && node test/e2e/gesamttest.e2e.js"
   },
   "engines": {
     "node": ">=20"

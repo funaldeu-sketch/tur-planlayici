@@ -7,7 +7,8 @@ const auth = require('./auth');
 
 const DAY = 864e5;
 const iso = t => new Date(t).toISOString().slice(0, 10);
-const today = () => { const d = new Date(); d.setUTCHours(12, 0, 0, 0); return d.getTime(); };
+// bugün Almanya saatine göre (sunucu UTC'de çalışır)
+const today = () => new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date()) + 'T12:00:00Z').getTime();
 const PERIODS = [7, 30, 365];
 const r2 = (x, n = 2) => (Number.isFinite(x) ? Math.round(x * 10 ** n) / 10 ** n : null);
 
@@ -84,6 +85,8 @@ function tourAlerts(rows, target, maxH = 8) {
 const num = r => ({ ...r, cap: +r.cap, stops: +r.stops, kg: +r.kg, km: +r.km, hours: +r.hours, cost: +r.cost });
 
 async function analiz(companyId, days, t0 = today()) {
+  // yarının planı genelde bugünden yapılır: yarın için arşivde gün varsa dönem yarına kadar uzar
+  if (arguments.length < 3) { const n = await pool.query('SELECT 1 FROM day_tours WHERE company_id=$1 AND day=$2 LIMIT 1', [companyId, iso(t0 + DAY)]); if (n.rowCount) t0 += DAY; }
   const to = t0, from = t0 - (days - 1) * DAY, pFrom = from - days * DAY;
   const tq = await pool.query(`SELECT to_char(day,'YYYY-MM-DD') AS day, depot, tour, plate, cap, stops, kg, km, hours, cost FROM day_tours
     WHERE company_id=$1 AND day BETWEEN $2 AND $3`, [companyId, iso(Math.min(pFrom, t0 - 89 * DAY)), iso(to)]);

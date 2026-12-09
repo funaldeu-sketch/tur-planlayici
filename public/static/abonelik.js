@@ -8,7 +8,7 @@
   if (a.plan === 'deneme') p(a.active ? f('Deneme sürümü {0} tarihinde bitiyor ({1} gün kaldı).', day(a.trialEnds), a.daysLeft)
     : f('Deneme süreniz doldu. Verileriniz {0} tarihine kadar saklanır.', day(a.deleteAt)), a.active ? 'alt' : 'err');
   else if (a.plan === 'pilot') p(f('Pilot müşteri: süresiz kullanım.'));
-  else p(f('Paketiniz: {0}', a.plan));
+  else p(f('Paketiniz: {0}', ({ start: 'Start', standard: 'Standard', pro: 'Pro' })[a.plan] || a.plan));
   if (a.plan === 'pilot') return;
   const ul = document.createElement('ul'); ul.className = 'paketler';
   [['Start', '49 €', '5 araca kadar'], ['Standard', '149 €', '10 araca kadar, müşteri kuralları ve raporlar'], ['Pro', '299 €', '20 araca kadar, API ile ERP bağlantısı']].forEach(([n, pr, d]) => {

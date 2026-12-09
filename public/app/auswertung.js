@@ -78,9 +78,12 @@
   const li = (main, side) => { const l = el('li'); l.append(el('span', 'ana-li-main', main), el('span', 'ana-li-side', side)); return l; };
   function renderAlerts() {
     const box = $('anaAlerts'); box.textContent = ''; const A = data.alerts;
-    box.appendChild(card(t('Sipariş vermeyen düzenli müşteriler'), t('Son 4 haftanın en az 3\'ünde sipariş verdi, son 7 günde vermedi.'), A.missing, A.quiet ? t('Son 7 günde normalden çok az teslimat günü var (tatil?); bu kontrol atlandı.') : t('Düzenli müşterilerin hepsi sipariş verdi.'),
+    // geçmiş henüz yetmiyorsa kontrolün neden boş olduğu söylenir
+    const histDays = data.firstDay ? Math.round((new Date(data.to + 'T12:00:00Z') - new Date(data.firstDay + 'T12:00:00Z')) / 864e5) + 1 : 0;
+    const need = w => f('Bu kontrol için {0} haftalık veri gerekir (şu an {1} gün).', w, histDays);
+    box.appendChild(card(t('Sipariş vermeyen düzenli müşteriler'), t('Son 4 haftanın en az 3\'ünde sipariş verdi, son 7 günde vermedi.'), A.missing, histDays < 28 ? need(4) : A.quiet ? t('Son 7 günde normalden çok az teslimat günü var (tatil?); bu kontrol atlandı.') : t('Düzenli müşterilerin hepsi sipariş verdi.'),
       x => li(x.name || x.cust, f('son: {0} · ort. {1} kg', dshort(x.last), fmt(x.avgKg)))));
-    box.appendChild(card(t('Hacmi düşen müşteriler'), t('Son 4 hafta, önceki 8 haftanın 4 haftalık ortalamasından en az %30 az.'), A.falling, t('Belirgin düşüş yok.'),
+    box.appendChild(card(t('Hacmi düşen müşteriler'), t('Son 4 hafta, önceki 8 haftanın 4 haftalık ortalamasından en az %30 az.'), A.falling, histDays < 84 ? need(12) : t('Belirgin düşüş yok.'),
       x => li(x.name || x.cust, f('{0} kg → {1} kg ({2} %)', fmt(x.before), fmt(x.now), fmt(x.pct)))));
     box.appendChild(card(t('Pahalı turlar'), data.target ? f('Maliyet / kg hedefin 1,5 katından fazla (hedef {0} €).', fmt(data.target, 3)) : t('Hedef için en az 10 günlük veri gerekir.'), A.expensive, data.target ? t('Hedefin çok üstünde tur yok.') : t('Henüz hedef yok.'),
       x => li(`${dshort(x.day)} · ${x.depot} · ${x.tour}`, f('{0} €/kg · {1} kg', fmt(x.eurKg, 3), fmt(x.kg)))));
@@ -150,7 +153,7 @@
     const has = data.now.tours > 0;
     $('anaRange').textContent = f('{0} – {1}', dlong(data.from), dlong(data.to)) + (data.firstDay ? ' · ' + f('veri {0} tarihinden beri', dlong(data.firstDay)) : '');
     if (!data.firstDay) { msg(t('Veriler toplanıyor. Rotaları hesapladığınız her gün buraya otomatik eklenir; ilk rakamlar birkaç gün sonra anlamlı olur.'), 'warn'); }
-    else if (!has) msg(t('Bu dönemde planlanmış gün yok. Daha uzun bir dönem seçin.'), 'warn');
+    else if (!has) msg(data.days < 365 ? t('Bu dönemde planlanmış gün yok. Daha uzun bir dönem seçin.') : t('Bu dönemde planlanmış gün yok.'), 'warn');
     renderKpis(); renderAlerts(); renderCharts();
     table('anaDepots', t('Depo'), data.depots); table('anaTours', t('Tur'), data.tours);
   }

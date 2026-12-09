@@ -179,13 +179,14 @@ table.rep td.kg.rep-red{background:#fbe9e5;border-radius:999px}
 .dc-chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:500;border:1px solid transparent;cursor:pointer;line-height:1.3}
 .dc-chip.bad{background:#fbe9e5;color:var(--danger);border-color:#f2c8bf}
 .dc-chip.warn{background:#fdf3d8;color:var(--warn);border-color:#f0dca4}
+.dc-chip.info{background:#eaf1f8;color:#2f5f8a;border-color:#cddcea}
 .dc-chip.ok{background:#e6f3ea;color:var(--ok);cursor:default}
 .dc-chip:hover:not(.ok){filter:brightness(.97);box-shadow:0 1px 0 rgba(0,0,0,.05)}
 .dc-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .dc-chip.ok::before{display:none}
 .tour.flash{animation:tflash 1.4s ease}
 @keyframes tflash{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:none}}
-@media (max-width:600px){.rep-head{flex-wrap:wrap}.rep-tog{flex-wrap:wrap;row-gap:2px}.rep-meta{white-space:normal}.rep-act{width:100%;justify-content:flex-end}}
+@media (max-width:600px){.rep-head{flex-wrap:wrap}.rep-tog{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:2px}.rep-tog::before{align-self:center}.rep-meta{grid-column:2}.rep-meta{white-space:normal}.rep-act{width:100%;justify-content:flex-end}}
 .rep-red{color:var(--danger)}
 footer{text-align:center}
 footer a{color:inherit}
