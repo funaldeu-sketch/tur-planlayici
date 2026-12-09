@@ -65,3 +65,18 @@ test('not: boşluklu tireli saat aralığı ve "haber edil…" okunur', () => {
   assert.ok(Core.parseNote('haber edilebilirse').call); assert.ok(Core.parseNote('bitte vorher anrufen').call);
   r = Core.parseNote('Kasse - bar zahlen'); assert.strictEqual(r.open, null); assert.strictEqual(r.call, false);
 });
+
+test('not: mola ve olumsuz saatler teslim penceresi sayılmaz', () => {
+  for (const t of ['Mittagspause 12 - 13 Uhr', 'nicht 12-13 Uhr', 'öğle arası 12-13', '12-13 arası değil', 'Mittags geschlossen 12-14']) {
+    const r = Core.parseNote(t); assert.strictEqual(r.open, null, t); assert.strictEqual(r.deadline, null, t); assert.ok(r.other.length, t);
+  }
+  let r = Core.parseNote('keine Lieferung vor 9 Uhr'); assert.strictEqual(r.open, 9); assert.strictEqual(r.deadline, null);
+  r = Core.parseNote("9'dan önce gelmeyin"); assert.strictEqual(r.open, 9); assert.strictEqual(r.deadline, null);
+  r = Core.parseNote('nicht nach 14 Uhr'); assert.strictEqual(r.deadline, 14); assert.strictEqual(r.open, null);
+  r = Core.parseNote('Mittag geschlossen, bis 11 Uhr'); assert.strictEqual(r.deadline, 11);
+});
+
+test('çözücü: budgetMs süre sınırı uygulanır', () => {
+  const x = day(12, 150), t = Date.now(); const rs = Core.solve({ ...x, mode: 'auto', fix: 60, tourPen: 0, budgetMs: 300 });
+  assert.ok(Date.now() - t < 2500, (Date.now() - t) + ' ms'); assert.ok(all(x, rs));
+});

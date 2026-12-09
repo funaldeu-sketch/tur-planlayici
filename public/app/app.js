@@ -742,6 +742,8 @@ async function runPlan(){
     const groups=[]; let missing=0;
     const active=plannedD.filter(d=>stops.some(s=>s.include && s.lat!=null && N(s.depo)===N(d.key)));
     missing=stops.filter(s=>s.include && s.lat==null).length;
+    // çözücünün ek arama süresi tüm gün için tek bütçe (tarayıcı bu sürede meşgul): depolara kalan süre bölünür
+    const DAY_BUDGET=4000; let solveUsed=0;
     for(let gi=0; gi<active.length; gi++){
       const d=active[gi], base=55+gi/active.length*40;
       const ok=stops.filter(s=>s.include && s.lat!=null && N(s.depo)===N(d.key));
@@ -784,10 +786,12 @@ async function runPlan(){
       const dF=1+Math.max(0,+$('drivePct').value||0)/100; T=T.map(r=>r.map(v=>v*dF)); // gerçek sürüş, harita tahmininden uzun
       const kg=pts.map((p,i)=>i?p.kg:0), first=pts.map((p,i)=>i?p.first:false);
       const tg=new Map(); pts.forEach((s,k)=>{ if(!k) return; const g=Core.tourKey(s.turs&&s.turs[0]||s.tur)||'(tursuz)'; if(!tg.has(g)) tg.set(g,[]); tg.get(g).push(k); });
-      await new Promise(r=>setTimeout(r,10));
-      const dpt=($('depart').value||'05:00').split(':').map(Number);
+      status(f_('{0}: turlar oluşturuluyor…',d.key), base+20/active.length);
+      await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));   // mesaj ekrana çizilsin
+      const dpt=($('depart').value||'05:00').split(':').map(Number), budgetMs=Math.max(300,(DAY_BUDGET-solveUsed)/(active.length-gi)), sT0=Date.now();
       const routes=Core.solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode:(mode()==='mix' && !ADV(d.key))?'auto':mode(),groups:tg,avail,fix:+($('goal').value||25),bigTh:Core.num($('bigTh').value)||2800, // 10.11.2026: tur bütünlüğü ve büyük araç cezası şimdilik sadece Köln'de (SÜD ve Hollanda'ya dokunulmuyor)
-        tourPen:ADV(d.key)? +($('tourPen').value||0) : 0, bigPen:ADV(d.key)? 50 : 0 /* 23.11.2026: 150→50, iki 3 t araç bir tur/şoför kazandırıyorsa kullanılsın */,departH:dpt[0]+(dpt[1]||0)/60,openH:clockOf($('openT').value,7)});
+        tourPen:ADV(d.key)? +($('tourPen').value||0) : 0, bigPen:ADV(d.key)? 50 : 0 /* 23.11.2026: 150→50, iki 3 t araç bir tur/şoför kazandırıyorsa kullanılsın */,departH:dpt[0]+(dpt[1]||0)/60,openH:clockOf($('openT').value,7),budgetMs});
+      solveUsed+=Date.now()-sT0;
       const setLegs=r=>{ r.legsH=[]; r.legsKm=[]; for(let j=0;j<=r.stops.length;j++){ const a=j? r.stops[j-1]:0, b=j<r.stops.length? r.stops[j]:0; r.legsH.push(T[a][b]); r.legsKm.push(D[a][b]); } r.km=r.legsKm.reduce((x,y)=>x+y,0); r.kg=r.stops.reduce((x,k)=>x+pts[k].kg,0); r.h=r.legsH.reduce((x,y)=>x+y,0)+r.stops.reduce((x,k)=>x+svcH[k],0); };
       const grp={depot:d, dp, pts, veh, routes, svc:svcH, htl, D, T, dF};
       routes.forEach(setLegs); schedule(grp, svcH);

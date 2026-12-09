@@ -119,6 +119,17 @@ function parseNote(text){
   for(const raw of parts){ const p=raw.toLowerCase().replace(/ı/g,'i').replace(/’/g,"'");
     if(NOTE_PAY.test(raw)){ r.ignored.push(raw); continue; }
     let hit=false;
+    // olumsuz/mola saatleri teslim penceresi değildir (9.12.2026): "keine Lieferung vor 9 Uhr" = 9'dan sonra, "nicht nach 14" = en geç 14,
+    // "Mittagspause 12 - 13 Uhr", "nicht 12-13 Uhr", "öğle arası 12-13", "12-13 kapalı" pencere sayılmaz, planlamacı notu görür
+    const NEG=/\b(?:nicht|keine?n?|kein|niemals|nie)\b|de[gğ]il|\byok\b|olmaz|gelme(?:yin|sin)?\b|getirme|teslim\s+etme/;
+    const PAUSE=/pause|mittag(?!s?\s*(?:bis|ab))|(?:ö|o)[gğ]le\s*(?:aras|tatil)|kapal[iı]|geschlossen|ruhetag/;
+    if(NEG.test(p) || PAUSE.test(p)){
+      let nm=p.match(new RegExp('\\bvor\\s*(?:saat\\s*)?'+TT)) || p.match(new RegExp(TT+"\\s*'?\\s*(?:d|t)(?:e|a)n\\s+(?:ö|o)nce"));
+      if(NEG.test(p) && nm){ const x=tv(nm[1],nm[2]); if(x!=null){ setOpen(x); hit=true; } }
+      else { nm=p.match(new RegExp('\\bnach\\s*(?:saat\\s*)?'+TT)) || p.match(new RegExp(TT+"\\s*'?\\s*(?:d|t)(?:e|a)n\\s+sonra"));
+        if(NEG.test(p) && nm){ const x=tv(nm[1],nm[2]); if(x!=null){ setDl(x); hit=true; } } }
+      if(!hit && new RegExp(TT).test(p.replace(/\d+\s*(?:kg|kilo|palet)\b/g,'')) && /\d/.test(p)){ r.other.push(raw); continue; }
+    }
     // saat aralığı
     let m=p.match(new RegExp('(?:saat|zwischen|von|ab)?\\s*'+TT+'\\s*(?:-|–|ile|bis|und|ve)\\s*'+TT+"\\s*(?:'?\\s*(?:aras|uhr|saat)|$|\\s+teslim)"));
     if(m && /aras|zwischen|von|saat|uhr|teslim/.test(p)){ const a=tv(m[1],m[2]), b=tv(m[3],m[4]); if(a!=null && b!=null && b>a && b-a<=6){ setOpen(a); setDl(b); hit=true; } }
@@ -239,7 +250,7 @@ function assignVehicles(kgs, veh, avail){
   return res;
 }
 function maxTours(veh, avail){ const used=[]; veh.forEach((v,i)=>{ if(matchDrivers(used.concat(i),veh,avail)) used.push(i); }); return used.length; }
-function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH,openH,fix,bigTh,tourPen,bigPen}){
+function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH,openH,fix,bigTh,tourPen,bigPen,budgetMs}){
   // Uzak turlar (depodan 180 km'den uzak durak) için ayrı süre sınırı (kullanıcı, 19.11.2026: uzak turda 8 saat tam işletilmesin)
   const farI=pts.map((p,i)=>!!(i&&p&&p.far)), lim=r=>r.some(q=>farI[q])? Math.max(maxH,maxHFar||maxH) : maxH;
   const n=pts.length-1, K=veh.length, Kmax=maxTours(veh,avail), dep0=departH==null?5:departH;
@@ -337,7 +348,7 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
   const frag=r=>new Set(r.map(i=>tk[i])).size;
   const shared=(a,b)=>{ const A=new Set(a.map(i=>tk[i])), B=new Set(b.map(i=>tk[i])); let n=0; A.forEach(x=>{ if(B.has(x)) n++; }); return n; };
   const fixOk=m=>{ const fx=m.filter(x=>first[x]); if(fx.length>1) return null; if(!fx.length||m[0]===fx[0]) return m; const r=m.slice().reverse(); return r[0]===fx[0]? r : null; };
-  const t0=Date.now(), BUDGET=n>300? 1500 : 4000, overBudget=()=>Date.now()-t0>BUDGET;   // ms; ek başlangıçlar ve takaslar bu süreyle sınırlı
+  const t0=Date.now(), BUDGET=budgetMs!=null? budgetMs : n>300? 1500 : 4000, overBudget=()=>Date.now()-t0>BUDGET;   // ms; ek başlangıçlar ve takaslar bu süreyle sınırlı (uygulama günün tamamı için tek bütçe verir)
 
   // Başlangıç A: CRM turları tek parça (sığıyorsa), sonra en çok tasarruf eden iki tur birleştirilir (tpw: ortak CRM turu ödülü)
   const startGrouped=tpw=>{
