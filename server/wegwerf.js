@@ -37,11 +37,21 @@ async function guncelle() {
   return yeni.size;
 }
 
+// Node zamanlayıcıları en çok ~24,8 gün bekler (daha uzunu 1 ms'ye düşer): günde bir bakılır, son başarılı indirme 30 günden eskiyse indirilir
+const KONTROL_MS = 864e5, YENILEME_MS = 30 * 864e5;
+let son = 0;
+const gerekli = (now = Date.now()) => now - son >= YENILEME_MS;
 function startGuncelleme() {
   console.log('Wegwerf e-posta listesi:', liste.size, 'alan adı');
   if (process.env.NODE_ENV !== 'production' || process.env.WEGWERF_GUNCELLE === '0') return;
-  const run = () => guncelle().then(n => console.log('Wegwerf listesi yenilendi:', n)).catch(e => console.error('Wegwerf listesi yenilenemedi:', e.message));
-  setTimeout(run, 60e3).unref(); setInterval(run, 30 * 864e5).unref();
+  let calisiyor = false;
+  const run = () => {
+    if (calisiyor || !gerekli()) return; calisiyor = true;
+    guncelle().then(n => { son = Date.now(); console.log('Wegwerf listesi yenilendi:', n); })
+      .catch(e => { son = Date.now() - YENILEME_MS + KONTROL_MS; console.error('Wegwerf listesi yenilenemedi:', e.message); }) // hata: ertesi gün tekrar
+      .finally(() => { calisiyor = false; });
+  };
+  setTimeout(run, 60e3).unref(); setInterval(run, KONTROL_MS).unref();
 }
 
-module.exports = { wegwerf, guncelle, startGuncelleme, _boyut: () => liste.size };
+module.exports = { wegwerf, guncelle, startGuncelleme, gerekli, KONTROL_MS, _boyut: () => liste.size };

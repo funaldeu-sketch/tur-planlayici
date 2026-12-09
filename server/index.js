@@ -159,12 +159,13 @@ app.post('/api/bestaetigung/erneut', sameApp, auth.requireUser(true, true), asyn
 app.get('/e-mail-bestaetigen', async (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
-    const r = await pool.query('DELETE FROM email_verifications WHERE token_hash=$1 AND expires_at > now() RETURNING user_id', [shaHex(String(req.query.t || ''))]);
+    // bağlantı süresi bitene kadar silinmez: e-posta tarayıcısı önce açtıysa kullanıcının kendi tıklaması da "doğrulandı" görür
+    const r = await pool.query('SELECT user_id FROM email_verifications WHERE token_hash=$1 AND expires_at > now()', [shaHex(String(req.query.t || ''))]);
     if (!r.rows[0]) return res.redirect('/bestaetigen?ungueltig=1');
     const uid = r.rows[0].user_id;
     const u = await pool.query('UPDATE users SET email_verified_at=now() WHERE id=$1 AND email_verified_at IS NULL RETURNING company_id', [uid]);
     if (u.rows[0]) await pool.query(`UPDATE companies SET trial_ends=$2 WHERE id=$1 AND plan='deneme' AND trial_ends IS NULL`, [u.rows[0].company_id, abonelik.trialEnd()]);
-    await pool.query('DELETE FROM email_verifications WHERE user_id=$1', [uid]);
+    await pool.query('DELETE FROM email_verifications WHERE user_id=$1 AND token_hash<>$2', [uid, shaHex(String(req.query.t || ''))]);
     res.redirect(req.user && req.user.id === uid ? '/planer' : '/anmelden?bestaetigt=1');
   } catch (e) { next(e); }
 });

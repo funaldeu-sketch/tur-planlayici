@@ -42,6 +42,7 @@ async function cleanup() {
        AND EXISTS (SELECT 1 FROM users u WHERE u.company_id = c.id)
        AND NOT EXISTS (SELECT 1 FROM users u WHERE u.company_id = c.id AND u.email_verified_at IS NOT NULL)`, [DOGRULAMA_SILME_GUN()]);
   if (v.rowCount) console.log('E-postası doğrulanmayan hesaplar silindi:', v.rowCount);
+  await pool.query('DELETE FROM email_verifications WHERE expires_at < now()');
 }
 function startCleanup() {
   console.log(`Deneme süresi: ${GUN()} gün; süresi dolan deneme ${SILME_GUN()} gün, doğrulanmayan hesap ${DOGRULAMA_SILME_GUN()} gün sonra silinir.`);

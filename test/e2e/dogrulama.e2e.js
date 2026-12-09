@@ -70,7 +70,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     assert.strictEqual(v.status, 302); assert.strictEqual(v.headers.get('location'), '/anmelden?bestaetigt=1');
     const rw = await row(); assert.ok(rw.email_verified_at);
     const left = new Date(rw.trial_ends) - Date.now(); assert.ok(left > 13.9 * 864e5 && left < 14.1 * 864e5, 'deneme 14 gün');
-    assert.strictEqual((await get(B2, link.replace('http://localhost:3972', ''))).headers.get('location'), '/bestaetigen?ungueltig=1');
+    // aynı bağlantı tekrar (e-posta tarayıcısı önce açtıysa): yine "doğrulandı"; oturum açıkken planlayıcıya
+    assert.strictEqual((await get(B2, link.replace('http://localhost:3972', ''))).headers.get('location'), '/anmelden?bestaetigt=1');
+    assert.strictEqual((await get(B2, link.replace('http://localhost:3972', ''), s2)).headers.get('location'), '/planer');
+    assert.strictEqual((await get(B2, '/e-mail-bestaetigen?t=falsch')).headers.get('location'), '/bestaetigen?ungueltig=1');
     assert.strictEqual((await get(B2, '/api/abonelik', s2)).status, 200);
     await p.goto(B2 + '/bestaetigen'); await p.waitForURL(/\/planer/);
     // bildirim oturumsuz giriş sayfasında
