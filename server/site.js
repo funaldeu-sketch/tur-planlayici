@@ -28,7 +28,7 @@ function render(lang, file) {
 const pages = {};
 function page(lang) { return pages[lang] || (pages[lang] = render(lang)); }
 // Giriş, kayıt ve hesap sayfaları: sitenin başlığı/altlığıyla, yalnız Almanca (public/site/konto/)
-const KONTO = ['giris', 'kayit', 'hesap', 'sifre-unuttum', 'sifre-yeni'];
+const KONTO = ['giris', 'kayit', 'hesap', 'sifre-unuttum', 'sifre-yeni', 'bestaetigen'];
 function konto(name) { if (!KONTO.includes(name)) throw new Error('bilinmeyen sayfa'); const k = 'konto/' + name; return pages[k] || (pages[k] = render('de', k + '.html')); }
 
 const router = express.Router();

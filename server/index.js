@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const vorlage = require('./vorlage');
 const arsiv = require('./arsiv');
 const analiz = require('./analiz');
+const wegwerf = require('./wegwerf');
 
 const PUB = path.join(__dirname, '..', 'public');
 const DEFAULT_PROFILE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'profiles', 'default.json'), 'utf8'));
@@ -96,6 +97,7 @@ app.post('/api/kayit', sameApp, async (req, res, next) => {
   const password = String(req.body.password || '');
   if (company.length < 2 || company.length > 120) return res.status(400).json({ error: 'Firma adını yazın.' });
   if (!validEmail(email)) return res.status(400).json({ error: 'Geçerli bir e-posta adresi yazın.' });
+  if (wegwerf.wegwerf(email)) return res.status(400).json({ error: 'Lütfen kalıcı bir iş e-posta adresi kullanın.' });
   if (password.length < 10) return res.status(400).json({ error: 'Şifre en az 10 karakter olmalı.' });
   if (![true, 'on', 'true'].includes(req.body.agb)) return res.status(400).json({ error: 'Kayıt için firma adına hareket ettiğinizi onaylayıp AGB\'yi kabul edin.' });
   if (signupLimited(req.ip)) return res.status(429).json({ error: 'Bu bağlantıdan çok fazla kayıt yapıldı. Lütfen bir saat sonra tekrar deneyin.' });
@@ -104,19 +106,67 @@ app.post('/api/kayit', sameApp, async (req, res, next) => {
     await client.query('BEGIN');
     const exists = await client.query('SELECT 1 FROM users WHERE lower(email)=$1', [email]);
     if (exists.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Bu e-posta ile zaten bir hesap var. Giriş yapın.' }); }
-    const c = await client.query('INSERT INTO companies (name, profile, plan, trial_ends) VALUES ($1,$2,$3,$4) RETURNING id', [company, DEFAULT_PROFILE, 'deneme', abonelik.trialEnd()]);
-    const u = await client.query('INSERT INTO users (company_id, email, pass_hash, role, agb_accepted_at, agb_version) VALUES ($1,$2,$3,$4,now(),$5) RETURNING id',
-      [c.rows[0].id, email, auth.hashPassword(password), 'owner', legal.AGB_VERSION]);
+    // e-posta servisi ayarlıysa: deneme ancak doğrulama bağlantısına tıklanınca başlar; değilse eskisi gibi hemen
+    const dogrula = eposta.hazir();
+    const c = await client.query('INSERT INTO companies (name, profile, plan, trial_ends) VALUES ($1,$2,$3,$4) RETURNING id', [company, DEFAULT_PROFILE, 'deneme', dogrula ? null : abonelik.trialEnd()]);
+    const u = await client.query('INSERT INTO users (company_id, email, pass_hash, role, agb_accepted_at, agb_version, email_verified_at) VALUES ($1,$2,$3,$4,now(),$5,$6) RETURNING id',
+      [c.rows[0].id, email, auth.hashPassword(password), 'owner', legal.AGB_VERSION, dogrula ? null : new Date()]);
     await client.query('COMMIT');
     if (req.ip && !LOOP.test(req.ip)) signups.get(req.ip).push(Date.now());
     await auth.createSession(res, u.rows[0].id);
-    res.json({ ok: true });
+    if (dogrula) dogrulamaSinir(u.rows[0].id), dogrulamaGonder(u.rows[0].id, email).catch(e => console.error('dogrulama e-postasi:', e.message));
+    res.json({ ok: true, verify: dogrula });
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     // aynı e-postayla aynı anda iki kayıt: ikincisi benzersizlik hatası alır, kullanıcıya normal mesaj
     if (e && e.code === '23505') return res.status(409).json({ error: 'Bu e-posta ile zaten bir hesap var. Giriş yapın.' });
     next(e);
   } finally { client.release(); }
+});
+
+/* E-posta doğrulaması: 48 saat geçerli tek kullanımlık bağlantı (yalnız özeti saklanır); tıklanınca deneme başlar.
+   Yeniden gönderme: 2 dakikada bir, günde en çok 5. Doğrulanmayan hesap DOGRULAMA_SILME_GUN (varsayılan 7) gün sonra silinir. */
+const DOGRULAMA_SAAT = 48;
+const dogrulamaSayac = new Map();
+function dogrulamaSinir(userId) {
+  const now = Date.now(), l = (dogrulamaSayac.get(userId) || []).filter(t => now - t < 864e5);
+  if (l.length && now - l[l.length - 1] < 120e3) return 'Lütfen iki dakika bekleyip tekrar deneyin.';
+  if (l.length >= 5) return 'Bugün çok fazla bağlantı istendi. Lütfen yarın tekrar deneyin.';
+  l.push(now); dogrulamaSayac.set(userId, l); if (dogrulamaSayac.size > 10000) dogrulamaSayac.clear();
+  return null;
+}
+async function dogrulamaGonder(userId, email) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  await pool.query('DELETE FROM email_verifications WHERE user_id=$1 OR expires_at < now()', [userId]);
+  await pool.query('INSERT INTO email_verifications (token_hash, user_id, expires_at) VALUES ($1,$2, now() + make_interval(hours => $3))', [shaHex(token), userId, DOGRULAMA_SAAT]);
+  const site_ = String(process.env.SITE_URL).replace(/\/+$/, '');
+  const marka = (process.env.MARKA_ADI || '').trim() || 'Tourenfix';
+  await eposta.gonder({ to: email, subject: `${marka}: Bitte bestätigen Sie Ihre E-Mail-Adresse`,
+    text: `Guten Tag,\n\nvielen Dank für Ihre Registrierung bei ${marka}. Bitte bestätigen Sie Ihre E-Mail-Adresse über diesen Link:\n\n${site_}/e-mail-bestaetigen?t=${token}\n\nIhre kostenlose Testphase (${abonelik.num(process.env.DENEME_GUN, 14, 1, 90)} Tage) beginnt mit der Bestätigung. Der Link ist ${DOGRULAMA_SAAT} Stunden gültig.\n\nFalls Sie sich nicht registriert haben, ignorieren Sie diese E-Mail. Das Konto wird dann automatisch gelöscht.\n\n${marka}\nImpressum: ${site_}/impressum` });
+}
+app.get('/bestaetigen', (req, res) => { res.set('Cache-Control', 'no-store'); if (req.user && !req.user.unverified) return res.redirect('/planer'); res.type('html').send(site.konto('bestaetigen')); });
+app.get('/api/bestaetigung', auth.requireUser(true, true), (req, res) => { res.set('Cache-Control', 'no-store').json({ email: req.user.email, verified: !req.user.unverified }); });
+app.post('/api/bestaetigung/erneut', sameApp, auth.requireUser(true, true), async (req, res, next) => {
+  try {
+    if (!req.user.unverified) return res.json({ ok: true, verified: true });
+    if (!eposta.hazir()) return res.status(503).json({ error: 'E-posta servisi şu an kullanılamıyor. Lütfen bizimle iletişime geçin.' });
+    const sinir = dogrulamaSinir(req.user.id); if (sinir) return res.status(429).json({ error: sinir });
+    await dogrulamaGonder(req.user.id, req.user.email);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+// bağlantı: e-postayı doğrular ve denemeyi başlatır. Oturum açmaz (e-posta tarayıcıları bağlantıyı önceden açabilir); giriş yoksa giriş sayfasına gider
+app.get('/e-mail-bestaetigen', async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const r = await pool.query('DELETE FROM email_verifications WHERE token_hash=$1 AND expires_at > now() RETURNING user_id', [shaHex(String(req.query.t || ''))]);
+    if (!r.rows[0]) return res.redirect('/bestaetigen?ungueltig=1');
+    const uid = r.rows[0].user_id;
+    const u = await pool.query('UPDATE users SET email_verified_at=now() WHERE id=$1 AND email_verified_at IS NULL RETURNING company_id', [uid]);
+    if (u.rows[0]) await pool.query(`UPDATE companies SET trial_ends=$2 WHERE id=$1 AND plan='deneme' AND trial_ends IS NULL`, [u.rows[0].company_id, abonelik.trialEnd()]);
+    await pool.query('DELETE FROM email_verifications WHERE user_id=$1', [uid]);
+    res.redirect(req.user && req.user.id === uid ? '/planer' : '/anmelden?bestaetigt=1');
+  } catch (e) { next(e); }
 });
 
 app.post('/api/giris', sameApp, async (req, res, next) => {
@@ -223,7 +273,7 @@ app.get('/api/abonelik', auth.requireUser(true), (req, res) => { res.set('Cache-
 /* Arayüz dili: kullanıcı seçemez (dil seçici yok); Türkçe yalnız sunucuda scripts/turkce-arayuz.js ile açılır */
 
 /* Hesap silme: sahip silerse firma ve tüm verisi (ON DELETE CASCADE), değilse yalnız kendi kullanıcısı */
-app.post('/api/hesap-sil', sameApp, auth.requireUser(true), async (req, res, next) => {
+app.post('/api/hesap-sil', sameApp, auth.requireUser(true, true), async (req, res, next) => {
   try {
     if (!['SİL', 'LÖSCHEN'].includes(String(req.body.confirm || '').trim())) return res.status(400).json({ error: 'Onay için SİL yazın.' });
     const key = req.ip + '|sil|' + req.user.id;
@@ -309,7 +359,7 @@ app.use((err, req, res, _next) => {
 const PORT = +process.env.PORT || 3000;
 if (require.main === module) {
   migrate()
-    .then(() => { abonelik.startCleanup(); arsiv.startCleanup(); })
+    .then(() => { abonelik.startCleanup(); arsiv.startCleanup(); wegwerf.startGuncelleme(); })
     // 1000 duraklı mesafe tablosu adresi ~17 KB: Node'un 16 KB başlık sınırı yetmez (431), 64 KB'a çıkarıldı
     .then(() => require('http').createServer({ maxHeaderSize: 64 * 1024 }, app).listen(PORT, () => console.log(`Tourenfix çalışıyor: http://localhost:${PORT}`)))
     .catch(e => { console.error(e); process.exit(1); });
