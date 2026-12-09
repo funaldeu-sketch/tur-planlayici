@@ -80,3 +80,22 @@ test('çözücü: budgetMs süre sınırı uygulanır', () => {
   const x = day(12, 150), t = Date.now(); const rs = Core.solve({ ...x, mode: 'auto', fix: 60, tourPen: 0, budgetMs: 300 });
   assert.ok(Date.now() - t < 2500, (Date.now() - t) + ' ms'); assert.ok(all(x, rs));
 });
+
+test('esnek saat: nottan gelen saat ±30 dk serbest, ötesi en fazla ~20 km ceza; firma kuralı kesin', () => {
+  const soft = { open: 11.5, deadline: 12, openSoft: true, twSoft: true }, hard = { open: 11.5, deadline: 12 };
+  assert.deepStrictEqual(Core.twStep(soft, 11.1, 7), [11.1, 0]);                 // 20 dk erken: beklemez
+  assert.strictEqual(Core.twStep(soft, 12.4, 7)[1], 0);                          // 24 dk geç: serbest
+  assert.ok(Math.abs(Core.twStep(soft, 15, 7)[1] * 500 - 20) < 1e-9);             // 3 saat geç: tam 20 km
+  assert.strictEqual(Core.twStep(hard, 12.5, 7)[1], 0.5);                         // kesin saat: saat başına 500 km
+  assert.strictEqual(Core.twMiss(soft, 12.4), 0); assert.ok(Core.twMiss(soft, 12.6) > 0); assert.ok(Core.twMiss(hard, 12.1) > 0);
+});
+
+test('çözücü: küçük araç geç çıkışı (smallDepH) saat penceresinde hesaba katılır', () => {
+  // X yakın (0,5 sa), Y uzak (1 sa) ve en geç 9:15 (kesin). 07:00 çıkışta iki sıra da yetişir; 08:00 çıkışta Y önce gidilmeli.
+  const pts = [{ lat: 0, lng: 0 }, { lat: 0, lng: 0.2 }, { lat: 0, lng: 0.5, deadline: 9.25 }];
+  const T = [[0, 0.5, 1], [0.5, 0, 0.6], [1, 0.6, 0]], D = T.map(r => r.map(x => x * 55));
+  const veh = [{ cap: 1100, drivers: ['A'] }, { cap: 3000, drivers: ['B'] }];
+  const base = { pts, D, T, kg: [0, 100, 100], first: [false, false, false], svcH: [0, 0.3, 0.3], veh, maxH: 8, mode: 'auto', fix: 60, tourPen: 0, bigTh: 2800, departH: 7, openH: 7 };
+  const r = Core.solve({ ...base, smallDepH: 1 });
+  assert.strictEqual(r.length, 1); assert.deepStrictEqual(r[0].stops, [2, 1]);
+});
