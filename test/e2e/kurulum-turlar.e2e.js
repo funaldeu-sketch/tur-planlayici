@@ -91,12 +91,13 @@ const PLZ = path.join(__dirname, '..', '..', 'public', 'app', 'plz', 'de.json');
     assert.strictEqual(await p.locator('#tourCount').innerText(), '4');
 
     // 4c) yalnız Tour + Depot sütunlu liste (Excel): depo dosyadan; mevcut tur dosyadaki depoya geçer; bilinmeyen depo uyarısı
-    { const XLSX = require('xlsx'); const ws = XLSX.utils.aoa_to_sheet([['Tour', 'Depot'], ['BİELEFELD', 'SÜD'], ['TOUR A', 'NORD'], ['Amsterdam_Utrecht', 'HOLLANDA']]);
+    { const XLSX = require('xlsx'); const ws = XLSX.utils.aoa_to_sheet([['Tour', 'Depot', 'Fest'], ['BİELEFELD', 'SÜD', 'x'], ['TOUR A', 'NORD', ''], ['Amsterdam_Utrecht', 'HOLLANDA', '']]);
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Touren'); const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
       await p.setInputFiles('#tourFile', { name: 'touren.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: buf }); await p.waitForTimeout(600); }
     { const m = await p.locator('#tourFileMsg').innerText();
-      assert.match(m, /2 neue Touren übernommen/); assert.match(m, /Bei 1 Tour wurde das Depot laut Datei geändert/); assert.match(m, /HOLLANDA/); assert.doesNotMatch(m, /keine Adresse/); assert.doesNotMatch(m, /Spalte/); }
-    assert.match(await list(), /BİELEFELD\tSÜD/); assert.match(await list(), /TOUR A\tNORD/); assert.match(await list(), /Amsterdam_Utrecht\tNORD/);
+      assert.match(m, /2 neue Touren übernommen/); assert.match(m, /1 Tour laut Datei geändert/); assert.match(m, /erst geplant, wenn das Depot angelegt ist/); assert.match(m, /HOLLANDA/); assert.doesNotMatch(m, /keine Adresse/); assert.doesNotMatch(m, /Spalte/); }
+    assert.match(await list(), /BİELEFELD\tSÜD/); assert.match(await list(), /TOUR A\tNORD/); assert.match(await list(), /Amsterdam_Utrecht\tHOLLANDA/); assert.match(await list(), /BİELEFELD\tSÜD\tx/);
+    assert.match(await p.locator('#tourBad').innerText(), /HOLLANDA/); assert.ok(await p.locator('#tourBad').isVisible());
     // aynı liste metin (sekmeli) olarak: hepsi zaten listede
     await p.setInputFiles('#tourFile', { name: 'touren.txt', mimeType: 'text/plain', buffer: Buffer.from('Tour\tDepot\nBİELEFELD\tSÜD\nTOUR A\tNORD\n') }); await p.waitForTimeout(600);
     assert.match(await p.locator('#tourFileMsg').innerText(), /Alle 2 Touren/);

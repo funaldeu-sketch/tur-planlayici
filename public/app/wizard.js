@@ -47,12 +47,15 @@
 
   /* ---- Turlar adımı ---- */
   // Sipariş tablosundan turları bul ve depo öner (public/app/turoneri.js)
+  let unkDeps = [];
   async function toursFromGrid(grid) {
     const found = await TourSuggest.fromGrid(grid, data.depots); let added = 0;
+    unkDeps = [...new Set(found.map(e => e.depUnknown).filter(Boolean))];
     for (const e of found) { const cur = data.tours.find(t => norm(t.tour) === norm(e.tour));
       const sug = e.dep ? '' : e.sug;  // dosyada yazan depo öneri değil
       if (cur) { cur.n = e.n; cur.sug = sug; if (e.dep) cur.depot = e.dep; else if (!cur.depot && sug) cur.depot = sug; }
-      else { data.tours.push({ tour: e.tour, depot: e.dep || sug, fixed: false, n: e.n, sug }); added++; } }
+      else { data.tours.push({ tour: e.tour, depot: e.dep || sug, fixed: !!e.fixed, n: e.n, sug }); added++; }
+      if (cur && e.fixed !== undefined) cur.fixed = !!e.fixed; }
     data.tours.sort((a, b) => a.tour.localeCompare(b.tour, 'de'));
     return added; }
   const readFile = f => TourSuggest.readFile(f);
@@ -78,7 +81,7 @@
     body.querySelector('[data-tadd]').onclick = addT;
     body.querySelector('[data-tnew]').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addT(); } };
     body.querySelector('[data-tfile]').onchange = async e => { const f = e.target.files[0]; if (!f) return; const msg = body.querySelector('[data-tmsg]'); msg.textContent = ' ' + I18N.t('Okunuyor…');
-      try { const n = await toursFromGrid(await readFile(f)); data.noTours = false; render(); const m = q('[data-tmsg]'); if (m) m.textContent = ' ' + I18N.f('{0} yeni tur bulundu.', n); }
+      try { const n = await toursFromGrid(await readFile(f)); data.noTours = false; render(); const m = q('[data-tmsg]'); if (m) m.textContent = ' ' + I18N.f('{0} yeni tur bulundu.', n) + (unkDeps.length ? ' ' + I18N.f('Dosyadaki şu depolar tanımlı değil: {0}. Önceki adımda depo olarak ekleyin ya da bu turlar için depo seçin.', unkDeps.join(', ')) : ''); }
       catch (x) { msg.textContent = ''; q('.wiz-err').textContent = x.message; q('.wiz-err').hidden = false; } };
   }
 
