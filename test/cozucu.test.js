@@ -100,3 +100,23 @@ test('çözücü: küçük araç geç çıkışı (smallDepH) saat penceresinde 
   const r = Core.solve({ ...base, smallDepH: 1 });
   assert.strictEqual(r.length, 1); assert.deepStrictEqual(r[0].stops, [2, 1]);
 });
+
+test('sıra kilidi: kilitli durak yerinde kalır, diğerleri sıralanır', () => {
+  // depo 0; 1..4 doğu yönünde bir hat; 4 kilitli olarak 1. sırada
+  const pts = [{ lat: 0, lng: 0 }, ...[1, 2, 3, 4].map(i => ({ lat: 0, lng: i * 0.1 }))];
+  const D = pts.map(a => pts.map(b => Core.hav(a, b))), T = D.map(r => r.map(x => x / 50));
+  const R = { stops: [4, 3, 1, 2], lock: [4], dep: 7 };
+  Core.resequence({ routes: [R], pts, T, D, svcH: [0, 0.1, 0.1, 0.1, 0.1], openH: 7 });
+  assert.strictEqual(R.stops[0], 4); assert.deepStrictEqual(R.stops.slice(1).sort(), [1, 2, 3]);
+  const R2 = { stops: [3, 1, 4, 2], dep: 7 }; Core.resequence({ routes: [R2], pts, T, D, svcH: [0, 0.1, 0.1, 0.1, 0.1], openH: 7 });
+  assert.notStrictEqual(R2.stops.join(), '3,1,4,2');
+});
+
+test('kapasite: süre çok kısa olsa da araç kapasitesi (%5 tolerans) aşılmaz', () => {
+  for (const mode of [['auto', 60, 0], ['auto', 25, 40], ['mix', 25, 40], ['crm', 25, 0]]) {
+    const x = day(12, 120); x.pts.forEach((p, i) => { if (i) { if (!x.groups.has(p.tur)) x.groups.set(p.tur, []); x.groups.get(p.tur).push(i); } });
+    const rs = Core.solve({ ...x, mode: mode[0], fix: mode[1], tourPen: mode[2], budgetMs: 30 });
+    for (const r of rs) if (r.v >= 0 && !r.fixed) assert.ok(r.kg <= x.veh[r.v].cap * 1.05 + 1e-6, `${mode}: ${r.kg} kg > ${x.veh[r.v].cap}`);
+    assert.ok(all(x, rs), 'tüm duraklar planda');
+  }
+});

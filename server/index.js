@@ -337,7 +337,8 @@ app.use(arsiv.router(sameApp));
 app.use(analiz.router);
 
 /* Statik dosyalar (planlayıcı kodu, stil, giriş sayfası stili). Firma verisi içermez. */
-app.use('/app', express.static(path.join(PUB, 'app'), { index: false, maxAge: '1h' }));
+// uygulama dosyaları her açılışta ETag ile yeniden doğrulanır (304): güncelleme sonrası tarayıcı eski planlama kodunu kullanmasın (9.12.2026)
+app.use('/app', express.static(path.join(PUB, 'app'), { index: false, maxAge: 0 }));
 app.use('/static', express.static(path.join(PUB, 'static'), { maxAge: '1h' }));
 
 /* Tarayıcı kütüphaneleri ve yazı tipleri kendi sunucumuzdan (dış CDN ve Google Fonts yok: GDPR) */

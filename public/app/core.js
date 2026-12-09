@@ -281,6 +281,19 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
     return p.slice(1,-1); };
   const nn=(r,head)=>{ const left=new Set(r), out=[]; let cur=0; for(const h of head){ if(left.has(h)){ out.push(h); left.delete(h); cur=h; } }
     while(left.size){ let b=null,bd=Infinity; for(const j of left){ if(Ds[cur][j]<bd){bd=Ds[cur][j];b=j;} } out.push(b); left.delete(b); cur=b; } return twoOpt(out); };
+  // Son güvence (9.12.2026, kullanıcı: kapasite asla aşılmasın): sabit olmayan bir tur aracının kapasitesini (%5 tolerans) aşarsa
+  // depodan en uzak duraklar ayrı tura alınır; boş araç varsa ona, yoksa araçsız tur olarak uyarıyla gösterilir.
+  function finalize(fin){
+    let va=assignVehicles(fin.map(r=>load(r.stops)),veh,avail);
+    for(let it=0; it<50; it++){ const j=fin.findIndex((r,k)=>!r.fixed && va[k]>=0 && load(r.stops)>veh[va[k]].cap*1.05+1e-6); if(j<0) break;
+      const cap=veh[va[j]].cap*1.05, keep=fin[j].stops.slice(), out=[];
+      while(keep.length>1 && load(keep)>cap){ let bi=-1,bs=-Infinity; keep.forEach((i,x)=>{ if(x===0 && first[i]) return; if(Ds[0][i]>bs){bs=Ds[0][i];bi=x;} }); if(bi<0) break; out.push(...keep.splice(bi,1)); }
+      if(!out.length) break;
+      fin[j]={...fin[j],stops:keep}; fin.push({stops:order(out),name:'',fixed:false});
+      va=assignVehicles(fin.map(r=>load(r.stops)),veh,avail); }
+    const dm=matchDrivers(va.filter(v=>v>=0),veh,avail)||{};
+    return fin.map((r,j)=>({...r, v:va[j], driver:va[j]>=0?(dm[va[j]]||''):'', km:len(r.stops), h:hrs(r.stops), kg:load(r.stops)})).sort((a,b)=>(b.fixed-a.fixed)||(b.km-a.km));
+  }
   const order=r=>{ if(r.length<2) return r.slice();
     const f=r.find(i=>first[i]), head=f!=null?[f]:[];
     const a=nn(r,head); if(!r.some(i=>dl[i]!=null)) return a;
@@ -292,7 +305,7 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
     // CRM turlarını koru: her grup bir tur, büyük yük büyük araca
     const gs=[...groups.entries()].map(([name,ids])=>({name,ids,kg:ids.reduce((s,i)=>s+kg[i],0)}));
     const va=assignVehicles(gs.map(g=>g.kg),veh,avail), dm=matchDrivers(va.filter(v=>v>=0),veh,avail)||{};
-    return gs.map((g,j)=>{ const st=order(g.ids); return {v:va[j], driver:va[j]>=0?(dm[va[j]]||''):'', name:g.name, stops:st, km:len(st), h:hrs(st), kg:load(st)}; }).sort((a,b)=>b.km-a.km);
+    return finalize(gs.map(g=>({stops:order(g.ids), name:g.name, fixed:false})));
   }
 
   if(mode==='mix'){
@@ -337,7 +350,7 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
     }
     R=R.map(r=>({...r,s:r.fixed?r.s:twoOpt(r.s)}));
     const vaM=assignVehicles(R.map(r=>load(r.s)),veh,avail), dmM=matchDrivers(vaM.filter(v=>v>=0),veh,avail)||{};
-    return R.map((r,j)=>({stops:r.s,name:r.fixed?r.name:'',fixed:!!r.fixed,v:vaM[j],driver:vaM[j]>=0?(dmM[vaM[j]]||''):'',km:len(r.s),h:hrs(r.s),kg:load(r.s)})).sort((a,b)=>(b.fixed-a.fixed)||(b.km-a.km));
+    return finalize(R.map(r=>({stops:r.s,name:r.fixed?r.name:'',fixed:!!r.fixed})));
   }
 
   // Serbest / korumalı mod (9.12.2026): birkaç başlangıç planı kurulur (eski yöntem, ERP turlarından, yön dilimlerinden),
@@ -492,7 +505,8 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
       if(!moved) break;
     }
     let obj=lost.length*1e5; rs.forEach((r,v)=>{ if(r.length && !fixedV.has(v)) obj+=cost(r,v)+FIX; });
-    return {rs,fixedV,lost,obj};
+    const feas=!lost.length && rs.every((r,v)=>fixedV.has(v) || load(r)<=veh[v].cap*TOL+1e-6);   // hiçbir araç kapasiteyi aşmıyor
+    return {rs,fixedV,lost,obj,feas};
   }
 
   // Başlangıçlar: ilki eski yöntem. Yalnız ERP turları serbestken (kullanıcı 9.12.2026: "ERP gruplarını koru"da en ucuz diye gruplar bozulmaz)
@@ -506,18 +520,20 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
   }
   const sig=routes=>routes.map(r=>r.s.slice().sort((a,b)=>a-b).join(',')).sort().join('|');
   const quick=[], seen=new Set();
-  for(let si=0; si<starts.length; si++){ if(si && overBudget()) break;
+  // Kapasiteyi aşan plan asla seçilmez (9.12.2026): süre dolsa da kapasiteye uyan bir aday bulunana kadar başlangıçlar denenir
+  const better=(a,b)=>!b || (a.feas&&!b.feas) || (a.feas===b.feas && a.obj<b.obj-1e-6);
+  for(let si=0; si<starts.length; si++){ if(si && overBudget() && quick.some(q=>q.feas)) break;
     const r0=starts[si](), k=sig(r0); if(seen.has(k)) continue; seen.add(k);
-    quick.push({si,r0,obj:starts.length>1? finish(r0,false).obj : 0}); }
-  const deepSet=[quick[0]].concat(quick.slice(1).sort((a,b)=>a.obj-b.obj).slice(0,2));
+    const f=finish(r0,false); quick.push({si,r0,obj:f.obj,feas:f.feas,res:f}); }
+  const anyFeas=quick.some(q=>q.feas), pool=anyFeas? quick.filter(q=>q.feas) : quick;
+  const deepSet=(pool.includes(quick[0])? [quick[0]] : []).concat(pool.filter(q=>q!==quick[0]).sort((a,b)=>a.obj-b.obj)).slice(0,3);
   let best=null;
-  for(const q of deepSet){ if(best && overBudget()) break; const r=finish(q.r0,true); if(!best || r.obj<best.obj-1e-6) best=r; }
+  for(const q of deepSet){ if(best && overBudget()) break; let r=finish(q.r0,true); if(better(q.res,r)) r=q.res; if(better(r,best)) best=r; }
   const {rs,fixedV,lost}=best;
   // 6) Son yüklere göre araçları yeniden seç ve şoförleri eşleştir
   const fin=rs.map((r,i)=>({stops:r,name:fixedV.has(i)?(fixedRoutes.find(f=>f.s===r)||{}).name||'':'',fixed:fixedV.has(i)})).filter(r=>r.stops.length)
     .concat(lost.map(r=>({stops:r.s,name:r.name||'',fixed:!!r.fixed})));
-  const va=assignVehicles(fin.map(r=>load(r.stops)),veh,avail), dm=matchDrivers(va.filter(v=>v>=0),veh,avail)||{};
-  return fin.map((r,j)=>({...r, v:va[j], driver:va[j]>=0?(dm[va[j]]||''):'', km:len(r.stops), h:hrs(r.stops), kg:load(r.stops)})).sort((a,b)=>(b.fixed-a.fixed)||(b.km-a.km));
+  return finalize(fin);
 }
 /* Tur–Depo listesi satırları. Her satır kendi ayırıcısıyla okunur (Tab, ; ya da ,); hiçbiri yoksa boşlukla yazılmış sayılır:
    "AVUSTURYA FRISCH KÖLN FEST" → sondaki FEST/SABIT ayrılır, kalan sondan bilinen depo adıyla (depots) eşleştirilir.
@@ -587,6 +603,16 @@ function resequence({routes,pts,T,D,svcH,openH}){
   const late=(r,dep)=>{ let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]; prev=i; } return L; };
   const dist=r=>{ if(!r.length) return 0; let x=D[0][r[0]]; for(let i=1;i<r.length;i++) x+=D[r[i-1]][r[i]]; return x+D[r[r.length-1]][0]; };
   for(const R of routes){ if(R.stops.length<2) continue;
+    // Kilitli duraklar (kullanıcı 9.12.2026: "bir müşterinin sırasını sabitleyip kalanını sıralat") yerinde kalır; diğerleri boş yerlere sıralanır
+    const lk=(R.lock||[]).filter(k=>R.stops.includes(k));
+    if(lk.length){ const pos=new Map(lk.map(k=>[R.stops.indexOf(k),k])), n0=R.stops.length;
+      const build=f=>{ const out=[]; let fi=0; for(let x=0;x<n0;x++) out.push(pos.has(x)? pos.get(x) : f[fi++]); return out; };
+      const dep=R.dep!=null?R.dep:(openH||7), sc=f=>{ const q=build(f); return late(q,dep)*1000+dist(q); };
+      let f=R.stops.filter(k=>!lk.includes(k)), best=sc(f), imp=true, g=0;
+      while(imp && g++<150){ imp=false;
+        for(let i=0;i<f.length;i++) for(let j=0;j<f.length;j++){ if(i===j) continue; const q=f.slice(); const [x]=q.splice(i,1); q.splice(j,0,x); const c=sc(q); if(c<best-1e-6){ f=q; best=c; imp=true; } }
+        for(let i=0;i<f.length-1;i++) for(let k=i+1;k<f.length;k++){ const q=f.slice(); q.splice(i,k-i+1,...f.slice(i,k+1).reverse()); const c=sc(q); if(c<best-1e-6){ f=q; best=c; imp=true; } } }
+      R.stops=build(f); continue; }
     // aynı adres (50 m içi) blok: birlikte kalır, iç sırası korunur (kullanıcı, 19.11.2026)
     const B=[]; R.stops.forEach(i=>{ const b=B.find(b=>hav(pts[b[0]],pts[i])<0.05); if(b) b.push(i); else B.push([i]); });
     if(B.length<2){ R.stops=B[0]; continue; }
