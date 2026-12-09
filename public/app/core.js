@@ -113,10 +113,23 @@ function parseNote(text){
   const tv=(h,m)=>{ h=+h; m=m?+m:0; return (h>=4 && h<=22 && m<60)? h+m/60 : null; };
   const TT='(\\d{1,2})(?:[:.,](\\d{2}))?\\s*(?:uhr|h\\b)?';
   const setOpen=x=>{ if(x!=null) r.open=r.open==null?x:Math.max(r.open,x); }, setDl=x=>{ if(x!=null) r.deadline=r.deadline==null?x:Math.min(r.deadline,x); };
-  const parts=T.split(/[();!\n]+|\.(?=\s|$)|\s-\s|,\s+/).map(x=>x.trim()).filter(Boolean);
+  // "11.30 - 12.00 arası": boşluklu tire saat aralığıdır, not parçalarını ayıran tire değil (9.12.2026)
+  const T2=T.replace(/(\b\d{1,2}(?:[:.,]\d{2})?\s*(?:uhr|h)?)\s+[-–]\s+(?=\d{1,2}(?:[:.,]\d{2})?\b)/gi,'$1-');
+  const parts=T2.split(/[();!\n]+|\.(?=\s|$)|\s-\s|,\s+/).map(x=>x.trim()).filter(Boolean);
   for(const raw of parts){ const p=raw.toLowerCase().replace(/ı/g,'i').replace(/’/g,"'");
     if(NOTE_PAY.test(raw)){ r.ignored.push(raw); continue; }
     let hit=false;
+    // olumsuz/mola saatleri teslim penceresi değildir (9.12.2026): "keine Lieferung vor 9 Uhr" = 9'dan sonra, "nicht nach 14" = en geç 14,
+    // "Mittagspause 12 - 13 Uhr", "nicht 12-13 Uhr", "öğle arası 12-13", "12-13 kapalı" pencere sayılmaz, planlamacı notu görür
+    const NEG=/\b(?:nicht|keine?n?|kein|niemals|nie)\b|de[gğ]il|\byok\b|olmaz|gelme(?:yin|sin)?\b|getirme|teslim\s+etme/;
+    const PAUSE=/pause|mittag(?!s?\s*(?:bis|ab))|(?:ö|o)[gğ]le\s*(?:aras|tatil)|kapal[iı]|geschlossen|ruhetag/;
+    if(NEG.test(p) || PAUSE.test(p)){
+      let nm=p.match(new RegExp('\\bvor\\s*(?:saat\\s*)?'+TT)) || p.match(new RegExp(TT+"\\s*'?\\s*(?:d|t)(?:e|a)n\\s+(?:ö|o)nce"));
+      if(NEG.test(p) && nm){ const x=tv(nm[1],nm[2]); if(x!=null){ setOpen(x); hit=true; } }
+      else { nm=p.match(new RegExp('\\bnach\\s*(?:saat\\s*)?'+TT)) || p.match(new RegExp(TT+"\\s*'?\\s*(?:d|t)(?:e|a)n\\s+sonra"));
+        if(NEG.test(p) && nm){ const x=tv(nm[1],nm[2]); if(x!=null){ setDl(x); hit=true; } } }
+      if(!hit && new RegExp(TT).test(p.replace(/\d+\s*(?:kg|kilo|palet)\b/g,'')) && /\d/.test(p)){ r.other.push(raw); continue; }
+    }
     // saat aralığı
     let m=p.match(new RegExp('(?:saat|zwischen|von|ab)?\\s*'+TT+'\\s*(?:-|–|ile|bis|und|ve)\\s*'+TT+"\\s*(?:'?\\s*(?:aras|uhr|saat)|$|\\s+teslim)"));
     if(m && /aras|zwischen|von|saat|uhr|teslim/.test(p)){ const a=tv(m[1],m[2]), b=tv(m[3],m[4]); if(a!=null && b!=null && b>a && b-a<=6){ setOpen(a); setDl(b); hit=true; } }
@@ -129,7 +142,7 @@ function parseNote(text){
       if(/(?:ö|o)ğ?leden\s+sonra|nachmittag/.test(p)){ setOpen(12); hit=true; }
       else if(/(?:ö|o)ğ?leden\s+(?:ö|o)nce|vormittag|\bsabah|morgens/.test(p)){ setDl(12); hit=true; }
     }
-    if(/\baray|\baran(?:acak|s[iı]n)|telefon\s*(?:et|aç|ac)|anruf|haber\s*ver/.test(p)){ r.call=true; hit=true; }
+    if(/\baray|\baran(?:acak|s[iı]n)|telefon\s*(?:et|aç|ac)|anruf|haber\s*(?:ver|ed)|vorher\s+(?:anrufen|melden|bescheid)|bescheid\s+geben/.test(p)){ r.call=true; hit=true; }
     m=p.match(/(\d{1,3}(?:[.\s]\d{3})+|\d+)\s*(?:kg|kilo)\b/); if(m){ r.kg=+m[1].replace(/[.\s]/g,''); hit=true; }
     m=p.match(/(\d+)\s*palet/); if(m){ r.pallets=+m[1]; hit=true; }
     if(!hit) r.other.push(raw);
@@ -237,7 +250,7 @@ function assignVehicles(kgs, veh, avail){
   return res;
 }
 function maxTours(veh, avail){ const used=[]; veh.forEach((v,i)=>{ if(matchDrivers(used.concat(i),veh,avail)) used.push(i); }); return used.length; }
-function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH,openH,fix,bigTh,tourPen,bigPen}){
+function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH,openH,fix,bigTh,tourPen,bigPen,budgetMs}){
   // Uzak turlar (depodan 180 km'den uzak durak) için ayrı süre sınırı (kullanıcı, 19.11.2026: uzak turda 8 saat tam işletilmesin)
   const farI=pts.map((p,i)=>!!(i&&p&&p.far)), lim=r=>r.some(q=>farI[q])? Math.max(maxH,maxHFar||maxH) : maxH;
   const n=pts.length-1, K=veh.length, Kmax=maxTours(veh,avail), dep0=departH==null?5:departH;
@@ -314,14 +327,15 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
     return R.map((r,j)=>({stops:r.s,name:r.fixed?r.name:'',fixed:!!r.fixed,v:vaM[j],driver:vaM[j]>=0?(dmM[vaM[j]]||''):'',km:len(r.s),h:hrs(r.s),kg:load(r.s)})).sort((a,b)=>(b.fixed-a.fixed)||(b.km-a.km));
   }
 
-  // 1) Clarke-Wright tasarruf algoritması: yakın durakları aynı turda topla (en büyük araç kapasitesine kadar)
+  // Serbest / korumalı mod (9.12.2026): birkaç başlangıç planı kurulur (eski yöntem, ERP turlarından, yön dilimlerinden),
+  // her biri aynı iyileştirmeden geçer (tek durak taşıma + turlar arası takas/blok değişimi), en ucuzu seçilir.
+  // İlk başlangıç eski yöntemin aynısıdır ve iyileştirme yalnız maliyeti düşüren hamleleri kabul eder: sonuç eskisinden kötü olamaz.
   const capMax=Math.max(...veh.map(v=>v.cap));
   // Sabit turlar (uzun mesafe vb.) kendi grubunda kalır, sadece sıraları optimize edilir
   const fx=new Map(), freeIds=[];
   for(let i=1;i<=n;i++){ if(pts[i].fixed){ const k=tourKey((pts[i].turs&&pts[i].turs[0])||pts[i].tur)||'(sabit)'; if(!fx.has(k)) fx.set(k,[]); fx.get(k).push(i); } else freeIds.push(i); }
   const fixedRoutes=[...fx.entries()].map(([name,ids])=>({name,s:order(ids),kg:ids.reduce((a,i)=>a+kg[i],0),fixed:true}));
   const Kauto=Math.max(1,Kmax-fixedRoutes.length);
-  let routes=freeIds.map(i=>({s:[i],kg:kg[i]}));
   // her ek tur bir araç + şoför demek: tur başına sabit maliyet (km cinsinden) ekleyerek gereksiz küçük turları birleştir
   const FIX=fix==null?60:fix;
   // Büyük araç sayısını azalt: küçük araca sığmayan (en büyük küçük araç kapasitesini aşan) her tur için ceza (km cinsinden)
@@ -333,84 +347,160 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
   const tk=pts.map((p,i)=>i? tourKey((p.turs&&p.turs[0])||p.tur) : '');
   const frag=r=>new Set(r.map(i=>tk[i])).size;
   const shared=(a,b)=>{ const A=new Set(a.map(i=>tk[i])), B=new Set(b.map(i=>tk[i])); let n=0; A.forEach(x=>{ if(B.has(x)) n++; }); return n; };
-  const sav=[]; for(const i of freeIds) for(const j of freeIds) if(i<j) sav.push([Ds[0][i]+Ds[0][j]-Ds[i][j]+FIX,i,j]);
-  sav.sort((a,b)=>b[0]-a[0]);
   const fixOk=m=>{ const fx=m.filter(x=>first[x]); if(fx.length>1) return null; if(!fx.length||m[0]===fx[0]) return m; const r=m.slice().reverse(); return r[0]===fx[0]? r : null; };
-  // Tur bütünlüğü açıksa: başlangıçta her CRM turu tek parça (sığıyorsa); sonra bütün turlar en çok tasarruf edene göre birleştirilir
-  if(TP>0){
+  const t0=Date.now(), BUDGET=budgetMs!=null? budgetMs : n>300? 1500 : 4000, overBudget=()=>Date.now()-t0>BUDGET;   // ms; ek başlangıçlar ve takaslar bu süreyle sınırlı (uygulama günün tamamı için tek bütçe verir)
+
+  // Başlangıç A: CRM turları tek parça (sığıyorsa), sonra en çok tasarruf eden iki tur birleştirilir (tpw: ortak CRM turu ödülü)
+  const startGrouped=tpw=>{
     const byT=new Map(); freeIds.forEach(i=>{ if(!byT.has(tk[i])) byT.set(tk[i],[]); byT.get(tk[i]).push(i); });
-    routes=[]; byT.forEach(ids=>{ const o=order(ids), w=load(o); if(w<=capMax && hrs(o)<=lim(o) && ids.filter(q=>first[q]).length<=1) routes.push({s:o,kg:w}); else ids.forEach(i=>routes.push({s:[i],kg:kg[i]})); });
+    const routes=[]; byT.forEach(ids=>{ const o=order(ids), w=load(o); if(w<=capMax && hrs(o)<=lim(o) && ids.filter(q=>first[q]).length<=1) routes.push({s:o,kg:w}); else ids.forEach(i=>routes.push({s:[i],kg:kg[i]})); });
+    return mergeGreedy(routes,tpw); };
+  const mergeGreedy=(routes,tpw)=>{
     for(let it=0; it<200; it++){
       let best=null;
       for(let x=0;x<routes.length;x++) for(let y=x+1;y<routes.length;y++){
         const A=routes[x], B=routes[y]; if(A.kg+B.kg>capMax) continue;
         const ids=A.s.concat(B.s); if(ids.filter(q=>first[q]).length>1) continue;
         const m=order(ids); if(hrs(m)>lim(m) || late(m)>late(A.s)+late(B.s)+1e-6) continue;
-        const g=len(A.s)+len(B.s)-len(m)+FIX - bigP(A.kg+B.kg)+bigP(A.kg)+bigP(B.kg) + TP*shared(A.s,B.s);
+        const g=len(A.s)+len(B.s)-len(m)+FIX - bigP(A.kg+B.kg)+bigP(A.kg)+bigP(B.kg) + tpw*shared(A.s,B.s);
         if(g>0 && (!best||g>best.g)) best={g,x,y,m};
       }
       if(!best) break;
       const w=routes[best.x].kg+routes[best.y].kg; routes.splice(best.y,1); routes[best.x]={s:best.m,kg:w};
     }
-  }
-  else for(const [sv,i,j] of sav){
-    if(sv<=0) break;
-    const A=routes.find(r=>r.s.includes(i)), B=routes.find(r=>r.s.includes(j));
-    if(A===B || A.kg+B.kg>capMax) continue;
-    if(sv - bigP(A.kg+B.kg) + bigP(A.kg) + bigP(B.kg) + TP*shared(A.s,B.s) <= 0) continue;
-    const endA=[A.s[0],A.s[A.s.length-1]], endB=[B.s[0],B.s[B.s.length-1]];
-    if(!endA.includes(i)||!endB.includes(j)) continue;
-    const a=A.s.slice(), b=B.s.slice(); if(a[a.length-1]!==i) a.reverse(); if(b[0]!==j) b.reverse();
-    let m=fixOk(a.concat(b)); if(!m) continue;
-    if(late(m)>1e-6){ const o=fixOk(order(m)); if(o && late(o)<late(m)) m=o; }
-    if(hrs(m)>lim(m) || late(m)>late(A.s)+late(B.s)+1e-6) continue;
-    A.s=m; A.kg+=B.kg; routes.splice(routes.indexOf(B),1);
-  }
-  // 2) Araç sayısından fazla tur varsa en az maliyetle birleştir
-  while(routes.length>Kauto){
-    let best=null;
-    for(let x=0;x<routes.length;x++) for(let y=x+1;y<routes.length;y++){
-      const ids=routes[x].s.concat(routes[y].s); if(ids.filter(q=>first[q]).length>1) continue;
-      const m=order(ids), inc=len(m)-len(routes[x].s)-len(routes[y].s), okCap=routes[x].kg+routes[y].kg<=capMax;
-      const c=inc+500*late(m)+(okCap?0:1e6) + bigP(routes[x].kg+routes[y].kg)-bigP(routes[x].kg)-bigP(routes[y].kg) - TP*shared(routes[x].s,routes[y].s); if(!best||c<best.c) best={c,x,y,m};
+    return routes; };
+  // Başlangıç B: Clarke-Wright tasarruf algoritması (yakın durakları uçlarından birleştirir)
+  const startSavings=()=>{
+    const routes=freeIds.map(i=>({s:[i],kg:kg[i]}));
+    const sav=[]; for(const i of freeIds) for(const j of freeIds) if(i<j) sav.push([Ds[0][i]+Ds[0][j]-Ds[i][j]+FIX,i,j]);
+    sav.sort((a,b)=>b[0]-a[0]);
+    for(const [sv,i,j] of sav){
+      if(sv<=0) break;
+      const A=routes.find(r=>r.s.includes(i)), B=routes.find(r=>r.s.includes(j));
+      if(A===B || A.kg+B.kg>capMax) continue;
+      if(sv - bigP(A.kg+B.kg) + bigP(A.kg) + bigP(B.kg) + TP*shared(A.s,B.s) <= 0) continue;
+      const endA=[A.s[0],A.s[A.s.length-1]], endB=[B.s[0],B.s[B.s.length-1]];
+      if(!endA.includes(i)||!endB.includes(j)) continue;
+      const a=A.s.slice(), b=B.s.slice(); if(a[a.length-1]!==i) a.reverse(); if(b[0]!==j) b.reverse();
+      let m=fixOk(a.concat(b)); if(!m) continue;
+      if(late(m)>1e-6){ const o=fixOk(order(m)); if(o && late(o)<late(m)) m=o; }
+      if(hrs(m)>lim(m) || late(m)>late(A.s)+late(B.s)+1e-6) continue;
+      A.s=m; A.kg+=B.kg; routes.splice(routes.indexOf(B),1);
     }
-    if(!best) break;
-    const kgSum=routes[best.x].kg+routes[best.y].kg; routes.splice(best.y,1); routes[best.x]={s:best.m,kg:kgSum};
-  }
-  // 3) Araç ataması: yükü taşıyan en küçük araç, şoför uygunluğuyla
-  // "Kısa turlar" hedefi: boşta şoför varken en uzun turu ikiye böl (bölgesel, daha kısa turlar)
-  // Dengeli: sadece uzun turlar (maks. sürenin %75'inden uzun) bölünür; Kısa turlar: boşta şoför kaldıkça bölünür
-  if(FIX<=25){ routes=routes.map(r=>({...r,s:order(r.s)})); const splitAbove = FIX<=5 ? 0 : maxH*0.75;
-    while(routes.length<Kauto){
-      let li=-1,lh=0; routes.forEach((r,i)=>{ const h=hrs(r.s); if(r.s.length>1 && h>lh){lh=h;li=i;} }); if(li<0 || lh<=splitAbove) break;
-      const src=routes[li].s; let best=null;
-      // CRM turunu bölen kesimler atlanır (tur bütünlüğü açıksa); turlar arasındaki sınırdan bölünebilir
-      const srt=src.slice().sort((x,y)=>tk[x]<tk[y]?-1:tk[x]>tk[y]?1:0);
-      for(const cand of [src,srt]) for(let k=1;k<cand.length;k++){ const a=order(cand.slice(0,k)), b=order(cand.slice(k)); if(TP>0 && frag(a)+frag(b)>frag(src)) continue; const m=Math.max(hrs(a),hrs(b)); if(!best||m<best.m) best={m,a,b}; }
-      if(!best || best.m>lh-0.5) break;
-      routes.splice(li,1,{s:best.a,kg:load(best.a)},{s:best.b,kg:load(best.b)});
-    } }
-  const allR=fixedRoutes.concat(routes.map(r=>({...r,s:order(r.s)})));
-  const va0=assignVehicles(allR.map(r=>r.kg),veh,avail);
-  let rs=veh.map(()=>[]); const fixedV=new Set(), lost=[];
-  allR.forEach((r,k)=>{ if(va0[k]>=0){ rs[va0[k]]=r.s; if(r.fixed) fixedV.add(va0[k]); } else lost.push(r); });
-  const usedV=new Set(rs.map((r,i)=>r.length&&!fixedV.has(i)?i:-1).filter(i=>i>=0));
-  // 4) İyileştirme: bir durağı başka tura taşımak toplam maliyeti düşürüyorsa taşı
+    return routes; };
+  // Başlangıç C: yön dilimleri (depodan bakış açısına göre sırala, araç dolana ya da süre bitene kadar doldur)
+  const hasXY=pts[0] && pts[0].lat!=null && freeIds.every(i=>pts[i].lat!=null);
+  const ang=hasXY? pts.map(p=>Math.atan2(p.lat-pts[0].lat,(p.lng-pts[0].lng)*Math.cos(pts[0].lat*Math.PI/180))) : null;
+  const startSweep=(off,cap)=>{
+    const ids=freeIds.slice().sort((a,b)=>((ang[a]-off+4*Math.PI)%(2*Math.PI))-((ang[b]-off+4*Math.PI)%(2*Math.PI)));
+    const routes=[]; let cur=[];
+    for(const i of ids){ const t=cur.concat(i);
+      if(cur.length && (load(t)>cap || hrs(t)>lim(t) || t.filter(q=>first[q]).length>1)){ routes.push(cur); cur=[i]; } else cur=t; }
+    if(cur.length) routes.push(cur);
+    return routes.map(r=>{ const o=order(r); return {s:o,kg:load(o)}; }); };
+
+  // Bir başlangıç planını tamamla: araç sayısına indir, gerekirse böl, araç ata, iyileştir. obj: seçim için toplam maliyet
   const cost=(r,v)=> len(r) + 10*Math.max(0,load(r)-veh[v].cap*TOL) + 300*Math.max(0,hrs(r)-lim(r)) + 500*late(r) + (r.length? bigP(load(r)) + TP*frag(r) : 0);
-  let moved=true, guard=0;
-  while(moved && guard++<40){ moved=false;
-    for(let a=0;a<K;a++){ if(fixedV.has(a)) continue; for(let pi=0;pi<rs[a].length;pi++){
-      const s=rs[a][pi]; if(first[s]) continue;
-      const ra=rs[a].slice(); ra.splice(pi,1); const baseA=cost(rs[a],a), newA=cost(ra,a);
-      let bestMove=null;
-      for(let b=0;b<K;b++){ if(b===a || !usedV.has(b)) continue; const rb=rs[b]; const baseB=cost(rb,b);
-        const q0 = rb.length && first[rb[0]] ? 1 : 0;
-        for(let q=q0;q<=rb.length;q++){ const t=rb.slice(); t.splice(q,0,s); const d=newA+cost(t,b)-baseA-baseB; if(d<-1e-6 && (!bestMove||d<bestMove.d)) bestMove={d,b,t}; } }
-      if(bestMove){ rs[a]=ra; rs[bestMove.b]=bestMove.t; moved=true; pi--; }
-    } }
-    rs=rs.map((r,i)=>fixedV.has(i)?r:twoOpt(r));
+  const NB=Math.min(10,Math.max(0,freeIds.length-1));
+  const near=[]; if(NB) for(const i of freeIds) near[i]=freeIds.filter(j=>j!==i).sort((a,b)=>Ds[i][a]-Ds[i][b]).slice(0,NB);
+  function finish(routes0,deep){
+    let routes=routes0.map(r=>({s:r.s.slice(),kg:r.kg}));
+    // 2) Araç sayısından fazla tur varsa en az maliyetle birleştir
+    while(routes.length>Kauto){
+      let best=null;
+      for(let x=0;x<routes.length;x++) for(let y=x+1;y<routes.length;y++){
+        const ids=routes[x].s.concat(routes[y].s); if(ids.filter(q=>first[q]).length>1) continue;
+        const m=order(ids), inc=len(m)-len(routes[x].s)-len(routes[y].s), okCap=routes[x].kg+routes[y].kg<=capMax;
+        const c=inc+500*late(m)+(okCap?0:1e6) + bigP(routes[x].kg+routes[y].kg)-bigP(routes[x].kg)-bigP(routes[y].kg) - TP*shared(routes[x].s,routes[y].s); if(!best||c<best.c) best={c,x,y,m};
+      }
+      if(!best) break;
+      const kgSum=routes[best.x].kg+routes[best.y].kg; routes.splice(best.y,1); routes[best.x]={s:best.m,kg:kgSum};
+    }
+    // 3) "Kısa turlar" hedefi: boşta şoför varken en uzun turu ikiye böl (bölgesel, daha kısa turlar)
+    // Dengeli: sadece uzun turlar (maks. sürenin %75'inden uzun) bölünür; Kısa turlar: boşta şoför kaldıkça bölünür
+    if(FIX<=25){ routes=routes.map(r=>({...r,s:order(r.s)})); const splitAbove = FIX<=5 ? 0 : maxH*0.75;
+      while(routes.length<Kauto){
+        let li=-1,lh=0; routes.forEach((r,i)=>{ const h=hrs(r.s); if(r.s.length>1 && h>lh){lh=h;li=i;} }); if(li<0 || lh<=splitAbove) break;
+        const src=routes[li].s; let best=null;
+        // CRM turunu bölen kesimler atlanır (tur bütünlüğü açıksa); turlar arasındaki sınırdan bölünebilir
+        const srt=src.slice().sort((x,y)=>tk[x]<tk[y]?-1:tk[x]>tk[y]?1:0);
+        for(const cand of [src,srt]) for(let k=1;k<cand.length;k++){ const a=order(cand.slice(0,k)), b=order(cand.slice(k)); if(TP>0 && frag(a)+frag(b)>frag(src)) continue; const m=Math.max(hrs(a),hrs(b)); if(!best||m<best.m) best={m,a,b}; }
+        if(!best || best.m>lh-0.5) break;
+        routes.splice(li,1,{s:best.a,kg:load(best.a)},{s:best.b,kg:load(best.b)});
+      } }
+    // 4) Araç ataması: yükü taşıyan en küçük araç, şoför uygunluğuyla
+    const allR=fixedRoutes.concat(routes.map(r=>({...r,s:order(r.s)})));
+    const va0=assignVehicles(allR.map(r=>r.kg),veh,avail);
+    let rs=veh.map(()=>[]); const fixedV=new Set(), lost=[];
+    allR.forEach((r,k)=>{ if(va0[k]>=0){ rs[va0[k]]=r.s; if(r.fixed) fixedV.add(va0[k]); } else lost.push(r); });
+    const usedV=new Set(rs.map((r,i)=>r.length&&!fixedV.has(i)?i:-1).filter(i=>i>=0));
+    // 5) İyileştirme a) bir durağı başka tura taşımak toplam maliyeti düşürüyorsa taşı
+    const relocate=()=>{ let any=false;
+      for(let a=0;a<K;a++){ if(fixedV.has(a)) continue; for(let pi=0;pi<rs[a].length;pi++){
+        const s=rs[a][pi]; if(first[s]) continue;
+        const ra=rs[a].slice(); ra.splice(pi,1); const baseA=cost(rs[a],a), newA=cost(ra,a);
+        let bestMove=null;
+        for(let b=0;b<K;b++){ if(b===a || !usedV.has(b)) continue; const rb=rs[b]; const baseB=cost(rb,b);
+          const q0 = rb.length && first[rb[0]] ? 1 : 0;
+          for(let q=q0;q<=rb.length;q++){ const t=rb.slice(); t.splice(q,0,s); const d=newA+cost(t,b)-baseA-baseB; if(d<-1e-6 && (!bestMove||d<bestMove.d)) bestMove={d,b,t}; } }
+        if(bestMove){ rs[a]=ra; rs[bestMove.b]=bestMove.t; any=true; pi--; }
+      } }
+      return any; };
+    // b) takas: iki turdan birer parça (1-3 durak) karşılıklı değiştirilir ya da bir blok (2-3 durak) başka tura taşınır.
+    //    Tek taşıma kapasite yüzünden yapılamıyorsa (dolu araçta yer açmak gerekir) bunu çözer. Yalnız yakın duraklar denenir.
+    const bestIns=(r,seg,v)=>{ if(!seg.length) return {r,c:cost(r,v)}; const q0=r.length&&first[r[0]]?1:0; let best=null;
+      for(const sg of seg.length>1? [seg,seg.slice().reverse()] : [seg]) for(let q=q0;q<=r.length;q++){ const t=r.slice(0,q).concat(sg,r.slice(q)); const c=cost(t,v); if(!best||c<best.c) best={r:t,c}; }
+      return best; };
+    const exchange=()=>{ if(!NB) return false;
+      const where=[]; rs.forEach((r,v)=>r.forEach(i=>{ where[i]=v; }));
+      for(let a=0;a<K;a++){ if(fixedV.has(a) || !usedV.has(a)) continue;
+        for(let p=0;p<rs[a].length;p++) for(let la=1;la<=3 && p+la<=rs[a].length;la++){
+          if(overBudget()) return false;
+          const segA=rs[a].slice(p,p+la); if(segA.some(x=>first[x])) break;
+          const restA=rs[a].slice(0,p).concat(rs[a].slice(p+la)), baseA=cost(rs[a],a);
+          const cand=new Set(); for(const x of [segA[0],segA[la-1]]) for(const u of near[x]) cand.add(u);
+          for(const u of cand){ const b=where[u]; if(b==null || b===a || fixedV.has(b) || !usedV.has(b)) continue;
+            const rb=rs[b], qu=rb.indexOf(u), baseB=cost(rb,b);
+            for(let lb=0;lb<=3;lb++){ if(lb===0 && la===1) continue;   // tek durak taşıma relocate'te
+              for(let q=lb? Math.max(0,qu-lb+1) : qu; q<=(lb? qu : qu); q++){ if(q+lb>rb.length) continue;
+                const segB=rb.slice(q,q+lb); if(segB.some(x=>first[x])) continue;
+                const restB=rb.slice(0,q).concat(rb.slice(q+lb));
+                if(load(restA)+load(segB)>veh[a].cap*TOL+1e-6 && load(rs[a])<=veh[a].cap*TOL) continue;   // hızlı ön eleme: kapasiteyi yeni aşacak hamle
+                if(load(restB)+load(segA)>veh[b].cap*TOL+1e-6 && load(rb)<=veh[b].cap*TOL) continue;
+                const nA=bestIns(restA,segB,a), nB=bestIns(restB,segA,b);
+                if(TP>0 && frag(nA.r)+frag(nB.r)>frag(rs[a])+frag(rb)) continue;   // ERP turlarını koru: takas grupları daha fazla bölmez
+                if(nA.c+nB.c-baseA-baseB<-1e-6){ rs[a]=nA.r; rs[b]=nB.r; return true; } } } } } }
+      return false; };
+    let guard=0;
+    while(guard++<60){
+      let moved=relocate();
+      if(!moved && deep) moved=exchange();
+      rs=rs.map((r,i)=>fixedV.has(i)?r:twoOpt(r));
+      if(!moved) break;
+    }
+    let obj=lost.length*1e5; rs.forEach((r,v)=>{ if(r.length && !fixedV.has(v)) obj+=cost(r,v)+FIX; });
+    return {rs,fixedV,lost,obj};
   }
-  // 5) Son yüklere göre araçları yeniden seç ve şoförleri eşleştir
+
+  // Başlangıçlar: ilki eski yöntem. Yalnız ERP turları serbestken (kullanıcı 9.12.2026: "ERP gruplarını koru"da en ucuz diye gruplar bozulmaz)
+  // ek başlangıçlar denenir: ERP turlarından, yön dilimlerinden. Önce hepsi hızlı iyileştirmeyle (tek taşıma) kıyaslanır,
+  // en iyi üçü (ilki her zaman dahil) takaslarla derinleştirilir.
+  const starts=[()=>TP>0? startGrouped(TP) : startSavings()];
+  if(TP===0){
+    if(new Set(freeIds.map(i=>tk[i])).size>1) starts.push(()=>startGrouped(0));
+    if(hasXY && freeIds.length>3){ const caps=[capMax]; if(SM>0 && SM<capMax) caps.push(SM);
+      for(const c of caps) for(let k=0;k<6;k++) starts.push(()=>startSweep(k*Math.PI/3,c)); }
+  }
+  const sig=routes=>routes.map(r=>r.s.slice().sort((a,b)=>a-b).join(',')).sort().join('|');
+  const quick=[], seen=new Set();
+  for(let si=0; si<starts.length; si++){ if(si && overBudget()) break;
+    const r0=starts[si](), k=sig(r0); if(seen.has(k)) continue; seen.add(k);
+    quick.push({si,r0,obj:starts.length>1? finish(r0,false).obj : 0}); }
+  const deepSet=[quick[0]].concat(quick.slice(1).sort((a,b)=>a.obj-b.obj).slice(0,2));
+  let best=null;
+  for(const q of deepSet){ if(best && overBudget()) break; const r=finish(q.r0,true); if(!best || r.obj<best.obj-1e-6) best=r; }
+  const {rs,fixedV,lost}=best;
+  // 6) Son yüklere göre araçları yeniden seç ve şoförleri eşleştir
   const fin=rs.map((r,i)=>({stops:r,name:fixedV.has(i)?(fixedRoutes.find(f=>f.s===r)||{}).name||'':'',fixed:fixedV.has(i)})).filter(r=>r.stops.length)
     .concat(lost.map(r=>({stops:r.s,name:r.name||'',fixed:!!r.fixed})));
   const va=assignVehicles(fin.map(r=>load(r.stops)),veh,avail), dm=matchDrivers(va.filter(v=>v>=0),veh,avail)||{};

@@ -324,7 +324,7 @@
     ['En yakın depo: {0} (merkez planlamıyor)', 'Nächstes Depot: {0} (wird nicht zentral geplant)'],
     ['{0} deposunda aktif araç yok; {1} durak planlanamadı. Araç listesine {2} aracı ekleyin.', 'Depot {0} hat kein aktives Fahrzeug; {1} Stopps nicht geplant. Fügen Sie ein Fahrzeug für {2} hinzu.'],
     ['{0} deposunda bugün çalışan şoför yok; {1} durak planlanamadı.', 'Depot {0} hat heute keinen arbeitenden Fahrer; {1} Stopps nicht geplant.'],
-    ['{0}: yol mesafeleri hesaplanıyor…', '{0}: Fahrstrecken werden berechnet…'], ['{0}: yol servisine ulaşılamadı, mesafeler tahmini.', '{0}: Routendienst nicht erreichbar, Entfernungen geschätzt.'],
+    ['{0}: yol mesafeleri hesaplanıyor…', '{0}: Fahrstrecken werden berechnet…'], ['{0}: turlar oluşturuluyor…', '{0}: Touren werden optimiert…'], ['{0}: yol servisine ulaşılamadı, mesafeler tahmini.', '{0}: Routendienst nicht erreichbar, Entfernungen geschätzt.'],
     ['{0}: rota çiziliyor {1}', '{0}: Route wird gezeichnet {1}'], ['Yol çizgileri güncelleniyor {0}', 'Routenlinien werden aktualisiert {0}'],
     ['{0} durağın konumu bulunamadı ve plana alınmadı. Durak listesinde koordinat girin.', 'Für {0} Stopps wurde kein Standort gefunden; sie wurden nicht geplant. Tragen Sie in der Stoppliste Koordinaten ein.'],
     ['Listede olmayan turdan {0} müşteri, en yakın depo planlamaya kapalı olduğu için alınmadı: {1}.', '{0} Kunden ohne Tour wurden nicht übernommen, weil ihr nächstes Depot nicht geplant wird: {1}.'],
