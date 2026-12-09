@@ -20,7 +20,7 @@ function synth(seed, n) {
   return { day: 'synth-' + seed + '-' + n, depot, vehicles, svcH: 0.3, solveBase: { maxH: 8, maxHFar: 10, bigTh: 2800, bigPen: 50, departH: 7, openH: 7 }, stops };
 }
 function inst(day) {
-  const pts = [{ ...day.depot }, ...day.stops.map(s => { const nt = NEW.parseNote(s.note || ''); return { ...s, turs: [s.tur], first: false, fixed: !!s.fixedTour, deadline: nt.deadline, open: nt.open }; })];
+  const pts = [{ ...day.depot }, ...day.stops.map(s => { const nt = NEW.parseNote(s.note || ''); return { ...s, turs: [s.tur], first: false, fixed: !!s.fixedTour, deadline: nt.deadline, open: nt.open, twSoft: !process.env.KIYAS_HARD && nt.deadline != null, openSoft: !process.env.KIYAS_HARD && nt.open != null }; })];
   const D = pts.map(a => pts.map(b => hav(a, b) * 1.3)), T = D.map(r => r.map(v => v / 55));
   const kg = pts.map((p, i) => i ? p.kg : 0), first = pts.map(() => false), svcH = pts.map((p, i) => i ? (day.svcH || 0.3) : 0);
   const groups = new Map(); pts.forEach((p, k) => { if (!k) return; const g = NEW.tourKey(p.tur) || '(tursuz)'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(k); });
@@ -31,13 +31,13 @@ const SETS = [['Serbest+Dengeli', 'auto', 25, 0], ['Serbest+Az araç', 'auto', 6
 function run(C, day, set) {
   const x = inst(day), b = day.solveBase || {};
   const t0 = process.hrtime.bigint();
-  const rs = C.solve({ ...x, maxH: b.maxH || 8, maxHFar: b.maxHFar, mode: set[1], fix: set[2], tourPen: set[3], bigPen: b.bigPen ?? 50, bigTh: b.bigTh, departH: b.departH ?? 7, openH: b.openH ?? 7 });
+  const rs = C.solve({ ...x, maxH: b.maxH || 8, maxHFar: b.maxHFar, mode: set[1], fix: set[2], tourPen: set[3], bigPen: b.bigPen ?? 50, bigTh: b.bigTh, departH: b.departH ?? 7, openH: b.openH ?? 7, smallDepH: b.smallDepH || 0 });
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-  let wait = 0, work = 0;   // bekleme (açılış saatinden önce varış) ve dönüşe kadar toplam çalışma süresi
-  const late = rs.reduce((a, r) => { const d0 = b.departH ?? 7; let t = d0, prev = 0, L = 0; for (const i of r.stops) { t += x.T[prev][i]; const p = x.pts[i]; if (p.open != null && t < p.open) { wait += p.open - t; t = p.open; } if (p.deadline != null && t > p.deadline) L += t - p.deadline; t += x.svcH[i]; prev = i; } work += t + x.T[prev][0] - d0; return a + L; }, 0);
+  let wait = 0, work = 0, softKm = 0;   // softKm: esnek saat (nottan) 30 dk'dan fazla kaçarsa müşteri başı en fazla 20 km sayılır (kullanıcı 9.12.2026)   // bekleme (açılış saatinden önce varış) ve dönüşe kadar toplam çalışma süresi
+  const late = rs.reduce((a, r) => { const d0 = (b.departH ?? 7) + (r.v >= 0 && x.veh[r.v].cap < (b.bigTh || 2800) ? (b.smallDepH || 0) : 0); let t = d0, prev = 0, L = 0; for (const i of r.stops) { t += x.T[prev][i]; const p = x.pts[i]; const o = p.open != null ? p.open - (p.openSoft ? 0.5 : 0) : null; if (o != null && t < o) { wait += o - t; t = o; } if (p.deadline != null) { const x = t - p.deadline - (p.twSoft ? 0.5 : 0); if (x > 0) { if (p.twSoft) softKm += Math.min(20, 40 * x); else L += x; } } t += x.svcH[i]; prev = i; } work += t + x.T[prev][0] - d0; return a + L; }, 0);
   const over = rs.reduce((a, r) => a + (r.v >= 0 ? Math.max(0, r.kg - x.veh[r.v].cap) : r.kg), 0);
   const overH = rs.reduce((a, r) => a + Math.max(0, r.h - (b.maxH || 8)), 0);
-  return { km: rs.reduce((a, r) => a + r.km, 0), n: rs.length, late, over, overH, ms, wait, work };
+  return { km: rs.reduce((a, r) => a + r.km, 0) + softKm, softKm, n: rs.length, late, over, overH, ms, wait, work };
 }
 const days = process.argv.slice(3).map(f => JSON.parse(fs.readFileSync(f, 'utf8')));
 for (const [seed, n] of [[1, 15], [2, 19], [3, 25], [4, 30], [5, 40], [6, 50], [7, 60], [8, 80], [9, 22], [10, 35], [11, 45], [12, 120]]) days.push(synth(seed, n));

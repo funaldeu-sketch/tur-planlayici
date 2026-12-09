@@ -202,14 +202,15 @@ function groupStops(rows, opt){
     s.include = !s.reason;
     s.first = s.notes.some(n=>/(ö|o)nce.{0,40}ba(s|ş)la|ilk (bu|durak)|zuerst/i.test(n));
     if(RULES.firstStop.some(x=>(x.weekday==null||x.weekday===opt.weekday) && (!x._n||x._n.test(norm(s.name))) && (!x._p||x._p.test(String(s.pk).trim())))) s.first=true;
-    s.svcMin = svcOf(s.name,s.pk); s.open = openOf(s.name,s.pk); s.deadline=null; s.call=false; s.noteInfo=[]; s.noteIgnored=[];
+    s.svcMin = svcOf(s.name,s.pk); s.open = openOf(s.name,s.pk); s.openHard=s.open; s.openSoft=false; s.twSoft=false; s.deadline=null; s.call=false; s.noteInfo=[]; s.noteIgnored=[];
     for(const n of s.notes){ if(/lie+f+e+r+a?d+r?e*s+e?/i.test(n)) continue; const q=parseNote(n);
-      if(q.open!=null) s.open = s.open==null? q.open : Math.max(s.open,q.open);
+      if(q.open!=null){ if(s.open==null || q.open>s.open) s.openSoft=true; s.open = s.open==null? q.open : Math.max(s.open,q.open); }
+      if(q.deadline!=null) s.twSoft=true;
       if(q.deadline!=null) s.deadline = s.deadline==null? q.deadline : Math.min(s.deadline,q.deadline);
       if(q.call) s.call=true; s.noteInfo.push(...q.info); s.noteIgnored.push(...q.ignored);
       // nottaki ağırlık: CRM ağırlığı nottakinin %20'sinden azsa nottaki geçerli (ör. ERP 1 kg, not 2500 kg)
       if(q.kg && s.kg < q.kg*0.2){ s.kgCrm=s.kg; s.kg=q.kg; s.noteInfo.push('ağırlık nottan '+q.kg+' kg (CRM '+s.kgCrm+' kg)'); } }
-    if(s.open!=null && s.deadline!=null && s.open>=s.deadline) s.open=null;
+    if(s.open!=null && s.deadline!=null && s.open>=s.deadline){ s.open=null; s.openSoft=false; }
     // Notta farklı teslim adresi varsa (Lieferadresse … PK Şehir) onu kullan
     for(const n of s.notes){ const m=n.match(/lie+f+e+r+a?d+r?e*s+e?:?\s+(.*?)\b(\d{5})\s+([A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß.\- ]*?)(?=\s*[(,;]|\s+[a-zçğıöşü]|$)/i);
       if(m){ s.origAddr=`${s.pk} ${s.city}`; s.street=m[1].trim().replace(/[,;]\s*$/,""); s.pk=m[2]; s.city=m[3].trim(); s.cc='de'; s.altAddr=true; break; } }
@@ -250,7 +251,17 @@ function assignVehicles(kgs, veh, avail){
   return res;
 }
 function maxTours(veh, avail){ const used=[]; veh.forEach((v,i)=>{ if(matchDrivers(used.concat(i),veh,avail)) used.push(i); }); return used.length; }
-function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH,openH,fix,bigTh,tourPen,bigPen,budgetMs}){
+/* Teslim saati adımı: [yeni saat, gecikme cezası (saat birimi; maliyette ×500 km)].
+   Nottan gelen saat esnektir (kullanıcı 9.12.2026: "saatlere tamamen uyamayız"): ±30 dk serbest, ötesi müşteri başına en fazla ~20 km'lik ceza.
+   Firma kuralındaki açılış saati (customerOpen) kesindir; esnek açılış onun altına inmez. */
+const TW_TOL=0.5, TW_KM=20, TW_RATE=40;
+function twStep(p,t,openH){ let L=0; if(openH!=null && t<openH) t=openH;
+  const op=p&&p.open; if(op!=null){ const o=p.openSoft? Math.max(op-TW_TOL, p.openHard!=null? p.openHard : -1) : op; if(t<o){ L+=0.05*(o-t); t=o; } }
+  const d=p&&p.deadline; if(d!=null){ if(p.twSoft){ const x=t-(d+TW_TOL); if(x>0) L+=Math.min(TW_KM, TW_RATE*x)/500; } else if(t>d) L+=t-d; }
+  return [t,L]; }
+/* Durak saatinden sapma (ekran uyarısı): erken/geç saat, yoksa 0 */
+function twMiss(p,arr){ if(!p) return 0; const tol=p.twSoft? TW_TOL : 1/60; if(p.deadline!=null && arr>p.deadline+tol) return arr-p.deadline; return 0; }
+function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH,openH,fix,bigTh,tourPen,bigPen,budgetMs,smallDepH}){
   // Uzak turlar (depodan 180 km'den uzak durak) için ayrı süre sınırı (kullanıcı, 19.11.2026: uzak turda 8 saat tam işletilmesin)
   const farI=pts.map((p,i)=>!!(i&&p&&p.far)), lim=r=>r.some(q=>farI[q])? Math.max(maxH,maxHFar||maxH) : maxH;
   const n=pts.length-1, K=veh.length, Kmax=maxTours(veh,avail), dep0=departH==null?5:departH;
@@ -260,7 +271,9 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
   const hrs=r=>{ if(!r.length) return 0; let s=T[0][r[0]]; for(let i=1;i<r.length;i++) s+=T[r[i-1]][r[i]]; return s+T[r[r.length-1]][0]+r.reduce((a,i)=>a+svcH[i],0); };
   const load=r=>r.reduce((s,i)=>s+kg[i],0);
   // Teslim saatini kaçırma toplamı (saat)
-  const late=r=>{ let t=dep0,prev=0,L=0; for(const i of r){ t+=T[prev][i]; if(openH!=null && t<openH) t=openH; const op=pts[i].open; if(op!=null && t<op){ L+=0.05*(op-t); t=op; } if(dl[i]!=null && t>dl[i]) L+=t-dl[i]; t+=svcH[i]; prev=i; } return L; };
+  // küçük araçlar büyüklerden sonra çıkar (app schedule: büyük önce, sonra bekleme); yük küçük araca sığıyorsa geç çıkış varsayılır (9.12.2026)
+  const smallCap=Math.max(0,...veh.filter(v=>!(bigTh>0) || v.cap<bigTh).map(v=>v.cap)), depOf=r=>(smallDepH>0 && smallCap>0 && load(r)<=smallCap)? dep0+smallDepH : dep0;
+  const late=r=>{ let t=depOf(r),prev=0,L=0; for(const i of r){ t+=T[prev][i]; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]; prev=i; } return L; };
   const twoOpt=(r)=>{ const fixed = r.length && first[r[0]]; let p=[0,...r,0], L=late(r), imp=true, g=0;
     while(imp && g++<200){ imp=false; for(let i=fixed?2:1;i<p.length-2;i++) for(let k=i+1;k<p.length-1;k++){
       const d=Ds[p[i-1]][p[k]]+Ds[p[i]][p[k+1]]-Ds[p[i-1]][p[i]]-Ds[p[k]][p[k+1]];
@@ -530,7 +543,7 @@ function parseTours(text, depots){ const m={}; tourRows(text,depots).rows.forEac
 function repair({routes,pts,T,D,veh,svcH,openH,maxH,maxHFar}){
   const lim=r=>r.some(q=>pts[q]&&pts[q].far)? Math.max(maxH,maxHFar||maxH) : maxH;
   const dist=r=>{ if(!r.length) return 0; let x=D[0][r[0]]; for(let i=1;i<r.length;i++) x+=D[r[i-1]][r[i]]; return x+D[r[r.length-1]][0]; };
-  const late=(r,dep)=>{ let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]; if(t<openH) t=openH; const op=pts[i].open; if(op!=null && t<op){ L+=0.05*(op-t); t=op; } const d=pts[i].deadline; if(d!=null && t>d) L+=t-d; t+=svcH[i]; prev=i; } return L; };
+  const late=(r,dep)=>{ let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]; prev=i; } return L; };
   const hrs=r=>{ if(!r.length) return 0; let s=T[0][r[0]]; for(let i=1;i<r.length;i++) s+=T[r[i-1]][r[i]]; return s+T[r[r.length-1]][0]+r.reduce((a,i)=>a+svcH[i],0); };
   const load=r=>r.reduce((s,i)=>s+pts[i].kg,0);
   const reorder=(r,dep)=>{ // saat sırası önce, kalan en yakın komşu
@@ -538,18 +551,18 @@ function repair({routes,pts,T,D,veh,svcH,openH,maxH,maxHFar}){
     const out=dl.slice(), left=new Set(r.filter(i=>!dl.includes(i))); let cur=out.length?out[out.length-1]:0;
     while(left.size){ let b=null,bd=Infinity; for(const j of left){ if(T[cur][j]<bd){bd=T[cur][j];b=j;} } out.push(b); left.delete(b); cur=b; }
     // saatli durakları mümkün olduğunca geriye kaydır (yol üstündeki duraklar önce)
-    return late(out,dep)<late(r,dep)? out : r; };
+    return late(out,dep)*500+dist(out) < late(r,dep)*500+dist(r)-1e-6? out : r; };
   let changed=false;
   for(let it=0; it<40; it++){
     let improved=false;
     for(const a of routes){ if(a.fixed) continue; const r2=reorder(a.stops,a.dep); if(r2!==a.stops && hrs(r2)<=Math.max(lim(r2),hrs(a.stops))){ a.stops=r2; improved=changed=true; } }
     const lateR=routes.filter(r=>!r.fixed && late(r.stops,r.dep)>1e-6);
     let best=null;
-    for(const a of lateR) for(const s of a.stops){ if(pts[s].deadline==null && a.stops.length>1) continue;
+    for(const a of lateR) for(const s of a.stops){ if(pts[s].deadline==null && pts[s].open==null && a.stops.length>1) continue;
       const ra=a.stops.filter(x=>x!==s); const base=late(a.stops,a.dep);
       for(const b of routes){ if(b===a || b.fixed || b.v<0) continue; if(load(b.stops)+pts[s].kg>veh[b.v].cap) continue; const bb=late(b.stops,b.dep);
         for(let q=0;q<=b.stops.length;q++){ const rb=b.stops.slice(); rb.splice(q,0,s); if(hrs(rb)>lim(rb)) continue;
-          const gain=(base+bb)-(late(ra,a.dep)+late(rb,b.dep)); if(gain<=1e-6) continue; const sc=gain*1000-(dist(ra)+dist(rb)-dist(a.stops)-dist(b.stops)); if(!best||sc>best.sc) best={sc,a,b,ra,rb}; } } }
+          const gain=(base+bb)-(late(ra,a.dep)+late(rb,b.dep)); if(gain<=1e-6) continue; const sc=gain*500-(dist(ra)+dist(rb)-dist(a.stops)-dist(b.stops)); if(sc<=1e-6) continue; if(!best||sc>best.sc) best={sc,a,b,ra,rb}; } } }
     if(best){ best.a.stops=best.ra; best.b.stops=best.rb; improved=changed=true; }
     if(!improved) break;
   }
@@ -557,7 +570,7 @@ function repair({routes,pts,T,D,veh,svcH,openH,maxH,maxHFar}){
 }
 /* Son düzeltme: gerçek çıkış saatiyle, teslim saatini bozmadan km'yi azalt (aynı adresteki duraklar yan yana) */
 function polish({routes,pts,T,D,svcH,openH}){
-  const late=(r,dep)=>{ let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]; if(t<openH) t=openH; const op=pts[i].open; if(op!=null && t<op){ L+=0.05*(op-t); t=op; } const d=pts[i].deadline; if(d!=null && t>d) L+=t-d; t+=svcH[i]; prev=i; } return L; };
+  const late=(r,dep)=>{ let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]; prev=i; } return L; };
   const dist=r=>{ if(!r.length) return 0; let x=D[0][r[0]]; for(let i=1;i<r.length;i++) x+=D[r[i-1]][r[i]]; return x+D[r[r.length-1]][0]; };
   for(const R of routes){ if(R.fixed || R.stops.length<3) continue;
     const depOf=q=>R.slot!=null? Math.max(R.slot, openH-T[0][q[0]]) : R.dep; const late2=q=>late(q,depOf(q));
@@ -571,7 +584,7 @@ function polish({routes,pts,T,D,svcH,openH}){
 }
 /* Sadece sıralama (kullanıcı 15.11.2026): turların içeriği ve aracı değişmez; ilk durak kuralı, teslim/açılış saatleri gözetilir */
 function resequence({routes,pts,T,D,svcH,openH}){
-  const late=(r,dep)=>{ let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]; if(t<openH) t=openH; const op=pts[i].open; if(op!=null && t<op){ L+=0.05*(op-t); t=op; } const d=pts[i].deadline; if(d!=null && t>d) L+=t-d; t+=svcH[i]; prev=i; } return L; };
+  const late=(r,dep)=>{ let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]; prev=i; } return L; };
   const dist=r=>{ if(!r.length) return 0; let x=D[0][r[0]]; for(let i=1;i<r.length;i++) x+=D[r[i-1]][r[i]]; return x+D[r[r.length-1]][0]; };
   for(const R of routes){ if(R.stops.length<2) continue;
     // aynı adres (50 m içi) blok: birlikte kalır, iç sırası korunur (kullanıcı, 19.11.2026)
@@ -640,6 +653,6 @@ function pkOutside(pt, pk, table){
   const d0=hav(pt,{lat:own[0],lng:own[1]}); if(d0<=3) return {out:false, km:d0};
   let dn=Infinity, near=null; for(const k in table){ if(k===pk) continue; const e=table[k]; if(Math.abs(e[0]-pt.lat)>0.3) continue; const d=hav(pt,{lat:e[0],lng:e[1]}); if(d<dn){ dn=d; near=k; } }
   return {out: d0>2.5*dn, km:d0, near, nearKm:dn}; }
-return {addrMatch,pkOutside,streetKey,kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,tourRows,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,decodeText,gridToRows,groupStops,hav,solve};
+return {twStep,twMiss,TW_TOL,addrMatch,pkOutside,streetKey,kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,tourRows,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,decodeText,gridToRows,groupStops,hav,solve};
 })();
 if(typeof module!=='undefined') module.exports=Core;
