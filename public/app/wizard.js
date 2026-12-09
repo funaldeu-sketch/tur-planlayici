@@ -50,8 +50,9 @@
   async function toursFromGrid(grid) {
     const found = await TourSuggest.fromGrid(grid, data.depots); let added = 0;
     for (const e of found) { const cur = data.tours.find(t => norm(t.tour) === norm(e.tour));
-      if (cur) { cur.n = e.n; cur.sug = e.sug; if (!cur.depot && cur.sug) cur.depot = cur.sug; }
-      else { data.tours.push({ tour: e.tour, depot: e.sug, fixed: false, n: e.n, sug: e.sug }); added++; } }
+      const sug = e.dep ? '' : e.sug;  // dosyada yazan depo öneri değil
+      if (cur) { cur.n = e.n; cur.sug = sug; if (e.dep) cur.depot = e.dep; else if (!cur.depot && sug) cur.depot = sug; }
+      else { data.tours.push({ tour: e.tour, depot: e.dep || sug, fixed: false, n: e.n, sug }); added++; } }
     data.tours.sort((a, b) => a.tour.localeCompare(b.tour, 'de'));
     return added; }
   const readFile = f => TourSuggest.readFile(f);

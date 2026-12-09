@@ -90,6 +90,20 @@ const PLZ = path.join(__dirname, '..', '..', 'public', 'app', 'plz', 'de.json');
     for (const t of ['OST 9', 'LEER 1']) { await p.locator('#tourRows tr', { hasText: t }).locator('button').click(); await p.waitForTimeout(200); }
     assert.strictEqual(await p.locator('#tourCount').innerText(), '4');
 
+    // 4c) yalnız Tour + Depot sütunlu liste (Excel): depo dosyadan; mevcut tur dosyadaki depoya geçer; bilinmeyen depo uyarısı
+    { const XLSX = require('xlsx'); const ws = XLSX.utils.aoa_to_sheet([['Tour', 'Depot'], ['BİELEFELD', 'SÜD'], ['TOUR A', 'NORD'], ['Amsterdam_Utrecht', 'HOLLANDA']]);
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Touren'); const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      await p.setInputFiles('#tourFile', { name: 'touren.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: buf }); await p.waitForTimeout(600); }
+    { const m = await p.locator('#tourFileMsg').innerText();
+      assert.match(m, /2 neue Touren übernommen/); assert.match(m, /Bei 1 Tour wurde das Depot laut Datei geändert/); assert.match(m, /HOLLANDA/); assert.doesNotMatch(m, /keine Adresse/); assert.doesNotMatch(m, /Spalte/); }
+    assert.match(await list(), /BİELEFELD\tSÜD/); assert.match(await list(), /TOUR A\tNORD/); assert.match(await list(), /Amsterdam_Utrecht\tNORD/);
+    // aynı liste metin (sekmeli) olarak: hepsi zaten listede
+    await p.setInputFiles('#tourFile', { name: 'touren.txt', mimeType: 'text/plain', buffer: Buffer.from('Tour\tDepot\nBİELEFELD\tSÜD\nTOUR A\tNORD\n') }); await p.waitForTimeout(600);
+    assert.match(await p.locator('#tourFileMsg').innerText(), /Alle 2 Touren/);
+    for (const t of ['BİELEFELD', 'Amsterdam_Utrecht']) { await p.locator('#tourRows tr', { hasText: t }).locator('button').click(); await p.waitForTimeout(200); }
+    await p.locator('#tourRows tr', { hasText: 'TOUR A' }).locator('select').selectOption('SÜD'); await p.waitForTimeout(200);
+    assert.strictEqual(await p.locator('#tourCount').innerText(), '4'); assert.match(await list(), /TOUR A\tSÜD/);
+
     // 5) anlaşılamayan satır tablo düzenlemesinde silinmez
     await p.evaluate(() => { document.getElementById('tourTextBox').open = true; });
     await p.fill('#tourList', (await list()) + '\nkaputt'); await p.click('#tourSave'); await p.waitForTimeout(200);
