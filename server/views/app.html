@@ -178,7 +178,7 @@
             <tbody id="stopRows"></tbody>
           </table>
         </div>
-        <p class="hint" style="margin:0">Konum yanlışsa haritada iğneyi doğru yere sürükleyin; konum yoksa "Haritada yerini seç"e basıp haritaya tıklayın. Program bunu o müşteri için hatırlar.</p>
+        <p class="hint" style="margin:0">Konum yanlışsa ya da bulunamadıysa "Adresi düzelt"e basın: adresi düzeltip yeniden arayın ya da Google Maps linki yapıştırın. Program bunu o müşteri için hatırlar.</p>
       </section>
 
     <section class="box" id="report">
@@ -388,6 +388,12 @@
           <p class="hint" style="margin:8px 0 6px">Her satır: <span class="mono">Gün: şehir, tur ya da müşteri, …</span>. Şehir, CRM turu veya müşteri adı başka bir günün listesinde olup o günün listesinde olmayan duraklar işaretlenir.</p>
           <textarea id="weekList" rows="8" spellcheck="false" style="width:100%;font-family:var(--mono);font-size:12px"></textarea>
           <div class="row" style="margin-top:6px"><button id="weekReset" type="button">Varsayılana dön</button></div>
+        </details>
+        <details id="locBox">
+          <summary>Kayıtlı adres düzeltmeleri (<span id="locCount">0</span>)</summary>
+          <p class="hint" style="margin:8px 0 6px">Durak listesinde "Adresi düzelt" ile kaydedilen konumlar. Firmadaki herkes için geçerlidir; müşteri numarasıyla (yoksa ad ve posta koduyla) eşleşir. ERP'deki adres değişirse düzeltme kullanılmaz.</p>
+          <input id="locQ" type="search" style="width:100%;max-width:320px;margin-bottom:6px" autocomplete="off">
+          <div class="scroll" style="max-height:360px"><table><thead><tr><th>Müşteri</th><th>Düzeltilmiş adres / konum</th><th>Kaynak</th><th>Tarih</th><th></th></tr></thead><tbody id="locRows"></tbody></table></div>
         </details>
         <details data-ft="drive" hidden>
           <summary>Drive bağlantısı (özlük tablosu)</summary>

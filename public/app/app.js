@@ -54,6 +54,32 @@ $('addDepot').onclick=()=>{ const dp=DE_UI?'DEPOT ':'DEPO '; let n=depots.length
 
 /* ---------- genel ayarlar ---------- */
 let geo=LS.get('tp_geo',{}), manual=LS.get('tp_manual',{});
+/* Müşteri konum düzeltmeleri (kullanıcı 10.12.2026): firma genelinde, müşteri başına (sunucuda customer_locations; örnek veride tp_locs_demo).
+   Anahtar müşteri no, yoksa ad + posta kodu; depo anahtarda yok. ERP adresi sonradan değişirse düzeltme uygulanmaz. */
+const LOC_DEMO=!!LS.get('tp_demo',false);
+let LOCS=new Map((LOC_DEMO? LS.get('tp_locs_demo',[]) : (BOOT.locs||[])).map(l=>[l.key,l]));
+// aynı müşteri no ile birden çok teslim adresi (şube) olabilir: anahtarda ERP'deki posta kodu da var (tester bulgusu PR 59)
+const locKey=s=>{ const o=s.orig||s, pk=N(String(o.pk||'').replace(/\s+/g,'')); return String(s.cust||'').trim()? 'c|'+N(s.cust)+'|'+pk : 'n|'+N(s.name)+'|'+pk; };
+const sameOrig=(a,b)=>!!a && !!b && N(a.street||'')===N(b.street||'') && N(String(a.pk||'').replace(/\s+/g,''))===N(String(b.pk||'').replace(/\s+/g,''));
+async function saveLoc(rec){
+  if(LOC_DEMO){ LOCS.set(rec.key,{...rec, at:new Date().toISOString()}); LS.set('tp_locs_demo',[...LOCS.values()]); return LOCS.get(rec.key); }
+  const r=await fetch('/api/konum',{method:'PUT',headers:{'Content-Type':'application/json','X-Requested-With':'app'},body:JSON.stringify(rec)});
+  if(r.status===401){ location.href='/anmelden'; throw new Error('401'); } if(!r.ok) throw new Error(f_('Kaydedilemedi ({0}). Tekrar deneyin.',r.status));
+  const out=await r.json(); LOCS.set(out.key,out); return out; }
+async function delLoc(key){
+  if(LOC_DEMO){ LOCS.delete(key); LS.set('tp_locs_demo',[...LOCS.values()]); return; }
+  const r=await fetch('/api/konum',{method:'DELETE',headers:{'Content-Type':'application/json','X-Requested-With':'app'},body:JSON.stringify({key})});
+  if(!r.ok) throw new Error(f_('Kaydedilemedi ({0}). Tekrar deneyin.',r.status)); LOCS.delete(key); }
+/* dosya okunduktan sonra: kayıtlı düzeltme varsa konum oradan; eski elle konumlar (tp_manual, depo anahtarlı) yeni kayda taşınır */
+function applyLocs(){
+  const moved=[];
+  stops.forEach(s=>{ s.orig={street:s.street, pk:s.pk, city:s.city}; s.fix=null; s.locStale=null; const L=LOCS.get(locKey(s));
+    if(L){ if(sameOrig(L.orig,s.orig)){ s.lat=L.lat; s.lng=L.lng; s.geo='manuel'; s.fix=L; } else s.locStale=L; }
+    else if(manual[s.key]){ const m=manual[s.key]; s.lat=m.lat; s.lng=m.lng; s.geo='manuel'; moved.push(s); } });
+  moved.forEach(s=>{ const k=s.key; saveLoc({key:locKey(s), name:s.name, orig:s.orig, street:s.street, pk:s.pk, city:s.city, cc:s.cc, lat:s.lat, lng:s.lng, src:'karte'})
+    .then(L=>{ s.fix=L; delete manual[k]; LS.set('tp_manual',manual); renderLocs(); }).catch(e=>console.warn('Konum taşınamadı', e)); }); }
+function setStopLoc(key, L){ stops.forEach(x=>{ if(locKey(x)!==key || (L && !sameOrig(L.orig, x.orig||x))) return; x.locStale=null;
+  if(L){ x.lat=L.lat; x.lng=L.lng; x.geo='manuel'; x.fix=L; } else { x.lat=x.lng=undefined; x.geo=''; x.fix=null; } }); }
 let stops=[], plan=null, map, layer, busy=false, lastGrid=null, lastDetect=null;
 const st=LS.get('tp_settings',{});
 if(st.depart) $('depart').value=st.depart; /* yol süresi payı araç sınıfına göre (Geotab ölçümü, kullanıcı 10.12.2026); v7 öncesi firmalar yeni varsayılanlara geçer */ if(st.v>=7 && Array.isArray(st.drivePcts)) st.drivePcts.forEach((x,i)=>{ if($('dp'+i) && x!=null && x!=='') $('dp'+i).value=x; }); if(st.v>=5){ if(st.svc!=null) $('svc').value=st.svc; if(st.svcKg!=null) $('svcKg').value=st.svcKg; } if(st.v>=3 && st.v<6 && String(st.bigTh)==='3500') st.bigTh='2800'; // kullanıcı kararı: 2,8 t ve üstü büyük araç
@@ -435,7 +461,7 @@ function readOrders(silent){
     lastRows=rows; remindCheck(rows); if(!restoringDay && LS.get(PLAN_KEY,null)){ LS.del(PLAN_KEY); LS.del(MAT_KEY); }
     if(src!=='manual' && lastGrid){ try{ const day={date:$('date').value,src,grid:lastGrid}; if(JSON.stringify(day).length<1.5e6) LS.set('tp_day_grid',day); }catch(e){} }
     stops=Core.groupStops(rows,{tours:tourMap,fixed:fixedSet,exZero:$('exZero').checked,planned:plannedKeys(),weekday:wd});
-    stops.forEach(s=>{ if(manual[s.key]){ s.lat=manual[s.key].lat; s.lng=manual[s.key].lng; s.geo='manuel'; } });
+    applyLocs();
     { const rm=removedKeys(); stops.forEach(s=>{ if(rm.has(s.key)){ s.removed=true; s.include=false; } }); }
     weekCheck(); renderStops(); plan=null; renderPlan();
     const inc=stops.filter(s=>s.include), unk=[...new Set(stops.filter(s=>s.unknown && String(s.tur||'').trim()).map(s=>s.tur))];
@@ -561,15 +587,81 @@ function depotCell(td, s){
   if(!s.depo){ if(s.unknown) td.textContent=t_('en yakın depo'); return; }
   const a=document.createElement('span'); a.textContent=s.depo; a.setAttribute('data-noi18n',''); td.appendChild(a);
   if(sl){ const b=document.createElement('span'); b.className='dsrc'+(s.depoSrc==='kunde'?' fix':''); b.textContent=' '+t_(sl); td.appendChild(b); } }
+/* "Adresi düzelt" paneli (kullanıcı 10.12.2026; haritada iğne sürükleme yok):
+   1) sokak/no + posta kodu + şehir yazılıp yeniden aranır, 2) Google Maps linki ya da koordinat yapıştırılır. */
+let fixOpen=null;
+const GEO_TXT={ok:'Adres bulundu.', sokak:'Sokak bulundu, ev numarası bulunamadı (nokta sokak ortasında olabilir).', 'şüpheli':'Adres tam eşleşmedi, sonucu kontrol edin.', PK:'Yalnız posta kodu bölgesi bulundu.', 'şehir':'Yalnız şehir bulundu.', 'kayıt':'Adres bulundu.'};
+function pkCenter(cc,pk){ const T=PLZ[cc]; if(!T) return null; const k=cc==='nl'? String(pk||'').replace(/\s+/g,'').slice(0,4) : String(pk||'').replace(/\s+/g,''); const e=T[k]; return e? {lat:e[0],lng:e[1]} : null; }
+function fixPanel(s){
+  const w=document.createElement('div'); w.className='fix-panel'; const F=s.fix&&s.fix.src==='adresse'? s.fix : s;
+  w.innerHTML=`<div class="fix-head"><b data-noi18n></b> <span class="hint">Konum yanlışsa iki yoldan biriyle düzeltin. Düzeltme bu müşteri için firma genelinde saklanır ve sonraki dosyalarda da kullanılır.</span></div>
+    <div class="fix-way"><div class="fix-t">1) Adresi düzeltip yeniden arayın</div><div class="row">
+      <div class="field" style="flex:2 1 220px"><span class="label">Sokak ve no</span><input data-f="street" autocomplete="off"></div>
+      <div class="field" style="flex:0 0 110px"><span class="label">Posta kodu</span><input data-f="pk" autocomplete="off"></div>
+      <div class="field" style="flex:1 1 140px"><span class="label">Şehir</span><input data-f="city" autocomplete="off"></div>
+      <button type="button" class="btn sm" data-search>Ara</button></div></div>
+    <div class="fix-way"><div class="fix-t">2) ya da Google Maps linki veya koordinat yapıştırın</div><div class="row">
+      <input data-f="link" style="flex:1 1 300px" autocomplete="off"><button type="button" class="btn sm" data-read>Oku</button></div>
+      <div class="hint">Google Maps'te müşterinin yerine dokunun, "Paylaş" ile linki kopyalayın ya da görünen koordinatları kopyalayın.</div></div>
+    <div class="fix-res" aria-live="polite"></div>
+    <div class="row fix-act"><button type="button" class="btn sm primary" data-ok disabled>Bu konumu kaydet</button><button type="button" class="btn sm ghost" data-close>Kapat</button>${s.fix?'<button type="button" class="btn sm ghost" data-del>Kayıtlı düzeltmeyi sil</button>':''}</div>`;
+  w.querySelector('b').textContent=s.name;
+  const $f=k=>w.querySelector(`[data-f=${k}]`), res=w.querySelector('.fix-res'), ok=w.querySelector('[data-ok]');
+  $f('street').value=F.street||''; $f('pk').value=F.pk||''; $f('city').value=F.city||''; $f('link').placeholder='https://maps.app.goo.gl/…  ·  50.93752, 6.96012';
+  let cand=null;
+  const show=(c,msg,bad)=>{ cand=c; ok.disabled=!c; res.textContent=''; res.className='fix-res '+(bad?'bad':c?'ok':'');
+    const line=document.createElement('div'); line.textContent=msg; res.appendChild(line);
+    if(!c) return;
+    const info=[]; if(s.lat!=null && s.geo!=='yok') info.push(f_('Önceki konuma uzaklık: {0} km', fmt(Core.hav(s,c),1)));
+    const pc=pkCenter(s.cc, c.pk||s.pk), lim=s.cc==='de'?15:20;
+    if(pc){ const d=Core.hav(pc,c); if(d>lim){ const wv=document.createElement('div'); wv.className='bad'; wv.textContent=f_('Konum {0} posta kodu bölgesinden {1} km uzakta. Lütfen kontrol edin.', c.pk||s.pk, fmt(d,0)); res.appendChild(wv); } }
+    const i2=document.createElement('div'); i2.className='hint'; i2.textContent=info.join(' · '); const a=document.createElement('a'); a.href=`https://www.google.com/maps?q=${c.lat.toFixed(6)},${c.lng.toFixed(6)}`; a.target='_blank'; a.rel='noopener noreferrer'; a.textContent=t_("Google Maps'te kontrol et");
+    if(info.length) i2.append(' · '); i2.appendChild(a); res.appendChild(i2); };
+  w.querySelector('[data-search]').onclick=async()=>{ const q={name:s.name, cc:s.cc, street:$f('street').value.trim(), pk:$f('pk').value.trim(), city:$f('city').value.trim(), altAddr:true};
+    if(!q.pk && !q.city){ show(null, t_('Posta kodu ya da şehir girin.'), true); return; }
+    show(null, t_('Aranıyor…')); await loadPlz(q.cc);
+    let r=null; try{ r=await geocodeStop(q, false); }catch(e){ show(null, t_('Adres servisi şu an yanıt vermiyor. Google Maps linki ya da koordinat yapıştırın.'), true); return; }
+    if(!r){ show(null, t_('Adres bulunamadı. Yazımı kontrol edin ya da Google Maps linki yapıştırın.'), true); return; }
+    const lv=r.level==='adres'? 'ok' : r.level;
+    show({lat:r.lat, lng:r.lng, src:'adresse', street:q.street, pk:q.pk, city:q.city}, t_(GEO_TXT[lv]||GEO_TXT.ok), lv!=='ok'&&lv!=='kayıt'); };
+  w.querySelector('[data-read]').onclick=async()=>{ const txt=$f('link').value.trim(); let L=Core.parseLoc(txt);
+    if(L && L.short){ show(null, t_('Link çözülüyor…'));
+      try{ const r=await fetch('/api/konum/link',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'app'},body:JSON.stringify({url:txt})}); L=r.ok? Core.parseLoc((await r.json()).url) : null; }catch(e){ L=null; } }
+    if(!L || L.short){ show(null, t_('Linkte ya da metinde koordinat bulunamadı. Google Maps\'te yere dokunun ve görünen koordinatları (ör. 50.93752, 6.96012) kopyalayın.'), true); return; }
+    show({lat:L.lat, lng:L.lng, src:'link', street:s.orig?s.orig.street:s.street, pk:s.orig?s.orig.pk:s.pk, city:s.orig?s.orig.city:s.city}, t_('Konum okundu.')); };
+  $f('link').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); w.querySelector('[data-read]').click(); } });
+  ['street','pk','city'].forEach(k=>$f(k).addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); w.querySelector('[data-search]').click(); } }));
+  ok.onclick=async()=>{ if(!cand) return; ok.disabled=true; const key=locKey(s);
+    try{ const L=await saveLoc({key, name:s.name, orig:s.orig||{street:s.street,pk:s.pk,city:s.city}, street:cand.street||'', pk:cand.pk||'', city:cand.city||'', cc:s.cc, lat:cand.lat, lng:cand.lng, src:cand.src});
+      setStopLoc(key, L); fixOpen=null; renderStops(); renderLocs(); if(map) drawMap();
+      status(f_('{0}: konum kaydedildi. Bu müşteri sonraki dosyalarda da bu konumla gelir.', s.name)+(plan? ' '+t_('Rotayı güncellemek için yeniden planlayın.') : ''), null, 'ok');
+    }catch(e){ ok.disabled=false; show(cand, e.message, true); } };
+  w.querySelector('[data-close]').onclick=()=>{ fixOpen=null; renderStops(); };
+  const del=w.querySelector('[data-del]'); if(del) del.onclick=async()=>{ const key=locKey(s);
+    try{ await delLoc(key); setStopLoc(key, null); fixOpen=null; renderStops(); renderLocs(); if(map) drawMap(); status(f_('{0}: kayıtlı düzeltme silindi; konum bir sonraki planlamada adresten bulunur.', s.name), null, 'ok'); }catch(e){ show(null, e.message, true); } };
+  return w; }
+/* Ayarlar → Kayıtlı adres düzeltmeleri */
+function renderLocs(){ const box=$('locRows'); if(!box) return; const q=N(($('locQ')||{}).value||'');
+  const all=[...LOCS.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')), list=all.filter(l=>!q || N(l.name+' '+l.pk+' '+l.city+' '+l.street+' '+l.key).includes(q));
+  $('locCount').textContent=all.length; box.textContent='';
+  if(!list.length){ const tr=document.createElement('tr'); const td=document.createElement('td'); td.colSpan=5; td.className='hint'; td.textContent=t_(all.length? 'Aramaya uyan kayıt yok.' : 'Henüz kayıtlı adres düzeltmesi yok. Durak listesinde "Adresi düzelt" ile eklenir.'); tr.appendChild(td); box.appendChild(tr); return; }
+  const SRC_T={adresse:'Adres', link:'Link / koordinat', karte:'Harita (eski)'};
+  list.slice(0,500).forEach(l=>{ const tr=document.createElement('tr');
+    const cells=[l.name+(l.key.startsWith('c|')? ' · '+l.key.slice(2) : ''), [l.street,[l.pk,l.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')+` (${l.lat.toFixed(5)}, ${l.lng.toFixed(5)})`, null, l.at? new Date(l.at).toLocaleDateString('de-DE') : ''];
+    cells.forEach((c,i)=>{ const td=document.createElement('td'); if(i===2) td.textContent=t_(SRC_T[l.src]||l.src); else { td.textContent=c; td.setAttribute('data-noi18n',''); } tr.appendChild(td); });
+    const td=document.createElement('td'); const b=document.createElement('button'); b.type='button'; b.className='ghost'; b.textContent=t_('Sil'); b.title=t_('Kayıtlı düzeltmeyi sil');
+    b.onclick=async()=>{ try{ await delLoc(l.key); setStopLoc(l.key,null); renderLocs(); renderStops(); }catch(e){ status(e.message,null,'err'); } }; td.appendChild(b); tr.appendChild(td); box.appendChild(tr); });
+}
 function renderStops(){ try{ erpVis(); }catch(e){}
   try{ weekCheck(); }catch(e){}
   const tb=$('stopRows'); tb.innerHTML='';
   const inc=stops.filter(s=>s.include);
   $('stopSum').textContent=`· ${inc.length}/${stops.length} durak · ${fmt(inc.reduce((a,s)=>a+s.kg,0))} kg`;
   tb.closest('table').classList.toggle('no-erp', !stops.some(s=>String(s.tur||'').trim()));
+  const shown=new Set();
   stops.forEach((s,i)=>{
     const tr=document.createElement('tr'); if(!s.include) tr.className='off';
-    tr.innerHTML=`<td><input type="checkbox" id="inc${i}"></td><td><div class="nm"></div><div class="hint nt"></div></td><td class="loc"></td><td class="tr hint"></td><td class="dp mono"></td><td class="num">${fmt(s.kg,1)}</td><td class="stt"></td><td class="geo-cell"><button type="button" class="btn sm show-pin"></button><details class="ll-box"><summary>Koordinat</summary><input class="ll" id="ll${i}" placeholder="enlem, boylam"></details></td>`;
+    tr.innerHTML=`<td><input type="checkbox" id="inc${i}"></td><td><div class="nm"></div><div class="hint nt"></div></td><td class="loc"></td><td class="tr hint"></td><td class="dp mono"></td><td class="num">${fmt(s.kg,1)}</td><td class="stt"></td><td class="geo-cell"><button type="button" class="btn sm show-pin"></button> <button type="button" class="btn sm fix-btn">Adresi düzelt</button></td>`;
     tr.querySelector('.nm').textContent=s.name; tr.querySelector('.nt').textContent=s.notes.join(' · '); ['.nm','.nt','.loc','.tr'].forEach(q=>tr.querySelector(q).setAttribute('data-noi18n',''));
     tr.querySelector('.loc').textContent=`${s.pk} ${s.city}${s.cc!=='de'?' ('+s.cc.toUpperCase()+')':''}`;
     tr.querySelector('.tr').textContent=s.tur;
@@ -578,15 +670,16 @@ function renderStops(){ try{ erpVis(); }catch(e){}
     if(s.unknown && String(s.tur||'').trim() && Object.keys(tourMap||{}).length) tags.push(['first','Tur listede yok']);
     if(s.issues&&s.issues.length) tags.push(['bad','Adres: '+s.issues.map(x=>x.text).join(', ')]);
     if(s.removed) tags.push(['ex','Plandan çıkarıldı']); if(s.reason) tags.push(['ex',s.reason]); if(s.first) tags.push(['first','İlk durak']); if(s.offDay) tags.push(['bad','Tur günü değil (normal günü: '+s.offDay+')']); if(s.noteInfo&&s.noteInfo.length) tags.push(['first',f_('Not: {0}',s.noteInfo.map(t_).join(', '))]); else { if(s.deadline!=null) tags.push(['first','En geç '+clock(s.deadline)]); if(s.open!=null) tags.push(['first','Açılış '+clock(s.open)]); } if(s.svcMin!=null) tags.push(['','Durak süresi '+s.svcMin+' dk']); if(s.noteIgnored&&s.noteIgnored.length) tags.push(['','Ödeme notu: planlamada yok sayıldı']); if(s.altAddr) tags.push(['first','Teslim adresi nottan: '+s.pk+' '+s.city]); if(s.fixed && s.include) tags.push(['','Sabit tur']);
-    if(s.geo==='yok') tags.push(['bad','Konum yok']); else if(s.geo==='manuel') tags.push(['','Manuel konum']); else if(s.geo==='şehir') tags.push(['bad','Şehir merkezi (adres bulunamadı)']); else if(s.geo==='PK') tags.push(['first','Posta kodu merkezi (adres bulunamadı)']); else if(s.geo==='sokak') tags.push(['first','Ev numarası bulunamadı, konumu kontrol edin']); else if(s.geo==='şüpheli') tags.push(['bad','Adres tam eşleşmedi, konumu kontrol edin']); else if(s.geo==='kayıt') tags.push(['','Kayıtlı konum']);
+    if(s.geo==='yok') tags.push(['bad','Konum yok']); else if(s.geo==='manuel') tags.push(['', s.fix && s.fix.src==='adresse' && (s.fix.street||s.fix.pk)? f_('Düzeltilmiş adres: {0}', [s.fix.street, [s.fix.pk, s.fix.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')) : t_('Düzeltilmiş konum')]); else if(s.geo==='şehir') tags.push(['bad','Şehir merkezi (adres bulunamadı)']); else if(s.geo==='PK') tags.push(['first','Posta kodu merkezi (adres bulunamadı)']); else if(s.geo==='sokak') tags.push(['first','Ev numarası bulunamadı, konumu kontrol edin']); else if(s.geo==='şüpheli') tags.push(['bad','Adres tam eşleşmedi, konumu kontrol edin']); else if(s.geo==='kayıt') tags.push(['','Kayıtlı konum']);
+    if(s.locStale) tags.push(['bad','ERP adresi değişti: kayıtlı konum düzeltmesi kullanılmadı']);
     tags.forEach(([c,t])=>{ const sp=document.createElement('span'); sp.className='tag '+c; sp.textContent=t; stt.appendChild(sp); stt.append(' '); });
     const cb=tr.querySelector('#inc'+i); cb.checked=s.include; cb.onchange=()=>{ s.include=cb.checked; if(cb.checked && s.removed){ s.removed=false; saveRemoved(); } renderStops(); if(!busy) $('planBtn').disabled=!planReady(); };
-    const ll=tr.querySelector('#ll'+i); if(s.lat!=null) ll.value=`${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`;
-    const sp=tr.querySelector('.show-pin'); if(s.lat==null && s.geo!=='yok') sp.hidden=true;  // henüz adres aranmadı (planlarken bulunur)
-    sp.textContent= s.lat!=null? t_('Haritada göster') : t_('Haritada yerini seç'); sp.onclick=()=>focusStop(s);
-    ll.onchange=()=>{ const m=ll.value.match(/(-?\d+[.,]\d+)\s*[,; ]\s*(-?\d+[.,]\d+)/); if(!m){ if(!ll.value.trim()){ delete manual[s.key]; LS.set('tp_manual',manual); s.lat=s.lng=undefined; s.geo=''; } return; }
-      s.lat=parseFloat(m[1].replace(',','.')); s.lng=parseFloat(m[2].replace(',','.')); s.geo='manuel'; manual[s.key]={lat:s.lat,lng:s.lng}; LS.set('tp_manual',manual); renderStops(); };
+    const sp=tr.querySelector('.show-pin'); sp.hidden=s.lat==null; sp.textContent=t_('Haritada göster'); sp.onclick=()=>focusStop(s);
+    const fb=tr.querySelector('.fix-btn'), k=locKey(s), unsure=['yok','şehir','PK','sokak','şüpheli'].includes(s.geo) || !!s.locStale;
+    fb.classList.toggle('warn', unsure); fb.setAttribute('aria-expanded', fixOpen===k);
+    fb.onclick=()=>{ fixOpen= fixOpen===k? null : k; renderStops(); };
     tb.appendChild(tr);
+    if(fixOpen===k && !shown.has(k)){ shown.add(k); const pr=document.createElement('tr'); pr.className='fix-tr'; const td=document.createElement('td'); td.colSpan=8; td.appendChild(fixPanel(s)); pr.appendChild(td); tb.appendChild(pr); }
   });
 }
 
@@ -897,7 +990,9 @@ function hhmm(startStr, addH){ const [h,m]=(startStr||'05:00').split(':').map(Nu
 const durStr=h=>f_('{0} sa {1} dk', Math.floor(h), String(Math.round((h%1)*60)).padStart(2,'0'));
 function etas(r){ return routeTimes(r,r.g.svc,plan.openH); }
 const fc=h=>{ const d=Math.floor(h/24); return clock(h-24*d)+(d?' (+'+d+')':''); };
-function gaddr(p){ const c=Core.COUNTRY_NAME[p.cc]||p.country; return p.street? `${p.street}, ${p.pk} ${p.city}, ${c}` : `${p.name}, ${p.pk} ${p.city}, ${c}`; }
+/* düzeltilmiş konumlu müşteri Google Maps rotasına koordinatla girer (ERP adresi yanlış yere götürmesin) */
+const fixAddr=p=>p.fix && p.fix.src==='adresse'? {...p, street:p.fix.street||p.street, pk:p.fix.pk||p.pk, city:p.fix.city||p.city} : p;
+function gaddr(p){ if(p.geo==='manuel' && p.lat!=null) return `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`; const c=Core.COUNTRY_NAME[p.cc]||p.country; return p.street? `${p.street}, ${p.pk} ${p.city}, ${c}` : `${p.name}, ${p.pk} ${p.city}, ${c}`; }
 function mapsLinks(r){
   const dep=r.g.depot.addr; const seq=[dep,...r.stops.map(k=>gaddr(r.g.pts[k])),dep]; const links=[];
   for(let i=0;i<seq.length-1;i+=10){ const part=seq.slice(i,Math.min(i+11,seq.length)); const wp=part.slice(1,-1);
@@ -910,7 +1005,7 @@ function driverText(r){
   const NA=t_('ATANMADI');
   let t=f_('TUR {0} — {1} deposu — {2}', r.label+(r.name?' ('+r.name+')':''), r.g.depot.key, d)+'\n'+f_('Araç: {0} · Şoför: {1}', v?v.plate:NA, r.driver||NA)+(r.second?' · '+f_('2. SEFER (Tur {0} dönüşünden sonra)', r.second.label):'')+'\n'+f_('Çıkış: {0} {1} depo', fc(e.dep), r.g.depot.key)+'\n';
   const hedef=kg=>kg<=150?8:kg<=600?12:kg<=1500?20:25; // şoför hedef boşaltma süresi (dk)
-  r.stops.forEach((k,j)=>{ const p=r.g.pts[k]; t+=`${j+1}) ~${fc(e.arr[j])}  [${f_('hedef {0} dk', hedef(p.kg))}]  ${p.name} — ${p.pk} ${p.city}${p.cc!=='de'?' ('+p.cc.toUpperCase()+')':''} — ${fmt(p.kg,1)} kg — ${f_('Belge: {0}', p.belge.join(', '))}${p.notes.length?'\n   '+f_('NOT: {0}', p.notes.join(' / ')):''}\n`; });
+  r.stops.forEach((k,j)=>{ const p=r.g.pts[k]; t+=`${j+1}) ~${fc(e.arr[j])}  [${f_('hedef {0} dk', hedef(p.kg))}]  ${p.name} — ${fixAddr(p).pk} ${fixAddr(p).city}${p.cc!=='de'?' ('+p.cc.toUpperCase()+')':''} — ${fmt(p.kg,1)} kg — ${f_('Belge: {0}', p.belge.join(', '))}${p.notes.length?'\n   '+f_('NOT: {0}', p.notes.join(' / ')):''}\n`; });
   t+=f_('Dönüş: ~{0} · {1} km · {2} kg', fc(e.back), fmt(r.km), fmt(r.kg))+'\n'+f_('Rota: {0}', mapsLinks(r).join('\n'))+'\n';
   return t;
 }
@@ -919,7 +1014,7 @@ function driverText(r){
 function tourSheet(r){
   const v=vehOf(r), e=etas(r), d=plan.date? plan.date.split('-').reverse().join('.') : '', NA=t_('ATANMADI');
   const rows=r.stops.map((k,j)=>{ const p=r.g.pts[k];
-    return `<tr><td>${j+1}</td><td>${esc(fc(e.arr[j]))}${p.deadline!=null?`<br><small>${esc(f_('en geç {0}',clock(p.deadline)))}</small>`:''}</td><td><b>${esc(p.name)}</b>${p.cust?` <small>${esc(p.cust)}</small>`:''}</td><td>${esc([p.street,`${p.pk} ${p.city}`].filter(Boolean).join(', '))}${p.cc!=='de'?' ('+esc(p.cc.toUpperCase())+')':''}</td><td class="n">${esc(fmt(p.kg,1))}</td><td>${esc(p.belge.join(', '))}</td><td>${esc(p.notes.join(' / '))}</td><td class="ok"></td></tr>`; }).join('');
+    return `<tr><td>${j+1}</td><td>${esc(fc(e.arr[j]))}${p.deadline!=null?`<br><small>${esc(f_('en geç {0}',clock(p.deadline)))}</small>`:''}</td><td><b>${esc(p.name)}</b>${p.cust?` <small>${esc(p.cust)}</small>`:''}</td><td>${esc((a=>[a.street,`${a.pk} ${a.city}`].filter(Boolean).join(', '))(fixAddr(p)))}${p.cc!=='de'?' ('+esc(p.cc.toUpperCase())+')':''}</td><td class="n">${esc(fmt(p.kg,1))}</td><td>${esc(p.belge.join(', '))}</td><td>${esc(p.notes.join(' / '))}</td><td class="ok"></td></tr>`; }).join('');
   const H=[t_('Sıra'),t_('Varış'),t_('Müşteri'),t_('Adres'),'kg',t_('Belge'),t_('Not'),'✓'];
   return `<section><h1>${esc(tourTitle(r))} · ${esc(d)}</h1><p>${esc(f_('Araç: {0} · Şoför: {1}', v?v.plate:NA, r.driver||NA))} · ${esc(f_('Çıkış: {0} {1} depo', fc(e.dep), r.g.depot.key))} · ${esc(f_('Dönüş: ~{0} · {1} km · {2} kg', fc(e.back), fmt(r.km), fmt(r.kg)))}</p>
 ${routeProblem(r)?`<p class="warn">${esc(f_('Dikkat: {0}', routeProblem(r)))}</p>`:''}<table><thead><tr>${H.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></section>`;
@@ -983,7 +1078,7 @@ function restorePlan(){ try{
   const mat=LS.get(MAT_KEY,null); if(!mat || mat.date!==sp.date || !mat.groups || mat.groups.length!==sp.groups.length) return false;
   const byKey=new Map(stops.map(s=>[s.key,s])), groups=[];
   for(let gi=0; gi<sp.groups.length; gi++){ const sg=sp.groups[gi], mg=mat.groups[gi];
-    const pts=[sg.dp]; for(let i=1;i<sg.pts.length;i++){ const q=sg.pts[i], s=q && byKey.get(q.key); if(!s || (q.geo==='manuel' && !manual[s.key])) return false; if(manual[s.key]) Object.assign(s,{depo:q.depo, autoDepo:q.autoDepo, depoSrc:q.depoSrc, far:q.far}); else Object.assign(s,q); pts.push(s); }  // elle konum (iğne sürükleme) her zaman kazanır
+    const pts=[sg.dp]; for(let i=1;i<sg.pts.length;i++){ const q=sg.pts[i], s=q && byKey.get(q.key); if(!s || (q.geo==='manuel') !== (s.geo==='manuel') || (s.geo==='manuel' && (s.lat!==q.lat || s.lng!==q.lng))) return false; if(s.geo==='manuel') Object.assign(s,{depo:q.depo, autoDepo:q.autoDepo, depoSrc:q.depoSrc, far:q.far}); else Object.assign(s,q); pts.push(s); }  // kayıtlı konum düzeltmesi her zaman kazanır; değiştiyse plan yeniden hesaplanır
     const veh=sg.veh.map(pl=>fleet.find(v=>N(v.plate)===N(pl))); if(veh.some(v=>!v)) return false;
     const d=depotByKey(sg.depot.key), grp={depot:d? d : sg.depot, dp:sg.dp, pts, veh, svc:sg.svc, D:mg.D, T:mg.T, routes:[],
       htl:sg.htl? {...sg.htl, vehicle:sg.htl.vehicle? fleet.find(v=>N(v.plate)===N(sg.htl.vehicle))||null : null} : null};
@@ -1155,36 +1250,20 @@ function renderPlan(){
 
 // Emin olunamayan konum: ev numarası yok, posta kodu ya da şehir merkezi
 const geoFlag=p=>(p.members||[p]).some(x=>['sokak','şüpheli','PK','şehir'].includes(x.geo));
-// Durak iğnesi sürüklenince konum firma genelinde kaydedilir (tp_manual sunucuda saklanır); sonraki planlarda da kullanılır
-function pinDrag(mk, members){
-  members.forEach(x=>pinByKey.set(x.key,mk));
-  mk.on('dragend',()=>{ const {lat,lng}=mk.getLatLng(); const keys=new Set(members.map(x=>x.key)), prev=[];
-    stops.forEach(s=>{ if(keys.has(s.key)){ prev.push([s,{lat:s.lat,lng:s.lng,geo:s.geo},manual[s.key]]); s.lat=lat; s.lng=lng; s.geo='manuel'; manual[s.key]={lat,lng}; } });
-    LS.set('tp_manual',manual); renderStops();
-    status(f_('{0}: yeni konum kaydedildi. Rotayı güncellemek için yeniden planlayın.', members[0].name), null, 'ok');
-    const u=document.createElement('button'); u.type='button'; u.className='btn sm'; u.style.marginLeft='8px'; u.textContent=t_('Geri al');
-    u.onclick=()=>{ prev.forEach(([s,o,m])=>{ Object.assign(s,o); if(m) manual[s.key]=m; else delete manual[s.key]; });
-      LS.set('tp_manual',manual); renderStops(); drawMap(); status(t_('Konum değişikliği geri alındı.'), null, 'ok'); };
-    $('statusText').appendChild(u); });
-  return mk; }
+// İğneler sürüklenmez (kullanıcı 10.12.2026): konum yalnız durak listesindeki "Adresi düzelt" ile değişir
+function pinDrag(mk, members){ members.forEach(x=>pinByKey.set(x.key,mk)); return mk; }
 /* teslim saati notu tur kartında saat sütununda zaten görünüyor; not satırında tekrar yazılmaz */
 const isTimeInfo=x=>/ arası$| civarı$|'dan sonra$|^en geç /.test(String(x));
 /* durak listesinden haritaya: konumu olan durağın iğnesine yakınlaş; konumu olmayan için haritaya tıklayarak yer seç */
-let pinByKey=new Map(), pickStop=null;
+let pinByKey=new Map();
 function focusStop(s){
-  if(!map) drawMap(); if(!map) return;
+  if(!map) drawMap(); if(!map || s.lat==null) return;
   const mc=$('map'); mc.scrollIntoView({behavior:'smooth',block:'center'});
-  if(s.lat!=null){ pickStop=null; mc.classList.remove('picking');
-    map.setView([s.lat,s.lng],Math.max(map.getZoom(),16));
-    const mk=pinByKey.get(s.key);
-    if(mk){ mk.openTooltip(); const el=mk.getElement(); if(el){ el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); } }
-    status(f_('{0}: iğne yanlış yerdeyse doğru yere sürükleyin. Program bu konumu o müşteri için hatırlar.', s.name), null, 'ok');
-  } else { pickStop=s; mc.classList.add('picking');
-    status(f_('{0}: haritada doğru yere tıklayın. Program bu konumu o müşteri için hatırlar.', s.name), null, 'warn'); }
+  map.setView([s.lat,s.lng],Math.max(map.getZoom(),16));
+  const mk=pinByKey.get(s.key);
+  if(mk){ mk.openTooltip(); const el=mk.getElement(); if(el){ el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); } }
+  status(f_('{0}: konum yanlışsa durak listesinde "Adresi düzelt"e basın.', s.name), null, 'ok');
 }
-function pickAt(e){ const s=pickStop; if(!s) return; pickStop=null; $('map').classList.remove('picking');
-  const {lat,lng}=e.latlng; stops.forEach(x=>{ if(x.key===s.key){ x.lat=lat; x.lng=lng; x.geo='manuel'; } }); manual[s.key]={lat,lng}; LS.set('tp_manual',manual);
-  renderStops(); drawMap(); status(f_('{0}: yeni konum kaydedildi. Rotayı güncellemek için yeniden planlayın.', s.name), null, 'ok'); }
 function drawMap(){
   if(typeof L==='undefined'){ $('map').innerHTML='<div class="empty" style="border:0">Harita yüklenemedi (internet bağlantısı gerekli).</div>'; return; }
   if(!map){ map=L.map('map',{scrollWheelZoom:true}).setView([51.0,8.5],6); map.attributionControl.setPrefix(false);
@@ -1198,7 +1277,7 @@ function drawMap(){
       fit(); map.on('resize',fit); $('map').classList.add('pm'); $('map').lmap=map; }
     else if(SV.strict) map.attributionControl.addAttribution('Harita dosyası yüklenmedi');
     else L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Tiles &copy; Esri'}).addTo(map);
-    layer=L.layerGroup().addTo(map); map.on('click',pickAt); }
+    layer=L.layerGroup().addTo(map); }
   layer.clearLayers(); pinByKey=new Map(); const b=[];
   if(plan && allRoutes().length){
     plan.groups.forEach(g=>{ const d=g.dp; b.push([d.lat,d.lng]);
@@ -1206,13 +1285,13 @@ function drawMap(){
         const line=r.geom || [[d.lat,d.lng],...r.stops.map(k=>[g.pts[k].lat,g.pts[k].lng]),[d.lat,d.lng]];
         L.polyline(line,{color:c,weight:4,opacity:.85,dashArray:r.geom?null:'6 6'}).addTo(layer).bindTooltip(`Tur ${esc(r.label)}`);
         r.stops.forEach((k,j)=>{ const p=g.pts[k]; b.push([p.lat,p.lng]);
-          pinDrag(L.marker([p.lat,p.lng],{draggable:true,icon:L.divIcon({className:'',html:`<div class="pin${geoFlag(p)?' warn':''}" style="background:${c}">${j+1}</div>`,iconSize:[22,22],iconAnchor:[11,11]})}), p.members||[p])
+          pinDrag(L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:`<div class="pin${geoFlag(p)?' warn':''}" style="background:${c}">${j+1}</div>`,iconSize:[22,22],iconAnchor:[11,11]})}), p.members||[p])
             .addTo(layer).bindTooltip(`Tur ${esc(r.label)} · ${j+1}. durak<br>${esc(p.name)}<br>${esc(p.pk+' '+p.city)} · ${fmt(p.kg,1)} kg`); });
       });
     });
   } else {
     stops.filter(s=>s.include && s.lat!=null).forEach(s=>{ b.push([s.lat,s.lng]);
-      pinDrag(L.marker([s.lat,s.lng],{draggable:true,icon:L.divIcon({className:'',html:`<div class="pin dot${geoFlag(s)?' warn':''}"></div>`,iconSize:[14,14],iconAnchor:[7,7]})}),[s]).addTo(layer).bindTooltip(esc(s.name)); });
+      pinDrag(L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',html:`<div class="pin dot${geoFlag(s)?' warn':''}"></div>`,iconSize:[14,14],iconAnchor:[7,7]})}),[s]).addTo(layer).bindTooltip(esc(s.name)); });
   }
   depots.filter(d=>d.pos).forEach(d=>{ b.push([d.pos.lat,d.pos.lng]);
     L.marker([d.pos.lat,d.pos.lng],{icon:L.divIcon({className:'',html:`<div class="pin depot-pin" style="${d.plan?'':'opacity:.45'}"></div>`,iconSize:[20,20],iconAnchor:[10,10]}),zIndexOffset:1000}).addTo(layer).bindTooltip(esc(d.key)+' depo'+(d.plan?'':' (planlanmıyor)')); });
@@ -1491,7 +1570,7 @@ function demoState(day){
     tp_tours2:(DE_UI?'TOUR\tDEPOT\n':'TUR\tDEPO\n')+['WEST','MITTE','OST','BERG'].map(t=>t+'\tLAGER KÖLN').join('\n'),
     tp_customers:customers, tp_man_orders:{[day]:orders}, tp_geo:Object.assign({},geo,geoAdd) };
 }
-const DEMO_KEYS=['tp_demo','tp_setup_done','tp_src','tp_depots','tp_fleet3','tp_tours2','tp_customers','tp_man_orders','tp_geo','tp_manual'];
+const DEMO_KEYS=['tp_demo','tp_setup_done','tp_src','tp_depots','tp_fleet3','tp_tours2','tp_customers','tp_man_orders','tp_geo','tp_manual','tp_locs_demo'];
 async function putState(body){
   const r=await fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json','X-Requested-With':'app'},body:JSON.stringify(body)});
   if(r.status===401){ location.href='/anmelden'; return; } if(!r.ok) throw new Error(f_('Kaydedilemedi ({0}). Tekrar deneyin.',r.status)); location.reload(); }
@@ -1502,6 +1581,7 @@ window.loadDemo=()=>{ if(LS.get('tp_demo',false)) return Promise.resolve();
 window.clearDemo=()=>{ const b=LS.get('tp_demo_backup',null)||{};
   return putState({...Object.fromEntries(DEMO_KEYS.map(k=>[k, b[k]===undefined? null : b[k]])), tp_demo:null, tp_demo_backup:null}); };
 const IS_DEMO=!!LS.get('tp_demo',false);
+if($('locQ')){ $('locQ').placeholder=t_('Müşteri, posta kodu ya da şehir ara'); $('locQ').addEventListener('input',renderLocs); } renderLocs();
 if(IS_DEMO && $('demoBar')){ const el=$('demoBar'), t=document.createElement('span'), b=document.createElement('button');
   t.textContent='Örnek verilerle çalışıyorsunuz (uydurma firma, Köln çevresi). Siparişler hazır: "Rotaları hesapla"ya basın.';
   b.type='button'; b.textContent='Kendi verilerimle başla'; b.onclick=async()=>{ if(!confirm(t_('Örnek veriler ve örnek verilerde yaptığınız tüm değişiklikler silinecek, ardından kurulum sihirbazı açılacak. Devam edilsin mi?'))) return; b.disabled=true; try{ await clearDemo(); }catch(e){ b.disabled=false; alert(e.message); } };
