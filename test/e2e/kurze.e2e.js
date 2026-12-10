@@ -66,6 +66,16 @@ demoPlz['50829'] = [50.979, 6.889, 'Köln'];
     assert.strictEqual(nK, nV - 1, 'her Aktif araç bir tur almalı, Aktif olmayan sayılmaz');
     const vsel = await p.locator('#tours .tour select').evaluateAll(s => s.map(x => x.selectedOptions[0] && x.selectedOptions[0].textContent).join('|'));
     assert.ok(!vsel.includes(plate0), 'Aktif işareti kaldırılan araç kullanılmamalı: ' + vsel);
+    // tester bulgusu (PR 58): araç elle başka sınıfa değişince tur süresi hemen yeniden hesaplanmalı
+    const t0 = p.locator('#tours .tour').filter({ has: p.locator('tr[data-k]') }).first(), vs0 = t0.locator('select').first();
+    const dur = async () => (await t0.locator('.stats > div').nth(2).innerText()).replace(/\s+/g, ' ');
+    const cls = kg => kg <= 1500 ? 0 : kg <= 4000 ? 1 : kg <= 8000 ? 2 : 3;
+    const opts = await vs0.evaluate(s => [...s.options].map(o => ({ v: o.value, kg: +((o.textContent.match(/\(([\d.]+) kg\)/) || [])[1] || '0').replace(/\./g, ''), sel: o.selected })));
+    const cur = opts.find(o => o.sel), other = opts.find(o => o.v !== '-1' && cls(o.kg) !== cls(cur.kg));
+    if (other) { const d0 = await dur(); await vs0.selectOption(other.v); await p.waitForTimeout(500);
+      const d1 = await dur(); console.log('araç değişimi', cur.kg, '→', other.kg, d0, '→', d1);
+      assert.notStrictEqual(d1, d0, 'araç sınıfı değişince süre değişmeli'); assert.match(d1, /Std\. \d\d Min\./, 'süre Almanca yazılmalı'); }
+    else console.log('farklı sınıfta araç yok, araç değişimi atlandı');
     assert.deepStrictEqual(errs, []);
     console.log('kurze: tamam');
   } finally { await br.close(); app.kill(); mock.close(); if (hadPlz) fs.writeFileSync(PLZ, oldPlz); else fs.rmSync(PLZ, { force: true }); }

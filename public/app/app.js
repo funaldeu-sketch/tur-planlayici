@@ -22,7 +22,7 @@ function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const t_=s=>window.I18N?I18N.t(s):s, f_=(k,...a)=>window.I18N?I18N.f(k,...a):k.replace(/\{(\d)\}/g,(_,i)=>a[+i]==null?'':a[+i]);
 /* Araç sınıfına göre yol süresi payı ve durak süresi (Geotab ölçümü, kullanıcı 10.12.2026): taşıma kapasitesi ≤1,5 t / ≤4 t / ≤8 t / üstü.
    1,5 t'a kadar araçta durak 4 dk kısa. Durak farkı, duraktan çıkan yol parçasına eklenir (varış saatleri ve tur süresi doğru kalır). */
-const DP_DEF=[23,40,42,36], vCls=cap=>cap<=1500?0:cap<=4000?1:cap<=8000?2:3;
+const DP_DEF=[23,35,42,36], vCls=cap=>cap<=1500?0:cap<=4000?1:cap<=8000?2:3;
 const dpOf=i=>{ const x=$('dp'+i), n=x? +x.value : NaN; return x && x.value!=='' && isFinite(n) && n>=0? n : DP_DEF[i]; };
 const vTF=v=>1+dpOf(v? vCls(+v.cap||0) : 0)/100, vSD=v=>(!v || vCls(+v.cap||0)===0)? -Math.min(4,Math.max(0,+$('svc').value||0))/60 : 0;
 const vehX=veh=>veh.map(v=>({...v, tf:vTF(v), sd:vSD(v)}));
@@ -894,7 +894,7 @@ function schedule(g, svcH){
 }
 /* ---------- çıktı ---------- */
 function hhmm(startStr, addH){ const [h,m]=(startStr||'05:00').split(':').map(Number); let t=Math.round(h*60+m+addH*60); const day=Math.floor(t/1440); t%=1440; return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}${day?' (+'+day+')':''}`; }
-const durStr=h=>`${Math.floor(h)} sa ${String(Math.round((h%1)*60)).padStart(2,'0')} dk`;
+const durStr=h=>f_('{0} sa {1} dk', Math.floor(h), String(Math.round((h%1)*60)).padStart(2,'0'));
 function etas(r){ return routeTimes(r,r.g.svc,plan.openH); }
 const fc=h=>{ const d=Math.floor(h/24); return clock(h-24*d)+(d?' (+'+d+')':''); };
 function gaddr(p){ const c=Core.COUNTRY_NAME[p.cc]||p.country; return p.street? `${p.street}, ${p.pk} ${p.city}, ${c}` : `${p.name}, ${p.pk} ${p.city}, ${c}`; }
@@ -1000,7 +1000,7 @@ const allRoutes=()=>plan? plan.groups.flatMap(g=>g.routes) : [];
 /* ---------- elle düzenleme (kullanıcı 15.11.2026): araç, şoför, durak taşıma; "Sıralamaları yap" ---------- */
 function legsM(g,r){ const raw=[]; r.legsKm=[]; for(let j=0;j<=r.stops.length;j++){ const a=j? r.stops[j-1]:0, b=j<r.stops.length? r.stops[j]:0; raw.push(g.T[a][b]); r.legsKm.push(g.D[a][b]); }
   r.km=r.legsKm.reduce((x,y)=>x+y,0); finLegs(g,r,raw); }
-function finLegs(g,r,raw){ r.kg=r.stops.reduce((x,k)=>x+g.pts[k].kg,0); const v=rVeh(g,r), f=vTF(v), sd=vSD(v);
+function finLegs(g,r,raw){ r.legsRaw=raw; r.kg=r.stops.reduce((x,k)=>x+g.pts[k].kg,0); const v=rVeh(g,r), f=vTF(v), sd=vSD(v);
   r.legsH=raw.map((h,j)=>h*f+(j? sd:0)); r.h=r.legsH.reduce((x,y)=>x+y,0)+r.stops.reduce((x,k)=>x+g.svc[k],0); }
 function dpCounts(){ const n=[0,0,0,0]; fleet.forEach(v=>{ if(v.cap>0) n[vCls(+v.cap)]++; }); n.forEach((x,i)=>{ const e=$('dpN'+i); if(e) e.textContent=x; }); }
 function keepVehicles(g){ g.routes.forEach(r=>{ if(r.second) r.manualV=true; }); }
@@ -1059,6 +1059,7 @@ function vehControls(box, g, r){
       if(host){ r.driver=host.driver; }
       else if(!(vv.drivers||[]).some(x=>N(x)===N(r.driver))){ const used=new Set(g.routes.filter(x=>x!==r).map(x=>N(x.driver||''))); r.driver=(vv.drivers||[]).find(x=>av.has(N(x)) && !used.has(N(x)))||''; } }
     else r.driver='';
+    if(r.legsRaw && r.legsRaw.length===r.stops.length+1) finLegs(g,r,r.legsRaw); else legsM(g,r);
     manualChange(g,[]); };
   ds.onchange=()=>{ r.driver=ds.value; g.routes.forEach(x=>{ if(x.second===r || r.second===x) x.driver=ds.value; }); manualChange(g,[]); };
   box.append(vs,' · ',ds);
