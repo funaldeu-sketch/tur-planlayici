@@ -114,7 +114,7 @@ app.post('/api/kayit', sameApp, async (req, res, next) => {
     await client.query('COMMIT');
     if (req.ip && !LOOP.test(req.ip)) signups.get(req.ip).push(Date.now());
     await auth.createSession(res, u.rows[0].id);
-    if (dogrula) dogrulamaSinir(u.rows[0].id), dogrulamaGonder(u.rows[0].id, email).catch(e => console.error('dogrulama e-postasi:', e.message));
+    if (dogrula) dogrulamaSinir(u.rows[0].id), dogrulamaGonder(u.rows[0].id, email).catch(e => { dogrulamaGeriAl(u.rows[0].id); console.error('dogrulama e-postasi gonderilemedi:', e.message); });
     res.json({ ok: true, verify: dogrula });
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
@@ -135,14 +135,19 @@ function dogrulamaSinir(userId) {
   l.push(now); dogrulamaSayac.set(userId, l); if (dogrulamaSayac.size > 10000) dogrulamaSayac.clear();
   return null;
 }
+// gönderilemeyen e-posta yeniden gönderme hakkından düşülmez
+function dogrulamaGeriAl(userId) { const l = dogrulamaSayac.get(userId); if (l) l.pop(); }
 async function dogrulamaGonder(userId, email) {
   const token = crypto.randomBytes(32).toString('base64url');
-  await pool.query('DELETE FROM email_verifications WHERE user_id=$1 OR expires_at < now()', [userId]);
+  await pool.query('DELETE FROM email_verifications WHERE expires_at < now()');
   await pool.query('INSERT INTO email_verifications (token_hash, user_id, expires_at) VALUES ($1,$2, now() + make_interval(hours => $3))', [shaHex(token), userId, DOGRULAMA_SAAT]);
   const site_ = String(process.env.SITE_URL).replace(/\/+$/, '');
   const marka = (process.env.MARKA_ADI || '').trim() || 'Tourenfix';
   await eposta.gonder({ to: email, subject: `${marka}: Bitte bestätigen Sie Ihre E-Mail-Adresse`,
-    text: `Guten Tag,\n\nvielen Dank für Ihre Registrierung bei ${marka}. Bitte bestätigen Sie Ihre E-Mail-Adresse über diesen Link:\n\n${site_}/e-mail-bestaetigen?t=${token}\n\nIhre kostenlose Testphase (${abonelik.num(process.env.DENEME_GUN, 14, 1, 90)} Tage) beginnt mit der Bestätigung. Der Link ist ${DOGRULAMA_SAAT} Stunden gültig.\n\nFalls Sie sich nicht registriert haben, ignorieren Sie diese E-Mail. Das Konto wird dann automatisch gelöscht.\n\n${marka}\nImpressum: ${site_}/impressum` });
+    text: `Guten Tag,\n\nvielen Dank für Ihre Registrierung bei ${marka}. Bitte bestätigen Sie Ihre E-Mail-Adresse über diesen Link:\n\n${site_}/e-mail-bestaetigen?t=${token}\n\nIhre kostenlose Testphase (${abonelik.num(process.env.DENEME_GUN, 14, 1, 90)} Tage) beginnt mit der Bestätigung. Der Link ist ${DOGRULAMA_SAAT} Stunden gültig.\n\nFalls Sie sich nicht registriert haben, ignorieren Sie diese E-Mail. Das Konto wird dann automatisch gelöscht.\n\n${marka}\nImpressum: ${site_}/impressum` })
+    .catch(async e => { await pool.query('DELETE FROM email_verifications WHERE token_hash=$1', [shaHex(token)]).catch(() => {}); throw e; });
+  // gönderim başarılıysa eski bağlantılar geçersiz; başarısızsa önceki bağlantı çalışmaya devam eder
+  await pool.query('DELETE FROM email_verifications WHERE user_id=$1 AND token_hash<>$2', [userId, shaHex(token)]);
 }
 app.get('/bestaetigen', (req, res) => { res.set('Cache-Control', 'no-store'); if (req.user && !req.user.unverified) return res.redirect('/planer'); res.type('html').send(site.konto('bestaetigen')); });
 app.get('/api/bestaetigung', auth.requireUser(true, true), (req, res) => { res.set('Cache-Control', 'no-store').json({ email: req.user.email, verified: !req.user.unverified }); });
@@ -151,7 +156,8 @@ app.post('/api/bestaetigung/erneut', sameApp, auth.requireUser(true, true), asyn
     if (!req.user.unverified) return res.json({ ok: true, verified: true });
     if (!eposta.hazir()) return res.status(503).json({ error: 'E-posta servisi şu an kullanılamıyor. Lütfen bizimle iletişime geçin.' });
     const sinir = dogrulamaSinir(req.user.id); if (sinir) return res.status(429).json({ error: sinir });
-    await dogrulamaGonder(req.user.id, req.user.email);
+    try { await dogrulamaGonder(req.user.id, req.user.email); }
+    catch (e) { dogrulamaGeriAl(req.user.id); console.error('dogrulama e-postasi gonderilemedi:', e.message); return res.status(502).json({ error: 'E-posta şu an gönderilemedi. Lütfen birkaç dakika sonra tekrar deneyin.' }); }
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
