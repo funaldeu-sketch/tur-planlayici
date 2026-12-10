@@ -204,7 +204,7 @@
       cap: Math.round(+v.cap), drivers: splitDrv(v.drivers),
     }));
     const r = data.rules;
-    const settings = Object.assign({ tourPen: '40', goal: '25', bigTh: '2800', gapBig: '60', gapSmall: '30', mode: 'auto', exZero: true }, cs,
+    const settings = Object.assign({ tourPen: '0', goal: '60', bigTh: '2800', gapBig: '60', gapSmall: '30', mode: 'auto', exZero: true }, cs,
       { v: 6, depart: r.depart, openT: r.openT, svc: +r.svc, svcKg: String(r.svcKg), maxH: +r.maxH, maxHFar: +r.maxHFar, drivePct: String(r.drivePct) });
     const body = { tp_depots: depots, tp_fleet3: fleet, tp_settings: settings, tp_setup_done: new Date().toISOString() };
     if (!skipTours() && !data.noTours && data.tours.length) {

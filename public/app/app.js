@@ -52,10 +52,17 @@ const st=LS.get('tp_settings',{});
 if(st.depart) $('depart').value=st.depart; if(st.v>=5){ if(st.drivePct!=null) $('drivePct').value=st.drivePct; } if(st.v>=5){ if(st.svc!=null) $('svc').value=st.svc; if(st.svcKg!=null) $('svcKg').value=st.svcKg; } if(st.v>=3 && st.v<6 && String(st.bigTh)==='3500') st.bigTh='2800'; // kullanıcı kararı: 2,8 t ve üstü büyük araç
   if(st.v>=3){ if(st.maxH) $('maxH').value=st.maxH; if(st.maxHFar) $('maxHFar').value=st.maxHFar; ['openT','bigTh','gapBig','gapSmall','goal','tourPen'].forEach(k=>{ if(st[k]!=null && st[k]!=='') $(k).value=st[k]; }); }
 if(st.mode) document.querySelector(`input[name=mode][value=${st.mode}]`).checked=true;
+/* Sade ayarlar (kullanıcı 10.12.2026): "Dengeli" ve "Korumalı (~40 km)" kalktı; eski seçimler Az araç + Serbest olur */
+if(!['60','5'].includes(String($('goal').value))) $('goal').value='60';
+if(document.querySelector('input[name=mode]:checked').value==='auto') $('tourPen').value='0';
+const SEL_HINT={ goal:{ '60':'Turlar araç kapasitesine ve tur süresine kadar doldurulur; toplam km en az olur.', '5':'Her uygun araç ve şoför bir tur alır; turlar kısalır, toplam km artar.' },
+  erpMode:{ auto0:'ERP turları da denenir, en kısa plan seçilir.', mix:'ERP turları kalır, boş yer yakın duraklarla doldurulur.', crm:'Turlarınızı kendiniz kurduysanız: program yalnız sırayı belirler.' } };
+const selHint=()=>{ for(const [s,h] of [['goal','goalHint'],['erpMode','erpHint']]){ const e=$(h); if(e && $(s)) e.textContent=t_(SEL_HINT[s][$(s).value]||''); } };
+$('goal').addEventListener('change',selHint);
 /* Tek ERP tur seçimi → gizli mode + tourPen; tek bekleme alanı → gapSmall, gapBig = 2× (eski değerler, alan değişene kadar aynen kalır) */
-const erpSync=()=>{ const m=mode(); $('erpMode').value= m==='crm'?'crm' : m==='mix'?'mix' : (+$('tourPen').value===0?'auto0':'auto40'); };
+const erpSync=()=>{ const m=mode(); $('erpMode').value= m==='crm'?'crm' : m==='mix'?'mix' : 'auto0'; selHint(); };
 $('erpMode').onchange=()=>{ const v=$('erpMode').value, m=v.startsWith('auto')?'auto':v; document.querySelector(`input[name=mode][value=${m}]`).checked=true;
-  if(v==='auto0') $('tourPen').value='0'; else if(+$('tourPen').value===0) $('tourPen').value='40'; saveSettings(); };
+  if(v==='auto0') $('tourPen').value='0'; else if(+$('tourPen').value===0) $('tourPen').value='40'; saveSettings(); selHint(); };
 $('gapOne').value=$('gapSmall').value;
 $('gapOne').onchange=()=>{ const g=Math.max(0,+$('gapOne').value||0); $('gapSmall').value=g; $('gapBig').value=g*2; saveSettings(); };
 if(st.exZero===false) $('exZero').checked=false;
@@ -172,7 +179,7 @@ $('tourFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; 
     if(n||ch) setTours(toursFromRows(TR.rows,TR.bad)); }
   catch(x){ msg.textContent=x.message; } };
 /* ERP tur seçimi: tur listesi, siparişlerde tur sütunu ya da kayıtlı varsayılan dışı bir seçim varsa görünür */
-const erpVis=()=>{ const f=$('erpField'); if(!f) return; f.hidden=!(Object.keys(tourMap||{}).length || stops.some(s=>s.tur||(s.turs&&s.turs.length)) || $('erpMode').value!=='auto40'); };
+const erpVis=()=>{ const f=$('erpField'); if(!f) return; f.hidden=!(Object.keys(tourMap||{}).length || stops.some(s=>s.tur||(s.turs&&s.turs.length)) || $('erpMode').value!=='auto0'); };
 function setTours(t){ tourText=t; tourMap=Core.parseTours(t,depKeys()); fixedSet=Core.parseFixed(t,depKeys()); LS.set('tp_tours2',t); $('tourList').value=t; $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable(); erpVis();
   if(stops.length){ const had=!!plan; readOrders(true); if(had) status('Tur listesi değişti; plan silindi. Lütfen yeniden planlayın.',null,'warn'); } }
 $('tourList').value=tourText; $('tourCount').textContent=Object.keys(tourMap).length; tourBad(); renderTourTable(); erpVis();
@@ -748,6 +755,8 @@ async function runPlan(){
     for(let gi=0; gi<active.length; gi++){
       const d=active[gi], base=55+gi/active.length*40;
       const ok=stops.filter(s=>s.include && s.lat!=null && N(s.depo)===N(d.key));
+      // Kısa turlar (kullanıcı 10.12.2026): tur sayısı = bugünkü şoför ya da Aktif araç sayısı, hangisi azsa (Aktif işareti kaldırılan araç sayılmaz)
+      const SHORT=String($('goal').value)==='5';
       let veh=fleet.filter(v=>v.on && v.cap>0 && N(v.depo)===N(d.key)), avail=availSet();
       // HTL alımı: şoför (ve çarşamba–cuma tır) teslimat turlarından ayrılır
       let htl=null;
@@ -769,6 +778,7 @@ async function runPlan(){
       }
       if(!veh.length){ warn.push(f_('{0} deposunda aktif araç yok; {1} durak planlanamadı. Araç listesine {2} aracı ekleyin.',d.key,ok.length,d.key)); continue; }
       if(!Core.maxTours(veh,avail)){ warn.push(f_('{0} deposunda bugün çalışan şoför yok; {1} durak planlanamadı.',d.key,ok.length)); continue; }
+      if(SHORT){ const drv=new Set(veh.flatMap(v=>(v.drivers||[]).map(N)).filter(k=>avail.has(k))), mt=Core.maxTours(veh,avail); if(drv.size>mt) warn.push(f_('{0}: {1} şoför için araç yok.',d.key,drv.size-mt)); }
       const dp={...d.pos,name:d.key+' depo'}; ok.forEach(x=>{ const km=Core.hav(dp,x); x.far=km>180; x.near=km<50; });   // uzak tur / depoya yakın müşteri
       // Aynı adres (50 m içi) = tek durak (kullanıcı, 19.11.2026): planlama boyunca bölünmez; ek her müşteri +10 dk
       const SAME_EXTRA=10/60, cl=[];

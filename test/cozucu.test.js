@@ -170,3 +170,13 @@ test('not: 5 dilde saat okunur (DE, NL/Flaman, FR, EN, TR); sayı/fiyat saat say
   eq('Am 22.12. ab 14 Uhr', 14, null);
   for (const t of ['voor 10 dozen', 'na 10 stuks', 'by 10 boxes', 'Kasse 12.50 €', 'prijs 12.50', '40 Tane Kelle.', 'am Tor 3 klingeln']) eq(t, null, null);
 });
+
+test('çözücü: Kısa turlar boşta araç/şoför kaldıkça turları böler, iyileştirme bölünen turları yeniden birleştirmez', () => {
+  const x = day(3, 25), n = x.pts.length - 1, base = { pts: x.pts, D: x.D, T: x.T, kg: x.kg, first: x.first, svcH: x.svcH, maxH: 8, mode: 'auto', tourPen: 0, departH: 7, openH: 7 };
+  const veh = n => Array.from({ length: n }, (_, i) => ({ cap: i ? 1100 : 3000, drivers: [] }));
+  const az = Core.solve({ ...base, veh: veh(7), fix: 60 }), kisa = Core.solve({ ...base, veh: veh(7), fix: 5 });
+  assert.ok(kisa.length > az.length, `kısa ${kisa.length} tur, az araç ${az.length} tur`); assert.strictEqual(kisa.length, 7, 'boşta araç kalmamalı');
+  assert.ok(kisa.every(r => r.h <= 8 + 1e-6));
+  assert.strictEqual(kisa.flatMap(r => r.stops).length, n);
+  assert.ok(Core.solve({ ...base, veh: veh(3), fix: 5 }).length <= 3, 'araç sayısını aşmaz');
+});
