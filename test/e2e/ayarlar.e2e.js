@@ -40,7 +40,16 @@ const H = { 'X-Requested-With': 'app' };
     // tur eklenince ERP seçimi görünür; seçim kaydedilir
     await p.fill('#tourNew', 'TOUR A'); await p.click('#tourAdd'); await p.waitForTimeout(200);
     assert.ok(await p.locator('#erpField').isVisible());
-    assert.strictEqual(await p.inputValue('#erpMode'), 'auto40');
+    assert.strictEqual(await p.inputValue('#erpMode'), 'auto0');
+    // sade ayarlar (10.12.2026): hedef 2 seçenek (Az araç varsayılan), ERP 3 seçenek; seçeneğin altında Almanca açıklama
+    assert.strictEqual(await p.inputValue('#goal'), '60');
+    assert.deepStrictEqual(await p.$$eval('#goal option', o => o.map(x => x.value)), ['60', '5']);
+    assert.deepStrictEqual(await p.$$eval('#erpMode option', o => o.map(x => x.value)), ['auto0', 'mix', 'crm']);
+    assert.match(await p.locator('#goalHint').innerText(), /Gesamtstrecke ist am kürzesten/);
+    assert.match(await p.locator('#erpHint').innerText(), /kürzeste Plan/);
+    await p.selectOption('#goal', '5'); await p.waitForTimeout(100);
+    assert.match(await p.locator('#goalHint').innerText(), /Touren werden kürzer/);
+    await p.selectOption('#goal', '60'); await p.waitForTimeout(100);
     await p.selectOption('#erpMode', 'crm'); await p.waitForTimeout(1500);
     await p.reload(); await p.waitForTimeout(800);
     assert.strictEqual(await p.inputValue('#gapSmall'), '45'); assert.strictEqual(await p.inputValue('#gapBig'), '90'); assert.strictEqual(await p.inputValue('#gapOne'), '45');
