@@ -111,40 +111,49 @@ function parseNote(text){
   const r={open:null,deadline:null,call:false,kg:null,pallets:null,info:[],ignored:[],other:[]};
   const T=String(text||''); if(!T.trim()) return r;
   const tv=(h,m)=>{ h=+h; m=m?+m:0; return (h>=4 && h<=22 && m<60)? h+m/60 : null; };
-  const TT='(\\d{1,2})(?:[:.,](\\d{2}))?\\s*(?:uhr|h\\b)?';
+  const TT='(\\d{1,2})(?:[:.,](\\d{2}))?\\s*(?:uhr|uur|heures?|h\\b)?';
   const setOpen=x=>{ if(x!=null) r.open=r.open==null?x:Math.max(r.open,x); }, setDl=x=>{ if(x!=null) r.deadline=r.deadline==null?x:Math.min(r.deadline,x); };
+  // 5 dil (DE, NL/Flaman, FR, EN, TR; kullanıcı onayı 10.12.2026). Saat yalnız saat kelimesiyle okunur; ardından adet/fiyat birimi gelen sayı saat değildir
+  const UNIT=/^\s*(?:kg|kilo|palet|pallet|stk|st(?:ü|u)ck|stuks?|pcs|pieces?|dozen|doos|boxe?s?|kartons?|cartons?|colis|kolli|koli|tane|adet|€|eur|euro|%|x\b)/;
+  const KO='(?:\\s*(?:saat|om|at|um|a)\\b|\\s*à)?\\s*';
+  const OPEN_KW='(?:\\bab|\\bnach|en\\s*erken|fr(?:ü|ue)hestens|\\bvanaf|\\bna|partir\\s+d[e\']|\\bdès|apr(?:è|e)s|\\bfrom|\\bafter|\\bearliest)';
+  const DL_KW='(?:en\\s*ge[cç]|sp(?:ä|ae)testens|\\bbis|\\bvor|\\btot|uiterlijk|\\bvoor|\\bvóór|\\bavant|au\\s+plus\\s+tard|jusqu\'?\\s*(?:à|a|au)?|\\bbefore|\\bby|\\buntil|\\btill|no\\s+later\\s+than|\\blatest)';
   // "11.30 - 12.00 arası": boşluklu tire saat aralığıdır, not parçalarını ayıran tire değil (9.12.2026)
-  const T2=T.replace(/(\b\d{1,2}(?:[:.,]\d{2})?\s*(?:uhr|h)?)\s+[-–]\s+(?=\d{1,2}(?:[:.,]\d{2})?\b)/gi,'$1-');
+  const T2=T.replace(/(\b\d{1,2}(?:[:.,]\d{2})?\s*(?:uhr|uur|h)?)\s+[-–]\s+(?=\d{1,2}(?:[:.,h]\d{2})?\b)/gi,'$1-');
   const parts=T2.split(/[();!\n]+|\.(?=\s|$)|\s-\s|,\s+/).map(x=>x.trim()).filter(Boolean);
-  for(const raw of parts){ const p=raw.toLowerCase().replace(/ı/g,'i').replace(/’/g,"'");
+  for(const raw of parts){
+    let p=raw.toLowerCase().replace(/ı/g,'i').replace(/[’`´]/g,"'");
+    p=p.replace(/\b(\d{1,2})h(\d{2})\b/g,'$1:$2').replace(/\b(\d{1,2})(?:[:.](\d{2}))?\s*([ap])\.?m\b\.?/g,(s,h,mm,ap)=>{ h=+h; if(h<1||h>12) return s; h=h%12+(ap==='p'?12:0); return h+':'+(mm||'00'); });
+    const M=s=>{ const m=p.match(new RegExp(s)); return (m && !UNIT.test(p.slice(m.index+m[0].length)))? m : null; };
     if(NOTE_PAY.test(raw)){ r.ignored.push(raw); continue; }
     let hit=false;
     // olumsuz/mola saatleri teslim penceresi değildir (9.12.2026): "keine Lieferung vor 9 Uhr" = 9'dan sonra, "nicht nach 14" = en geç 14,
     // "Mittagspause 12 - 13 Uhr", "nicht 12-13 Uhr", "öğle arası 12-13", "12-13 kapalı" pencere sayılmaz, planlamacı notu görür
-    const NEG=/\b(?:nicht|keine?n?|kein|niemals|nie)\b|de[gğ]il|\byok\b|olmaz|gelme(?:yin|sin)?\b|getirme|teslim\s+etme/;
-    const PAUSE=/pause|mittag(?!s?\s*(?:bis|ab))|(?:ö|o)[gğ]le\s*(?:aras|tatil)|kapal[iı]|geschlossen|ruhetag/;
+    const NEG=/\b(?:nicht|keine?n?|kein|niemals|nie|niet|geen|nooit|not|no|never|ne|jamais|aucune?)\b|\bn'|\bpas\s+(?:avant|apr)|don't|de[gğ]il|\byok\b|olmaz|gelme(?:yin|sin)?\b|getirme|teslim\s+etme/;
+    const PAUSE=/pause|pauze|mittag(?!s?\s*(?:bis|ab))|(?:ö|o)[gğ]le\s*(?:aras|tatil)|kapal[iı]|geschlossen|gesloten|ruhetag|ferm(?:é|e)|closed|lunch|break/;
     if(NEG.test(p) || PAUSE.test(p)){
-      let nm=p.match(new RegExp('\\bvor\\s*(?:saat\\s*)?'+TT)) || p.match(new RegExp(TT+"\\s*'?\\s*(?:d|t)(?:e|a)n\\s+(?:ö|o)nce"));
+      let nm=M('(?:\\bvor|\\bvoor|\\bvóór|\\bavant|\\bbefore)'+KO+TT) || M(TT+"\\s*'?\\s*(?:d|t)(?:e|a)n\\s+(?:ö|o)nce");
       if(NEG.test(p) && nm){ const x=tv(nm[1],nm[2]); if(x!=null){ setOpen(x); hit=true; } }
-      else { nm=p.match(new RegExp('\\bnach\\s*(?:saat\\s*)?'+TT)) || p.match(new RegExp(TT+"\\s*'?\\s*(?:d|t)(?:e|a)n\\s+sonra"));
+      else { nm=M('(?:\\bnach|\\bna|apr(?:è|e)s|\\bafter)'+KO+TT) || M(TT+"\\s*'?\\s*(?:d|t)(?:e|a)n\\s+sonra");
         if(NEG.test(p) && nm){ const x=tv(nm[1],nm[2]); if(x!=null){ setDl(x); hit=true; } } }
       if(!hit && new RegExp(TT).test(p.replace(/\d+\s*(?:kg|kilo|palet)\b/g,'')) && /\d/.test(p)){ r.other.push(raw); continue; }
     }
-    // yalın saat ("14.30", "14:30 Uhr"): o saat istenir; esnek kural ±30 dk (kullanıcı 10.12.2026)
-    { const b=p.match(/^\s*(?:saat\s*)?(\d{1,2})[:.](\d{2})\s*(?:uhr|h)?\s*$/); if(b){ const x=tv(b[1],b[2]); if(x!=null){ setOpen(x); setDl(x); continue; } } }
+    // yalın saat ("14.30", "14:30 Uhr", "14h30", "14.30 uur", "2:30 pm"): o saat istenir; esnek kural ±30 dk (kullanıcı 10.12.2026)
+    { const b=p.match(/^\s*(?:(?:saat|om|at|um|à|a|gegen|rond|vers|around|ca\.?|circa)\s*)?(\d{1,2})(?:[:.](\d{2}))?\s*(uhr|uur|heures?|h)?\s*$/);
+      if(b && (b[2]||b[3])){ const x=tv(b[1],b[2]); if(x!=null){ setOpen(x); setDl(x); continue; } } }
     // saat aralığı
-    let m=p.match(new RegExp('(?:saat|zwischen|von|ab)?\\s*'+TT+'\\s*(?:-|–|ile|bis|und|ve)\\s*'+TT+"\\s*(?:'?\\s*(?:aras|uhr|saat)|$|\\s+teslim)"));
-    if(m && /aras|zwischen|von|saat|uhr|teslim/.test(p)){ const a=tv(m[1],m[2]), b=tv(m[3],m[4]); if(a!=null && b!=null && b>a && b-a<=6){ setOpen(a); setDl(b); hit=true; } }
+    let m=M('(?:saat|zwischen|von|ab|tussen|van|entre|de|between|from)?\\s*'+TT+"\\s*(?:-|–|ile|bis|und|ve|en|et|and|to|à|a|tot|till|until)\\s*"+TT+"(?!\\d)\\s*(?:'?\\s*(?:aras|uhr|uur|saat)|$|\\s+teslim|(?=\\s|[,.]))");
+    if(m && /aras|zwischen|von|saat|uhr|teslim|tussen|uur|entre|between|from|\bvan\b|\bde\b|\d\s*h\b|heure/.test(p)){ const a=tv(m[1],m[2]), b=tv(m[3],m[4]); if(a!=null && b!=null && b>a && b-a<=6){ setOpen(a); setDl(b); hit=true; } }
     if(!hit){
-      m=p.match(new RegExp(TT+"\\s*'?\\s*(?:d|t)(?:e|a)n\\s+sonra")) || p.match(new RegExp('(?:\\bab|\\bnach|en\\s*erken|fr(?:ü|ue)hestens)\\s*(?:saat\\s*)?'+TT));
+      m=M(TT+"\\s*'?\\s*(?:d|t)(?:e|a)n\\s+sonra") || M(OPEN_KW+KO+TT);
       if(m){ const x=tv(m[1],m[2]); if(x!=null){ setOpen(x); hit=true; } }
-      m=p.match(new RegExp('(?:en\\s*ge[cç]|sp(?:ä|ae)testens|\\bbis|\\bvor)\\s*(?:saat\\s*)?'+TT)) || p.match(new RegExp(TT+"\\s*'?\\s*(?:y?[ae])?\\s*kadar")) || p.match(new RegExp(TT+"\\s*'?\\s*(?:d|t)(?:e|a)n\\s+(?:ö|o)nce"));
+      m=M(DL_KW+KO+TT) || M(TT+"\\s*'?\\s*(?:y?[ae])?\\s*kadar") || M(TT+"\\s*'?\\s*(?:d|t)(?:e|a)n\\s+(?:ö|o)nce");
       if(m){ const x=tv(m[1],m[2]); if(x!=null){ setDl(x); hit=true; } }
       if(!hit){ m=p.match(new RegExp('saat\\s*'+TT+"\\s*'?\\s*(?:d|t)(?:e|a)\\b")); if(m && /teslim|orada|olsun|bulun/.test(p)){ const x=tv(m[1],m[2]); if(x!=null){ setOpen(x-0.5); setDl(x+0.5); hit=true; } } }
-      if(/(?:ö|o)ğ?leden\s+sonra|nachmittag/.test(p)){ setOpen(12); hit=true; }
-      else if(/(?:ö|o)ğ?leden\s+(?:ö|o)nce|vormittag|\bsabah|morgens/.test(p)){ setDl(12); hit=true; }
+      if(/(?:ö|o)ğ?leden\s+sonra|nachmittag|'s\s*middags|\bnamiddag|apr(?:è|e)s[-\s]?midi|afternoon/.test(p)){ setOpen(12); hit=true; }
+      else if(/(?:ö|o)ğ?leden\s+(?:ö|o)nce|vormittag|\bsabah|morgens|voormiddag|'s\s*ochtends|\bochtend|\bmatin(?:ée|ee)?\b|morning/.test(p)){ setDl(12); hit=true; }
     }
-    if(/\baray|\baran(?:acak|s[iı]n)|telefon\s*(?:et|aç|ac)|anruf|haber\s*(?:ver|ed)|vorher\s+(?:anrufen|melden|bescheid)|bescheid\s+geben/.test(p)){ r.call=true; hit=true; }
+    if(/\baray|\baran(?:acak|s[iı]n)|telefon\s*(?:et|aç|ac)|anruf|haber\s*(?:ver|ed)|vorher\s+(?:anrufen|melden|bescheid)|bescheid\s+geben|(?:vooraf|eerst|even)\s+(?:op)?bellen|bellen\s+(?:voor|vooraf)|appeler|t(?:é|e)l(?:é|e)phoner|pr(?:é|e)venir|call\s+(?:ahead|before|first)|phone\s+(?:ahead|before|first)|please\s+call/.test(p)){ r.call=true; hit=true; }
     m=p.match(/(\d{1,3}(?:[.\s]\d{3})+|\d+)\s*(?:kg|kilo)\b/); if(m){ r.kg=+m[1].replace(/[.\s]/g,''); hit=true; }
     m=p.match(/(\d+)\s*palet/); if(m){ r.pallets=+m[1]; hit=true; }
     if(!hit) r.other.push(raw);

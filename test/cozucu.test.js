@@ -139,8 +139,31 @@ test('uzak tur: depoya yakın (50 km içi) müşteri uzak tura eklenmez', () => 
     const groups = new Map([['FERN', [1, 2]], ['KOELN', [3, 4, 5]], ['WUP', [6, 7]]]);
     pts.forEach((p, i) => { if (i) p.tur = i <= 2 ? 'FERN' : i <= 5 ? 'KOELN' : 'WUP'; p.turs = [p.tur]; });
     const rs = Core.solve({ pts, D, T, kg: pts.map((p, i) => i ? 100 : 0), first: pts.map(() => false), svcH: pts.map((p, i) => i ? 0.1 : 0), veh, groups, maxH: 8, maxHFar: 10, mode, fix, tourPen: tp, bigTh: 2800, bigPen: 50, departH: 7, openH: 7 });
-    if (process.env.DBG) console.log(mode, fix, JSON.stringify(rs.map(r => r.stops)));
     for (const r of rs) if (r.stops.some(i => pts[i].far)) assert.ok(!r.stops.some(i => pts[i].near), `${mode}/${fix}: yakın durak uzak turda: ${r.stops}`);
     assert.strictEqual(rs.flatMap(r => r.stops).length, 7);
   }
+});
+
+test('not: 5 dilde saat okunur (DE, NL/Flaman, FR, EN, TR); sayı/fiyat saat sayılmaz', () => {
+  const eq = (t, open, dl) => { const r = Core.parseNote(t); assert.strictEqual(r.open, open, t + ' open'); assert.strictEqual(r.deadline, dl, t + ' deadline'); };
+  // aralık
+  for (const t of ['zwischen 10 und 12 Uhr', 'tussen 10 en 12 uur', 'entre 10h et 12h', 'de 10h à 12h', 'between 10 and 12', '10-12 arası', 'van 10 tot 12 uur']) eq(t, 10, 12);
+  // en erken
+  for (const t of ['ab 14 Uhr', 'vanaf 14 uur', 'na 14.00 uur', 'à partir de 14h', 'après 14h', 'after 2 pm', "14'den sonra"]) eq(t, 14, null);
+  // en geç
+  for (const t of ['bis 10 Uhr', 'uiterlijk om 10 uur', 'vóór 10 uur', 'avant 10h', 'au plus tard à 10h', 'before 10 am', 'by 10', 'en geç 10', "10'a kadar"]) eq(t, null, 10);
+  // olumsuz = en erken / en geç
+  for (const t of ['nicht vor 9 Uhr', 'niet voor 9 uur', 'ne pas livrer avant 9h', 'not before 9', "9'dan önce gelmeyin"]) eq(t, 9, null);
+  eq('no delivery after 15:00', null, 15); eq('niet na 15 uur', null, 15);
+  // mola / kapalı pencere sayılmaz
+  for (const t of ['middagpauze 12-13', 'lunchpauze 12 - 13 uur', 'gesloten 12-13', 'pause de midi 12h-14h', 'fermé 12h-14h', 'lunch break 12-13', 'closed 12-13', 'Mittagspause 12-13 Uhr']) { eq(t, null, null); assert.ok(Core.parseNote(t).other.length, t); }
+  // sabah / öğleden sonra
+  for (const t of ["'s ochtends", 'le matin', 'morning delivery', 'vormittags', 'sabah']) eq(t, null, 12);
+  for (const t of ["'s middags", "l'après-midi", 'afternoon only', 'nachmittags', 'öğleden sonra']) eq(t, 12, null);
+  // önceden arama
+  for (const t of ['vooraf bellen', 'eerst bellen aub', 'appeler avant', 'call ahead', 'bitte vorher anrufen', 'gelmeden önce arayın']) assert.ok(Core.parseNote(t).call, t);
+  // yalın saat = o saat ±30 dk
+  for (const t of ['14.30 uur', '14h30', '2:30 pm', 'à 14h30']) eq(t, 14.5, 14.5);
+  // saat değil
+  for (const t of ['voor 10 dozen', 'na 10 stuks', 'by 10 boxes', 'Kasse 12.50 €', 'prijs 12.50', '40 Tane Kelle.', 'am Tor 3 klingeln']) eq(t, null, null);
 });
