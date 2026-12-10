@@ -755,9 +755,9 @@ async function runPlan(){
     for(let gi=0; gi<active.length; gi++){
       const d=active[gi], base=55+gi/active.length*40;
       const ok=stops.filter(s=>s.include && s.lat!=null && N(s.depo)===N(d.key));
-      // Kısa turlar (kullanıcı 10.12.2026): tur sayısını bugünkü şoförler belirler, aracın Aktif kutusuna bakılmaz; araç azsa araç sayısı kadar tur
+      // Kısa turlar (kullanıcı 10.12.2026): tur sayısı = bugünkü şoför ya da Aktif araç sayısı, hangisi azsa (Aktif işareti kaldırılan araç sayılmaz)
       const SHORT=String($('goal').value)==='5';
-      let veh=fleet.filter(v=>(v.on || SHORT) && v.cap>0 && N(v.depo)===N(d.key)), avail=availSet();
+      let veh=fleet.filter(v=>v.on && v.cap>0 && N(v.depo)===N(d.key)), avail=availSet();
       // HTL alımı: şoför (ve çarşamba–cuma tır) teslimat turlarından ayrılır
       let htl=null;
       if(FT.htl && N(d.key)===N(FT.htl.depot||MAIN()) && $('htlOn').checked){

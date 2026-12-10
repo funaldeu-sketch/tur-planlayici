@@ -1,4 +1,4 @@
-/* Kurze Touren (kullanıcı 10.12.2026): tur sayısını bugünkü şoförler belirler, aracın Aktif kutusuna bakılmaz; bölünen turlar birleşmez.
+/* Kurze Touren (kullanıcı 10.12.2026): tur sayısı = bugünkü şoför ya da Aktif araç sayısı (hangisi azsa); bölünen turlar birleşmez.
    Çalıştırma: node test/e2e/kurze.e2e.js */
 const http = require('http');
 const fs = require('fs');
@@ -63,9 +63,9 @@ demoPlz['50829'] = [50.979, 6.889, 'Köln'];
     const nK = await plan();
     console.log('araç', nV, 'Weniger', nW, 'Kurze', nK);
     assert.ok(nK > nW, `Kurze Touren daha çok tur kurmalı: ${nK} / ${nW}`);
-    assert.ok(nK <= nV, 'araç sayısını aşmaz');
+    assert.strictEqual(nK, nV - 1, 'her Aktif araç bir tur almalı, Aktif olmayan sayılmaz');
     const vsel = await p.locator('#tours .tour select').evaluateAll(s => s.map(x => x.selectedOptions[0] && x.selectedOptions[0].textContent).join('|'));
-    assert.ok(vsel.includes(plate0), 'Aktif işareti kaldırılan araç Kurze Touren\'de kullanılabilir: ' + vsel);
+    assert.ok(!vsel.includes(plate0), 'Aktif işareti kaldırılan araç kullanılmamalı: ' + vsel);
     assert.deepStrictEqual(errs, []);
     console.log('kurze: tamam');
   } finally { await br.close(); app.kill(); mock.close(); if (hadPlz) fs.writeFileSync(PLZ, oldPlz); else fs.rmSync(PLZ, { force: true }); }
