@@ -354,7 +354,7 @@
     ['2. SEFER (Tur {0} dönüşünden sonra)', '2. FAHRT (nach Rückkehr von Tour {0})'],
     ['hedef {0} dk', 'Ziel {0} Min.'], ['Belge: {0}', 'Beleg: {0}'], ['NOT: {0}', 'NOTIZ: {0}'],
     ['{0} yeni adres bulunamadı (durak listesinde koordinat girin).', '{0} neue Adressen nicht gefunden (Koordinaten in der Stoppliste eintragen).'],
-    ["{0}'dan sonra", 'ab {0}'], ['{0} civarı', 'gegen {0}'], ['{0} palet', '{0} Paletten'], ['{0}–{1} arası', '{0}–{1}'],
+    ["{0}'dan sonra", 'ab {0}'], ['{0} civarı', 'gegen {0}'], ['{0}: {1} şoför için araç yok.', '{0}: {1} Fahrer ohne Fahrzeug.'], ['{0} palet', '{0} Paletten'], ['{0}–{1} arası', '{0}–{1}'],
     ['{0} tarihli belge Hanware\'de yok.', 'Für den {0} gibt es in Hanware keine Belege.'], ['Hanware\'de {0} belge var, ilk {1} tanesi alındı.', 'Hanware enthält {0} Belege; die ersten {1} wurden übernommen.'],
     ['Hanware hata verdi ({0}): {1}', 'Hanware meldet einen Fehler ({0}): {1}'], ['Hanware hata verdi ({0}).', 'Hanware meldet einen Fehler ({0}).'],
     ['Hanware bu işlem için yetki vermiyor. ({0})', 'Hanware erlaubt diesen Vorgang nicht. ({0})'],
