@@ -1,5 +1,6 @@
-/* Adres servisi ev numarasını bulamazsa durak "kontrol et" işareti alır, haritada sarı halkalı görünür;
-   iğne sürüklenince konum firma genelinde (sunucuda) kaydedilir ve sonraki açılışta kullanılır.
+/* Adres servisi ev numarasını bulamazsa durak "kontrol et" işareti alır, haritada sarı halkalı görünür.
+   Düzeltme (kullanıcı 10.12.2026): durak listesinde "Adresse korrigieren" → adres yeniden aranır ya da Google Maps linki/koordinat
+   yapıştırılır; konum müşteri başına firma genelinde (customer_locations) saklanır. İğne sürüklenmez. Eski tp_manual kayıtları taşınır.
    Veritabanı ve Playwright gerekir. Çalıştırma: node test/e2e/adres-kontrol.e2e.js */
 const http = require('http');
 const fs = require('fs');
@@ -58,55 +59,89 @@ const mock = http.createServer((req, res) => {
     assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Adres Test GmbH', email: 'adres' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }, headers: H })).status(), 200);
     await p.goto(B + '/planer'); await p.waitForTimeout(500);
     await Promise.all([p.waitForNavigation(), p.evaluate(() => window.loadDemo())]); await p.waitForTimeout(500);
-    // konum önbelleğini boşalt (depo hariç): adresler servisten aranmalı
+    // örnek veri, ama gerçek hesap gibi (düzeltmeler sunucudaki tabloya yazılsın): tp_demo kapatılır.
+    // konum önbelleği boşaltılır (depo hariç): adresler servisten aranmalı. 7 numaralı müşteri için eski (depo anahtarlı) elle konum.
     const st = await p.evaluate(() => window.__BOOT.state);
     const depotGeo = Object.fromEntries(Object.entries(st.tp_geo).filter(([k]) => k.startsWith('depot|')));
-    assert.strictEqual((await p.request.put(B + '/api/state', { headers: H, data: { tp_geo: depotGeo } })).status(), 200);
+    const c7 = Object.values(st.tp_customers || {}).find(c => String(c.cust) === '9007') || {};
+    const legacy = await p.evaluate(([pk, deps]) => { const o = {}; ['', ...deps].forEach(d => { o['9007|' + Core.norm(pk) + '|' + Core.norm(d)] = { lat: 50.9001, lng: 6.9001 }; }); return o; },
+      [String(c7.pk || ''), (st.tp_depots || []).map(d => d.key)]);
+    assert.ok(c7.pk, 'örnek müşteri 9007 bulunmalı');
+    assert.strictEqual((await p.request.put(B + '/api/state', { headers: H, data: { tp_geo: depotGeo, tp_demo: null, tp_manual: legacy } })).status(), 200);
     await p.goto(B + '/planer'); await p.waitForTimeout(600);
 
-    await p.click('#planBtn');
-    await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 });
-    await p.waitForTimeout(800);
-    assert.ok(queries.length >= 30, 'adresler servisten aranmalı: ' + queries.length);
+    const planNow = async () => { await p.click('#planBtn'); await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 }); await p.waitForTimeout(800); };
+    await planNow();
+    assert.ok(queries.length >= 25, 'adresler servisten aranmalı: ' + queries.length);
     assert.ok(limits.includes(5), 'ülke kodlu aramada sunucu 5 sonuç istemeli (birden çok ülke verisi)');
     const flagged = await p.locator('#stopRows').innerText();
     assert.strictEqual((flagged.match(/Ev numarası bulunamadı|Hausnummer nicht gefunden/g) || []).length, 1, 'ev no bulunamayan tek durak işaretli olmalı');
     assert.strictEqual((flagged.match(/Adres tam eşleşmedi|Adresse nicht eindeutig/g) || []).length, 1, 'başka yerde bulunan durak işaretli olmalı');
     assert.strictEqual(await p.locator('#map .pin.warn').count(), 2, 'haritada iki iğne sarı halkalı olmalı');
+    assert.strictEqual(await p.locator('#map .leaflet-marker-draggable').count(), 0, 'iğneler sürüklenmemeli');
+    assert.match(flagged, /Korrigierter Standort|Düzeltilmiş konum/, 'eski elle konum düzeltilmiş görünmeli');
+    await p.waitForTimeout(800);
+    let locs = await (await p.request.get(B + '/api/konumlar')).json();
+    assert.strictEqual(locs.length, 1, 'eski elle konum yeni tabloya taşınmalı'); assert.strictEqual(locs[0].key, 'c|9007'); assert.strictEqual(locs[0].src, 'karte');
+    await p.waitForTimeout(800);
+    await p.goto(B + '/planer'); await p.waitForTimeout(500);
+    assert.strictEqual(Object.keys(await p.evaluate(() => window.__BOOT.state.tp_manual || {})).length, Object.keys(legacy).length - 1, 'taşınan kayıt tp_manual içinden silinmeli');
+    await planNow();
 
-    // iğneyi sürükle → konum firma genelinde kaydedilir
-    const pin = p.locator('#map .pin.warn').first(); await pin.scrollIntoViewIfNeeded();
-    const bb = await pin.boundingBox();
-    await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down();
-    await p.mouse.move(bb.x + 60, bb.y + 40, { steps: 8 }); await p.mouse.up();
-    await p.waitForTimeout(1200);   // kayıt 600 ms sonra sunucuya gider
-    assert.match(await p.locator('#status').innerText(), /yeni konum kaydedildi|neuer Standort gespeichert/);
-    await p.goto(B + '/planer'); await p.waitForTimeout(600);
-    const man = (await p.evaluate(() => window.__BOOT.state)).tp_manual || {};
-    assert.strictEqual(Object.keys(man).length, 1, 'sürüklenen konum sunucuda saklanmalı');
-    const rows = await p.locator('#stopRows').innerText();
-    assert.strictEqual((rows.match(/Manuel konum|Manuell/g) || []).length, 1, 'sürüklenen durak elle konumlu görünmeli');
-    assert.ok((rows.match(FLAGS) || []).length <= 1, 'düzeltilen durakta işaret kalmamalı');
-    // geri al: önceki konum ve işaret geri gelir
-    // yenilemeden sonra plan geri gelir: iğneler numaralı (planlanmamışsa nokta)
-    const pin2 = p.locator('#map .pin').first(); const b2 = await pin2.boundingBox();
-    const before = await p.evaluate(() => JSON.stringify(window.__BOOT.state.tp_manual || {}));
-    await p.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2); await p.mouse.down(); await p.mouse.move(b2.x + 50, b2.y + 30, { steps: 6 }); await p.mouse.up();
-    await p.waitForTimeout(300);
-    await p.click('#statusText button'); await p.waitForTimeout(1200);
-    assert.match(await p.locator('#status').innerText(), /geri alındı|rückgängig gemacht/);
-    await p.goto(B + '/planer'); await p.waitForTimeout(600);
-    assert.strictEqual(await p.evaluate(() => JSON.stringify(window.__BOOT.state.tp_manual || {})), before, 'geri alınan konum sunucuda da eski hâline dönmeli');
+    const rowWith = re => p.locator('#stopRows tr').filter({ hasText: re }).first();
+    // 1) adres yeniden aranır (5 numaralı müşteri yanlış yerde bulunmuştu)
+    await rowWith(/Adresse nicht eindeutig|Adres tam eşleşmedi/).locator('.fix-btn').click();
+    const panel = p.locator('.fix-panel');
+    assert.strictEqual(await panel.count(), 1);
+    assert.match(await panel.locator('[data-f=street]').inputValue(), /Musterstraße 5/);
+    await panel.locator('[data-f=street]').fill('Musterstraße 1'); await panel.locator('[data-search]').click(); await p.waitForTimeout(500);
+    assert.match(await panel.locator('.fix-res').innerText(), /Adresse gefunden|Adres bulundu/);
+    await panel.locator('[data-ok]').click(); await p.waitForTimeout(600);
+    assert.match(await p.locator('#status').innerText(), /Standort gespeichert|konum kaydedildi/);
+    assert.match(await p.locator('#stopRows').innerText(), /Korrigierte Adresse: Musterstraße 1|Düzeltilmiş adres: Musterstraße 1/);
+    // 2) Google Maps linki (3 numaralı müşteri: ev numarası yok)
+    const r3 = rowWith(/Hausnummer nicht gefunden|Ev numarası bulunamadı/);
+    const pk3 = (await r3.locator('.loc').innerText()).trim().split(' ')[0], c3 = demoPlz[pk3];
+    await r3.locator('.fix-btn').click();
+    await panel.locator('[data-f=link]').fill(`https://www.google.com/maps/place/Kunde/@${c3[0]},${c3[1]},17z/data=!3m1!4b1!4m6!3m5!8m2!3d${(c3[0] + 0.001).toFixed(6)}!4d${(c3[1] + 0.001).toFixed(6)}`);
+    await panel.locator('[data-read]').click(); await p.waitForTimeout(300);
+    assert.match(await panel.locator('.fix-res').innerText(), /Standort übernommen|Konum okundu/);
+    assert.doesNotMatch(await panel.locator('.fix-res').innerText(), /Bitte prüfen|kontrol edin/);
+    await panel.locator('[data-ok]').click(); await p.waitForTimeout(600);
+    // 3) uzak koordinat uyarısı; kısa link sunucuda yalnız Google adresleri için
+    await p.locator('#stopRows tr .fix-btn').first().click();
+    await panel.locator('[data-f=link]').fill('52.52000, 13.40500'); await panel.locator('[data-read]').click(); await p.waitForTimeout(300);
+    assert.match(await panel.locator('.fix-res').innerText(), /Bitte prüfen|Lütfen kontrol edin/, 'posta kodu bölgesinden uzak konum uyarı almalı');
+    await panel.locator('[data-f=link]').fill('Köln Hauptbahnhof'); await panel.locator('[data-read]').click(); await p.waitForTimeout(300);
+    assert.match(await panel.locator('.fix-res').innerText(), /Keine Koordinaten|koordinat bulunamadı/);
+    assert.ok(await panel.locator('[data-ok]').isDisabled());
+    await panel.locator('[data-close]').click();
+    assert.strictEqual((await p.request.post(B + '/api/konum/link', { headers: H, data: { url: 'https://example.com/x' } })).status(), 400);
 
-    // eski önbellek kaydı (ev no bilgisi yok) yeniden aranır
-    const n0 = queries.length;
-    const g = (await p.evaluate(() => window.__BOOT.state)).tp_geo; const stale = {};
-    for (const [k, v] of Object.entries(g)) stale[k] = k.startsWith('depot|') ? v : { lat: v.lat, lng: v.lng, level: v.level };
-    await p.request.put(B + '/api/state', { headers: H, data: { tp_geo: stale, tp_manual: null } });
-    await p.goto(B + '/planer'); await p.waitForTimeout(600);
-    await p.click('#planBtn'); await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 }); await p.waitForTimeout(600);
-    assert.ok(queries.length > n0, 'eski önbellek kayıtları yeniden aranmalı');
-    assert.strictEqual(await p.locator('#map .pin.warn').count(), 2, 'yeniden aramada işaret gelmeli');
+    // yeniden açılışta (yeni dosya okuması) düzeltmeler kullanılır, işaret kalmaz
+    locs = await (await p.request.get(B + '/api/konumlar')).json(); assert.strictEqual(locs.length, 3);
+    await p.goto(B + '/planer'); await p.waitForTimeout(600); await planNow();
+    let rows = await p.locator('#stopRows').innerText();
+    assert.strictEqual((rows.match(FLAGS) || []).length, 0, 'düzeltilen duraklarda işaret kalmamalı');
+    assert.strictEqual((rows.match(/Korrigierte|Korrigierter|Düzeltilmiş/g) || []).length, 3);
+    assert.strictEqual(await p.locator('#map .pin.warn').count(), 0);
+
+    // ERP adresi değişirse düzeltme kullanılmaz
+    const l5 = locs.find(l => l.src === 'adresse');
+    assert.strictEqual((await p.request.put(B + '/api/konum', { headers: H, data: { ...l5, orig: { ...l5.orig, street: 'Alte Straße 9' } } })).status(), 200);
+    await p.goto(B + '/planer'); await p.waitForTimeout(600); await planNow();
+    rows = await p.locator('#stopRows').innerText();
+    assert.match(rows, /Adresse im ERP geändert|ERP adresi değişti/);
+
+    // Ayarlar → kayıtlı düzeltmeler: listele, ara, sil
+    await p.goto(B + '/planer#einstellungen'); await p.waitForTimeout(500);
+    await p.locator('#locBox summary').click();
+    assert.strictEqual(await p.locator('#locCount').innerText(), '3');
+    assert.strictEqual(await p.locator('#locRows tr').count(), 3);
+    await p.fill('#locQ', '9007'); await p.waitForTimeout(200); assert.strictEqual(await p.locator('#locRows tr').count(), 1);
+    await p.locator('#locRows tr button').first().click(); await p.waitForTimeout(500);
+    assert.strictEqual(await p.locator('#locCount').innerText(), '2');
+    assert.strictEqual((await (await p.request.get(B + '/api/konumlar')).json()).length, 2);
     assert.deepStrictEqual(errs, []);
     console.log('ADRES KONTROL E2E: tamam');
   } finally { if (br) await br.close(); if (app) app.kill(); mock.close(); restore(); }

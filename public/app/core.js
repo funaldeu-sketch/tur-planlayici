@@ -709,6 +709,25 @@ function pkOutside(pt, pk, table){
   const d0=hav(pt,{lat:own[0],lng:own[1]}); if(d0<=3) return {out:false, km:d0};
   let dn=Infinity, near=null; for(const k in table){ if(k===pk) continue; const e=table[k]; if(Math.abs(e[0]-pt.lat)>0.3) continue; const d=hav(pt,{lat:e[0],lng:e[1]}); if(d<dn){ dn=d; near=k; } }
   return {out: d0>2.5*dn, km:d0, near, nearKm:dn}; }
-return {twStep,twMiss,TW_TOL,addrMatch,pkOutside,streetKey,kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,tourRows,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,decodeText,gridToRows,groupStops,hav,solve};
+/* Yapıştırılan konum (kullanıcı 10.12.2026): Google Maps linki, "50.93, 6.95" ya da 50°56'10"N 6°57'12"E.
+   Kısa link (maps.app.goo.gl) → {short:true}: sunucu yönlendirmeyi çözer. Konum okunamazsa null. */
+function parseLoc(text){
+  const t=String(text||'').trim(); if(!t) return null;
+  const ok=(a,b)=>{ const lat=+a, lng=+b; return Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180&&!(lat===0&&lng===0)? {lat,lng} : null; };
+  if(/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl|g\.co)\//i.test(t)) return {short:true};
+  let s=t; try{ s=decodeURIComponent(t); }catch(e){}
+  const D='(-?\\d{1,3}\\.\\d+)';
+  // iğnenin kendisi (!3d/!4d) haritanın ortasından (@) önce gelir
+  let m=s.match(new RegExp('!3d'+D+'!4d'+D)); if(m) return ok(m[1],m[2]);
+  m=s.match(new RegExp('[?&](?:q|query|ll|daddr|destination|center)=(?:loc:)?'+D+'\\s*,\\s*'+D)); if(m) return ok(m[1],m[2]);
+  m=s.match(new RegExp('/@'+D+','+D)); if(m) return ok(m[1],m[2]);
+  m=s.match(new RegExp('/(?:place|search|dir)/(?:[^/]*/)?'+D+',\\s*\\+?'+D)); if(m) return ok(m[1],m[2]);
+  if(/^https?:/i.test(s)) return null;
+  m=s.match(/(\d{1,3})°\s*(\d{1,2})['′]\s*([\d.,]+)\s*["″]?\s*([NS])[\s,;]+(\d{1,3})°\s*(\d{1,2})['′]\s*([\d.,]+)\s*["″]?\s*([EOW])/i);
+  if(m){ const dd=(d,mi,se,h)=>(+d + +mi/60 + parseFloat(se.replace(',','.'))/3600)*(/[SW]/i.test(h)?-1:1); return ok(dd(m[1],m[2],m[3],m[4]), dd(m[5],m[6],m[7],m[8])); }
+  m=s.match(/^\s*(-?\d{1,2}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)\s*$/); if(m) return ok(m[1],m[2]);
+  m=s.match(/^\s*(-?\d{1,2},\d+)\s*[; ]\s*(-?\d{1,3},\d+)\s*$/); if(m) return ok(m[1].replace(',','.'),m[2].replace(',','.'));
+  return null; }
+return {parseLoc,twStep,twMiss,TW_TOL,addrMatch,pkOutside,streetKey,kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,tourRows,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,decodeText,gridToRows,groupStops,hav,solve};
 })();
 if(typeof module!=='undefined') module.exports=Core;

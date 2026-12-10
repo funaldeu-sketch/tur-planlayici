@@ -107,7 +107,6 @@ tr.off td{color:var(--muted)}
 .pin{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font:600 11px var(--f-mono);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
 .pin.dot{width:14px;height:14px;background:#5d6b78;border-width:2px}
 .pin.warn{outline:3px solid #e0a100;outline-offset:1px}
-.leaflet-marker-draggable{cursor:move}
 .depot-pin{width:20px;height:20px;background:#17212b;border:3px solid #e0a100}
 .tours{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,620px),1fr));gap:14px;align-items:start}
 .tours>.depot-head,.tours>.empty{grid-column:1/-1}
@@ -297,7 +296,6 @@ td.geo-cell{white-space:nowrap}
 td.geo-cell .ll-box{display:inline-block;margin-left:6px;vertical-align:middle}
 td.geo-cell .ll-box summary{cursor:pointer;color:var(--muted);font-size:12px}
 td.geo-cell .ll-box input{width:170px;margin-top:4px}
-#map.picking,#map.picking .leaflet-interactive{cursor:crosshair}
 @keyframes pinPulse{0%{transform:scale(1)}40%{transform:scale(1.8)}100%{transform:scale(1)}}
 .leaflet-marker-icon.pulse .pin{animation:pinPulse .8s ease 2}
 #map.pm{background:#e2dfda} /* harita dosyasının kara rengi: kenarda gri boşluk görünmesin */
@@ -382,3 +380,14 @@ dialog.past::backdrop{background:rgba(23,33,43,.45)}
 .ana-table th{user-select:none}
 @media (max-width:600px){.ana-kpi>b{font-size:22px}.ana-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ana-charts{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){.topbar{gap:6px}.views{gap:0}.views a{padding:7px 7px;font-size:13.5px}.topbar .avatar{width:34px;height:34px}}
+/* Adresi düzelt paneli (durak listesi) ve kayıtlı düzeltmeler */
+.fix-btn.warn{border-color:var(--danger);color:var(--danger)}
+.geo-cell{white-space:nowrap}
+.fix-tr>td{background:var(--bg-soft,#f7f8fa);padding:12px 14px}
+.fix-panel{display:grid;gap:10px;white-space:normal;position:sticky;left:14px;max-width:min(1100px,calc(100vw - 100px))}
+.fix-panel .fix-t{font-weight:600;margin-bottom:4px}
+.fix-panel .row{flex-wrap:wrap;align-items:flex-end;gap:8px}
+.fix-panel .fix-res .bad,.fix-panel .fix-res.bad{color:var(--danger)}
+.fix-panel .fix-res.ok{color:var(--ok,#2b8a3e)}
+.fix-panel .fix-act{align-items:center}
+#locBox table{width:100%}
