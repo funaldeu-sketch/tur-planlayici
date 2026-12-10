@@ -13,11 +13,12 @@ const OSRM = (process.env.OSRM_URL || 'http://localhost:5000').replace(/\/+$/, '
 const [file, email] = process.argv.slice(2);
 if (!file || !email) { console.error('Kullanım: node scripts/geotab-kiyas.js <geotab.xlsx> <firma kullanıcısının e-postası>'); process.exit(2); }
 
-const N = s => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
+const N = s => String(s || '').toUpperCase().replace(/[\s-]+/g, '');   // plaka: boşluk ve tire yok sayılır
 const hav = (a, b) => { const r = x => x * Math.PI / 180, dLa = r(b[0] - a[0]), dLo = r(b[1] - a[1]);
   return 2 * 6371 * Math.asin(Math.sqrt(Math.sin(dLa / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLo / 2) ** 2)); };
 // Excel tarih/süre: sayı (gün) ya da Date
-const days = v => v instanceof Date ? v.getTime() / 864e5 + 25569 : typeof v === 'number' ? v : null;
+const days = v => { if (v instanceof Date) return v.getTime() / 864e5 + 25569; if (typeof v === 'number') return v;
+  const m = String(v || '').match(/^(\d+):(\d{2}):(\d{2})(?:[.,]\d+)?$/); return m ? (+m[1] * 3600 + +m[2] * 60 + +m[3]) / 86400 : null; };   // süre "hh:mm:ss" metni de olabilir
 const sinif = cap => cap == null ? null : cap <= 1500 ? '3,5 t' : cap <= 3500 ? '7,5 t' : cap <= 7000 ? '12 t' : '18 t+';
 const SINIFLAR = ['3,5 t', '7,5 t', '12 t', '18 t+'];
 const bant = km => km < 15 ? 'şehir <15 km' : km < 50 ? 'orta 15-50 km' : 'uzun ≥50 km';
@@ -43,7 +44,7 @@ async function osrm(a, b) {
   const depots = (st.tp_depots || []).map(d => d.pos || (d.lat != null ? { lat: d.lat, lng: d.lng } : null)).filter(Boolean).map(p => [p.lat, p.lng]);
 
   // Geotab Data sayfası: başlık satırı "DeviceName" ile başlar
-  const wb = XLSX.readFile(file, { cellDates: true });
+  const wb = XLSX.readFile(file, { cellDates: false })   // tarihler seri sayı kalır: duvar saati, konteynerin saat diliminden bağımsız;
   const ws = wb.Sheets.Data || wb.Sheets[wb.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true });
   const hi = rows.findIndex(r => r && r[0] === 'DeviceName'); if (hi < 0) throw new Error('Geotab Data sayfası bulunamadı (DeviceName başlığı yok)');
@@ -71,6 +72,9 @@ async function osrm(a, b) {
     // durak süresi: depo dışı, 3-120 dk
     if (b.stopMin >= 3 && b.stopMin <= 120 && !depots.some(d => hav(d, b.ll) < 1.5)) (stops[k] = stops[k] || []).push(b.stopMin);
   }
+  const bilinmeyen = [...new Set(trips.map(t => t.dev))].filter(d => !cap.has(d));
+  if (bilinmeyen.length) console.log('Araç listesinde olmayan (sınıflandırılmadı): ' + bilinmeyen.join(', '));
+  if (!pairs.length) throw new Error('Karşılaştırılacak yolculuk yok: plakalar araç listesiyle eşleşmiyor ya da süre/mesafe sütunları okunamadı.');
   console.log(`Geotab: ${trips.length} yolculuk, karşılaştırılan ${pairs.length} (sınıfsız araç ${skipped.sinif}, hafta sonu/gece ${skipped.saat}, 2 km altı ${skipped.kisa}).`);
   console.log(`Program ayarları: yol süresi payı %${Math.round((dF - 1) * 100)}, durak ${svcMin} dk + ${svcKg} dk/100 kg. Depo: ${depots.length}.`);
 
@@ -82,6 +86,8 @@ async function osrm(a, b) {
   }
   // gerçek yol OSRM yolundan çok farklıysa (ara durak, sapma) karşılaştırma dışı
   const ok = pairs.filter(p => { if (!p.o) return false; const r = p.km / p.o.km; if (r < 0.8 || r > 1.25) { sapma++; return false; } return true; });
+  if (!pairs.some(p => p.o)) throw new Error('Yol servisi (OSRM) yanıt vermedi: ' + OSRM);
+  if (!ok.length) throw new Error('Hiçbir yolculuk OSRM güzergâhıyla eşleşmedi (mesafe birimi km mi?).');
   console.log(`OSRM'den farklı güzergâh (km farkı %20'den fazla) ${sapma}, yanıtsız ${pairs.filter(p => !p.o).length}; kalan ${ok.length}.\n`);
 
   // sınıf × mesafe bandı: gerçek süre / programın süresi
@@ -101,6 +107,8 @@ async function osrm(a, b) {
   for (const dev of [...new Set(ok.map(p => p.dev))].sort()) { const g = ok.filter(p => p.dev === dev);
     const h = g.reduce((s, p) => s + p.h, 0), ph = g.reduce((s, p) => s + p.o.h * dF, 0);
     console.log(`${dev} (${g[0].k}): ${g.length} yolculuk, oran ${r1(h / ph * 100)} %`); }
-  console.log('\nÖneri: sınıf payı ≈ (oran − 1). Bu çıktıyı olduğu gibi geliştiriciye gönderin.');
+  console.log('\nÖNERİLEN TOPLAM YOL PAYI (sınıfa göre) = (1 + mevcut pay) × oran − 1');
+  for (const k of SINIFLAR) if (sonuc[k]) console.log(`${k}: %${Math.round((dF * sonuc[k] - 1) * 100)} (şu an %${Math.round((dF - 1) * 100)})`);
+  console.log('\nBu çıktıyı olduğu gibi geliştiriciye gönderin.');
   await pool.end();
 })().catch(async e => { console.error('Hata:', e.message); await pool.end().catch(() => {}); process.exit(1); });
