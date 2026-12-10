@@ -20,7 +20,7 @@ function synth(seed, n) {
   return { day: 'synth-' + seed + '-' + n, depot, vehicles, svcH: 0.3, solveBase: { maxH: 8, maxHFar: 10, bigTh: 2800, bigPen: 50, departH: 7, openH: 7 }, stops };
 }
 function inst(day) {
-  const pts = [{ ...day.depot }, ...day.stops.map(s => { const nt = NEW.parseNote(s.note || ''); return { ...s, turs: [s.tur], first: false, fixed: !!s.fixedTour, deadline: nt.deadline, open: nt.open, twSoft: !process.env.KIYAS_HARD && nt.deadline != null, openSoft: !process.env.KIYAS_HARD && nt.open != null }; })];
+  const pts = [{ ...day.depot }, ...day.stops.map(s => { const nt = NEW.parseNote(s.note || ''); return { ...s, turs: [s.tur], first: false, fixed: !!s.fixedTour, deadline: nt.deadline, open: nt.open, twSoft: !process.env.KIYAS_HARD && nt.deadline != null, openSoft: !process.env.KIYAS_HARD && nt.open != null, far: NEW.hav(day.depot, s) > 180, near: NEW.hav(day.depot, s) < 50 }; })];
   const D = pts.map(a => pts.map(b => hav(a, b) * 1.3)), T = D.map(r => r.map(v => v / 55));
   const kg = pts.map((p, i) => i ? p.kg : 0), first = pts.map(() => false), svcH = pts.map((p, i) => i ? (day.svcH || 0.3) : 0);
   const groups = new Map(); pts.forEach((p, k) => { if (!k) return; const g = NEW.tourKey(p.tur) || '(tursuz)'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(k); });
