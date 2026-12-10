@@ -58,7 +58,8 @@ let geo=LS.get('tp_geo',{}), manual=LS.get('tp_manual',{});
    Anahtar müşteri no, yoksa ad + posta kodu; depo anahtarda yok. ERP adresi sonradan değişirse düzeltme uygulanmaz. */
 const LOC_DEMO=!!LS.get('tp_demo',false);
 let LOCS=new Map((LOC_DEMO? LS.get('tp_locs_demo',[]) : (BOOT.locs||[])).map(l=>[l.key,l]));
-const locKey=s=>String(s.cust||'').trim()? 'c|'+N(s.cust) : 'n|'+N(s.name)+'|'+N(String(s.pk||'').replace(/\s+/g,''));
+// aynı müşteri no ile birden çok teslim adresi (şube) olabilir: anahtarda ERP'deki posta kodu da var (tester bulgusu PR 59)
+const locKey=s=>{ const o=s.orig||s, pk=N(String(o.pk||'').replace(/\s+/g,'')); return String(s.cust||'').trim()? 'c|'+N(s.cust)+'|'+pk : 'n|'+N(s.name)+'|'+pk; };
 const sameOrig=(a,b)=>!!a && !!b && N(a.street||'')===N(b.street||'') && N(String(a.pk||'').replace(/\s+/g,''))===N(String(b.pk||'').replace(/\s+/g,''));
 async function saveLoc(rec){
   if(LOC_DEMO){ LOCS.set(rec.key,{...rec, at:new Date().toISOString()}); LS.set('tp_locs_demo',[...LOCS.values()]); return LOCS.get(rec.key); }
@@ -77,7 +78,7 @@ function applyLocs(){
     else if(manual[s.key]){ const m=manual[s.key]; s.lat=m.lat; s.lng=m.lng; s.geo='manuel'; moved.push(s); } });
   moved.forEach(s=>{ const k=s.key; saveLoc({key:locKey(s), name:s.name, orig:s.orig, street:s.street, pk:s.pk, city:s.city, cc:s.cc, lat:s.lat, lng:s.lng, src:'karte'})
     .then(L=>{ s.fix=L; delete manual[k]; LS.set('tp_manual',manual); renderLocs(); }).catch(e=>console.warn('Konum taşınamadı', e)); }); }
-function setStopLoc(key, L){ stops.forEach(x=>{ if(locKey(x)!==key) return; x.locStale=null;
+function setStopLoc(key, L){ stops.forEach(x=>{ if(locKey(x)!==key || (L && !sameOrig(L.orig, x.orig||x))) return; x.locStale=null;
   if(L){ x.lat=L.lat; x.lng=L.lng; x.geo='manuel'; x.fix=L; } else { x.lat=x.lng=undefined; x.geo=''; x.fix=null; } }); }
 let stops=[], plan=null, map, layer, busy=false, lastGrid=null, lastDetect=null;
 const st=LS.get('tp_settings',{});
@@ -1004,7 +1005,7 @@ function driverText(r){
   const NA=t_('ATANMADI');
   let t=f_('TUR {0} — {1} deposu — {2}', r.label+(r.name?' ('+r.name+')':''), r.g.depot.key, d)+'\n'+f_('Araç: {0} · Şoför: {1}', v?v.plate:NA, r.driver||NA)+(r.second?' · '+f_('2. SEFER (Tur {0} dönüşünden sonra)', r.second.label):'')+'\n'+f_('Çıkış: {0} {1} depo', fc(e.dep), r.g.depot.key)+'\n';
   const hedef=kg=>kg<=150?8:kg<=600?12:kg<=1500?20:25; // şoför hedef boşaltma süresi (dk)
-  r.stops.forEach((k,j)=>{ const p=r.g.pts[k]; t+=`${j+1}) ~${fc(e.arr[j])}  [${f_('hedef {0} dk', hedef(p.kg))}]  ${p.name} — ${p.pk} ${p.city}${p.cc!=='de'?' ('+p.cc.toUpperCase()+')':''} — ${fmt(p.kg,1)} kg — ${f_('Belge: {0}', p.belge.join(', '))}${p.notes.length?'\n   '+f_('NOT: {0}', p.notes.join(' / ')):''}\n`; });
+  r.stops.forEach((k,j)=>{ const p=r.g.pts[k]; t+=`${j+1}) ~${fc(e.arr[j])}  [${f_('hedef {0} dk', hedef(p.kg))}]  ${p.name} — ${fixAddr(p).pk} ${fixAddr(p).city}${p.cc!=='de'?' ('+p.cc.toUpperCase()+')':''} — ${fmt(p.kg,1)} kg — ${f_('Belge: {0}', p.belge.join(', '))}${p.notes.length?'\n   '+f_('NOT: {0}', p.notes.join(' / ')):''}\n`; });
   t+=f_('Dönüş: ~{0} · {1} km · {2} kg', fc(e.back), fmt(r.km), fmt(r.kg))+'\n'+f_('Rota: {0}', mapsLinks(r).join('\n'))+'\n';
   return t;
 }

@@ -67,7 +67,10 @@ const mock = http.createServer((req, res) => {
     const legacy = await p.evaluate(([pk, deps]) => { const o = {}; ['', ...deps].forEach(d => { o['9007|' + Core.norm(pk) + '|' + Core.norm(d)] = { lat: 50.9001, lng: 6.9001 }; }); return o; },
       [String(c7.pk || ''), (st.tp_depots || []).map(d => d.key)]);
     assert.ok(c7.pk, 'örnek müşteri 9007 bulunmalı');
-    assert.strictEqual((await p.request.put(B + '/api/state', { headers: H, data: { tp_geo: depotGeo, tp_demo: null, tp_manual: legacy } })).status(), 200);
+    // tester bulgusu (PR 59): aynı müşteri no ile iki teslim adresi (şube). 9008 numaralı müşteri 9005'in başka PLZ'deki şubesi olur.
+    const custs = JSON.parse(JSON.stringify(st.tp_customers)), k8 = Object.keys(custs).find(k => String(custs[k].cust) === '9008'), c5 = Object.values(custs).find(c => String(c.cust) === '9005');
+    assert.ok(k8 && c5 && custs[k8].pk !== c5.pk, 'şube testi için farklı PLZ gerekli'); custs[k8].cust = '9005'; const branch = custs[k8].name;
+    assert.strictEqual((await p.request.put(B + '/api/state', { headers: H, data: { tp_geo: depotGeo, tp_demo: null, tp_manual: legacy, tp_customers: custs } })).status(), 200);
     await p.goto(B + '/planer'); await p.waitForTimeout(600);
 
     const planNow = async () => { await p.click('#planBtn'); await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 }); await p.waitForTimeout(800); };
@@ -82,7 +85,7 @@ const mock = http.createServer((req, res) => {
     assert.match(flagged, /Korrigierter Standort|Düzeltilmiş konum/, 'eski elle konum düzeltilmiş görünmeli');
     await p.waitForTimeout(800);
     let locs = await (await p.request.get(B + '/api/konumlar')).json();
-    assert.strictEqual(locs.length, 1, 'eski elle konum yeni tabloya taşınmalı'); assert.strictEqual(locs[0].key, 'c|9007'); assert.strictEqual(locs[0].src, 'karte');
+    assert.strictEqual(locs.length, 1, 'eski elle konum yeni tabloya taşınmalı'); assert.match(locs[0].key, /^c\|9007\|\d{5}$/); assert.strictEqual(locs[0].src, 'karte');
     await p.waitForTimeout(800);
     await p.goto(B + '/planer'); await p.waitForTimeout(500);
     assert.strictEqual(Object.keys(await p.evaluate(() => window.__BOOT.state.tp_manual || {})).length, Object.keys(legacy).length - 1, 'taşınan kayıt tp_manual içinden silinmeli');
@@ -99,6 +102,7 @@ const mock = http.createServer((req, res) => {
     await panel.locator('[data-ok]').click(); await p.waitForTimeout(600);
     assert.match(await p.locator('#status').innerText(), /Standort gespeichert|konum kaydedildi/);
     assert.match(await p.locator('#stopRows').innerText(), /Korrigierte Adresse: Musterstraße 1|Düzeltilmiş adres: Musterstraße 1/);
+    assert.doesNotMatch(await rowWith(branch).innerText(), /Korrigiert|Düzeltilmiş/, 'aynı müşteri nonun başka şubesi düzeltmeden etkilenmemeli');
     // 2) Google Maps linki (3 numaralı müşteri: ev numarası yok)
     const r3 = rowWith(/Hausnummer nicht gefunden|Ev numarası bulunamadı/);
     const pk3 = (await r3.locator('.loc').innerText()).trim().split(' ')[0], c3 = demoPlz[pk3];
@@ -125,6 +129,7 @@ const mock = http.createServer((req, res) => {
     assert.strictEqual((rows.match(FLAGS) || []).length, 0, 'düzeltilen duraklarda işaret kalmamalı');
     assert.strictEqual((rows.match(/Korrigierte|Korrigierter|Düzeltilmiş/g) || []).length, 3);
     assert.strictEqual(await p.locator('#map .pin.warn').count(), 0);
+    assert.doesNotMatch(rows, /Adresse im ERP geändert|ERP adresi değişti/, 'şube için yanlış ERP uyarısı olmamalı');
 
     // ERP adresi değişirse düzeltme kullanılmaz
     const l5 = locs.find(l => l.src === 'adresse');
