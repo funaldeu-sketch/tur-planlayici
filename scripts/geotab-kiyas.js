@@ -19,8 +19,9 @@ const hav = (a, b) => { const r = x => x * Math.PI / 180, dLa = r(b[0] - a[0]), 
 // Excel tarih/süre: sayı (gün) ya da Date
 const days = v => { if (v instanceof Date) return v.getTime() / 864e5 + 25569; if (typeof v === 'number') return v;
   const m = String(v || '').match(/^(\d+):(\d{2}):(\d{2})(?:[.,]\d+)?$/); return m ? (+m[1] * 3600 + +m[2] * 60 + +m[3]) / 86400 : null; };   // süre "hh:mm:ss" metni de olabilir
-const sinif = cap => cap == null ? null : cap <= 1500 ? '3,5 t' : cap <= 3500 ? '7,5 t' : cap <= 7000 ? '12 t' : '18 t+';
-const SINIFLAR = ['3,5 t', '7,5 t', '12 t', '18 t+'];
+// sınıflar uygulamadaki gibi (taşıma kapasitesi): ≤1,5 t, ≤4 t, ≤8 t, üstü
+const sinif = cap => cap == null ? null : cap <= 1500 ? '≤1,5 t' : cap <= 4000 ? '1,5-4 t' : cap <= 8000 ? '4-8 t' : '>8 t';
+const SINIFLAR = ['≤1,5 t', '1,5-4 t', '4-8 t', '>8 t'];
 const bant = km => km < 15 ? 'şehir <15 km' : km < 50 ? 'orta 15-50 km' : 'uzun ≥50 km';
 const BANTLAR = ['şehir <15 km', 'orta 15-50 km', 'uzun ≥50 km'];
 const med = a => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -39,7 +40,9 @@ async function osrm(a, b) {
   const st = Object.fromEntries((await pool.query('SELECT key, value FROM company_state WHERE company_id=$1', [u.rows[0].company_id])).rows.map(r => [r.key, r.value]));
   const fleet = st.tp_fleet3 || [], set = st.tp_settings || {};
   const cap = new Map(fleet.map(v => [N(v.plate), +v.cap || 0]));
-  const dF = 1 + Math.max(0, +(set.drivePct ?? 15) || 0) / 100;
+  // yol süresi payı: v7'den beri sınıf başına (drivePcts), önce tek değer (drivePct)
+  const PCT = set.v >= 7 && Array.isArray(set.drivePcts) ? set.drivePcts.map(Number) : [23, 40, 42, 36].map(() => +(set.drivePct ?? 15));
+  const fOf = k => 1 + Math.max(0, PCT[SINIFLAR.indexOf(k)] || 0) / 100;
   const svcMin = +(set.svc ?? 18), svcKg = +(set.svcKg ?? 0.5);
   const depots = (st.tp_depots || []).map(d => d.pos || (d.lat != null ? { lat: d.lat, lng: d.lng } : null)).filter(Boolean).map(p => [p.lat, p.lng]);
 
@@ -76,7 +79,7 @@ async function osrm(a, b) {
   if (bilinmeyen.length) console.log('Araç listesinde olmayan (sınıflandırılmadı): ' + bilinmeyen.join(', '));
   if (!pairs.length) throw new Error('Karşılaştırılacak yolculuk yok: plakalar araç listesiyle eşleşmiyor ya da süre/mesafe sütunları okunamadı.');
   console.log(`Geotab: ${trips.length} yolculuk, karşılaştırılan ${pairs.length} (sınıfsız araç ${skipped.sinif}, hafta sonu/gece ${skipped.saat}, 2 km altı ${skipped.kisa}).`);
-  console.log(`Program ayarları: yol süresi payı %${Math.round((dF - 1) * 100)}, durak ${svcMin} dk + ${svcKg} dk/100 kg. Depo: ${depots.length}.`);
+  console.log(`Program ayarları: yol süresi payı ${SINIFLAR.map((k, i) => k + ' %' + PCT[i]).join(', ')}, durak ${svcMin} dk + ${svcKg} dk/100 kg. Depo: ${depots.length}.`);
 
   // OSRM süreleri (8 paralel)
   let done = 0, sapma = 0;
@@ -96,19 +99,19 @@ async function osrm(a, b) {
   const sonuc = {};
   for (const k of SINIFLAR) for (const b of BANTLAR.concat('hepsi')) {
     const g = ok.filter(p => p.k === k && (b === 'hepsi' || bant(p.km) === b)); if (!g.length) continue;
-    const km = g.reduce((s, p) => s + p.km, 0), h = g.reduce((s, p) => s + p.h, 0), ph = g.reduce((s, p) => s + p.o.h * dF, 0);
+    const km = g.reduce((s, p) => s + p.km, 0), h = g.reduce((s, p) => s + p.h, 0), ph = g.reduce((s, p) => s + p.o.h * fOf(p.k), 0);
     const oran = h / ph; if (b === 'hepsi') sonuc[k] = oran;
-    console.log([k, b, g.length, r1(km / h), r1(g.reduce((s, p) => s + p.o.km, 0) / ph), r1(oran * 100) + ' %', r1(med(g.map(p => p.h / (p.o.h * dF))) * 100) + ' %'].join(' | '));
+    console.log([k, b, g.length, r1(km / h), r1(g.reduce((s, p) => s + p.o.km, 0) / ph), r1(oran * 100) + ' %', r1(med(g.map(p => p.h / (p.o.h * fOf(p.k)))) * 100) + ' %'].join(' | '));
   }
   console.log('\nDURAK SÜRESİ (depo hariç, 3-120 dk, hafta içi; program: ' + svcMin + ' dk + kg payı)');
   for (const k of SINIFLAR) { const s = stops[k] || []; if (!s.length) continue;
     console.log(`${k}: ${s.length} durak, medyan ${r1(med(s))} dk, ortalama ${r1(s.reduce((a, b) => a + b, 0) / s.length)} dk`); }
   console.log('\nARAÇ BAZINDA (tüm bantlar)');
   for (const dev of [...new Set(ok.map(p => p.dev))].sort()) { const g = ok.filter(p => p.dev === dev);
-    const h = g.reduce((s, p) => s + p.h, 0), ph = g.reduce((s, p) => s + p.o.h * dF, 0);
+    const h = g.reduce((s, p) => s + p.h, 0), ph = g.reduce((s, p) => s + p.o.h * fOf(p.k), 0);
     console.log(`${dev} (${g[0].k}): ${g.length} yolculuk, oran ${r1(h / ph * 100)} %`); }
   console.log('\nÖNERİLEN TOPLAM YOL PAYI (sınıfa göre) = (1 + mevcut pay) × oran − 1');
-  for (const k of SINIFLAR) if (sonuc[k]) console.log(`${k}: %${Math.round((dF * sonuc[k] - 1) * 100)} (şu an %${Math.round((dF - 1) * 100)})`);
+  for (const k of SINIFLAR) if (sonuc[k]) console.log(`${k}: %${Math.round((fOf(k) * sonuc[k] - 1) * 100)} (şu an %${Math.round((fOf(k) - 1) * 100)})`);
   console.log('\nBu çıktıyı olduğu gibi geliştiriciye gönderin.');
   await pool.end();
 })().catch(async e => { console.error('Hata:', e.message); await pool.end().catch(() => {}); process.exit(1); });

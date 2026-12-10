@@ -317,9 +317,21 @@
           <summary>Gelişmiş</summary>
           <div class="row" style="margin-top:8px">
             <div class="field"><span class="label">+ 100 kg başına (dk)</span><input id="svcKg" type="number" min="0" step="0.1" value="0.5"></div>
-            <div class="field"><span class="label">Yol süresi payı (%)</span><input id="drivePct" type="number" min="0" value="15"></div>
             <div class="field"><span class="label" title="Depodan kuş uçuşu 180 km'den uzak durağı olan turlar">Uzak tur süre sınırı (saat)</span><input id="maxHFar" type="number" min="1" step="0.5" value="10"></div>
             <div class="field"><span class="label" title="Büyük araçtan (2,8 t ve üstü) sonra iki katı beklenir">İki çıkış arası bekleme (dk)</span><input id="gapOne" type="number" min="0" value="30"></div>
+          </div>
+          <div class="field" style="margin-top:8px"><span class="label">Yol süresi payı (araç sınıfına göre)</span>
+            <table class="dp-t" style="max-width:420px">
+              <thead><tr><th>Taşıma kapasitesi</th><th class="num">Araçlarınız</th><th class="num">Pay %</th></tr></thead>
+              <tbody>
+                <tr><td>1,5 t'a kadar</td><td class="num" id="dpN0"></td><td class="num"><input id="dp0" type="number" min="0" max="200" value="23" style="width:70px"></td></tr>
+                <tr><td>1,5–4 t</td><td class="num" id="dpN1"></td><td class="num"><input id="dp1" type="number" min="0" max="200" value="35" style="width:70px"></td></tr>
+                <tr><td>4–8 t</td><td class="num" id="dpN2"></td><td class="num"><input id="dp2" type="number" min="0" max="200" value="42" style="width:70px"></td></tr>
+                <tr><td>8 t üstü</td><td class="num" id="dpN3"></td><td class="num"><input id="dp3" type="number" min="0" max="200" value="36" style="width:70px"></td></tr>
+              </tbody>
+            </table>
+            <p class="hint" style="margin:4px 0 0">Harita süresine eklenir (trafik, kamyon hızı, molalar). Değerler gerçek araç verisinden ölçüldü. <a href="#" id="dpReset">Varsayılan değerlere dön</a></p>
+            <p class="hint" style="margin:2px 0 0">1,5 t'a kadar araçlarda durak süresi 4 dk kısa hesaplanır (ölçüm).</p>
           </div>
           <input id="bigTh" type="hidden" value="2800"><input id="gapBig" type="hidden" value="60"><input id="gapSmall" type="hidden" value="30">
           <p class="hint" style="margin:0">Çoğu firma için varsayılan değerler uygundur. Her depoda önce büyük araçlar çıkar; ilk müşteriye en erken teslim saatinden önce varacak araç daha geç çıkar.</p>
