@@ -1114,7 +1114,7 @@ function renderPlan(){
       mapsLinks(r).forEach((u,k,arr)=>{ const a=document.createElement('a'); a.className='btn'; a.href=u; a.target='_blank'; a.rel='noopener'; a.textContent=arr.length>1?`Google Maps ${k+1}. kısım`:'Google Maps\'te aç'; act.appendChild(a); });
       const cp=document.createElement('button'); cp.type='button'; cp.textContent='Şoför için kopyala'; cp.onclick=()=>copy(driverText(r),cp); act.appendChild(cp);
       const pr=document.createElement('button'); pr.type='button'; pr.textContent='Şoför listesini yazdır'; pr.onclick=()=>printTour(r); act.appendChild(pr);
-      const lateStops=r.stops.map((k,j)=>[g.pts[k],e.arr[j]]).filter(([p,a])=>Core.twMiss(p,a)>0).map(([p,a])=>p.name+' ('+f_('{0} isteniyor, varış {1}',(p.open!=null?clock(p.open)+'–':'')+clock(p.deadline),fc(a))+')');
+      const lateStops=r.stops.map((k,j)=>[g.pts[k],e.arr[j]]).filter(([p,a])=>Core.twMiss(p,a)>0).map(([p,a])=>p.name+' ('+f_('{0} isteniyor, varış {1}',(p.open!=null&&p.open===p.deadline)?clock(p.open):(p.open!=null?clock(p.open)+'–':'')+clock(p.deadline),fc(a))+')');
       const notes=[]; if(lateStops.length) notes.push(`Teslim saati kaçıyor: ${lateStops.join(', ')}. Bu turu daha erken çıkacak bir araca verin ya da ilk çıkış saatini öne alın.`); if(near){ const m=document.createElement('div'); m.className='hint'; m.textContent=`Kapasite sınırında: +${fmt(r.kg-cap)} kg (%5 tolerans içinde).`; el.insertBefore(m,el.querySelector('.actions')); }
       const dup=r.driver? g.routes.find(x=>x!==r && x.driver && N(x.driver)===N(r.driver) && x.second!==r && r.second!==x && !(x.v===r.v && x.v>=0)) : null;
       if(dup) notes.push(`${r.driver} aynı saatlerde Tur ${dup.label} için de seçili.`);

@@ -120,10 +120,13 @@ function parseNote(text){
   const DL_KW='(?:en\\s*ge[cç]|sp(?:ä|ae)testens|\\bbis|\\bvor|\\btot|uiterlijk|\\bvoor|\\bvóór|\\bavant|au\\s+plus\\s+tard|jusqu\'?\\s*(?:à|a|au)?|\\bbefore|\\bby|\\buntil|\\btill|no\\s+later\\s+than|\\blatest)';
   // "11.30 - 12.00 arası": boşluklu tire saat aralığıdır, not parçalarını ayıran tire değil (9.12.2026)
   const T2=T.replace(/(\b\d{1,2}(?:[:.,]\d{2})?\s*(?:uhr|uur|h)?)\s+[-–]\s+(?=\d{1,2}(?:[:.,h]\d{2})?\b)/gi,'$1-');
-  const parts=T2.split(/[();!\n]+|\.(?=\s|$)|\s-\s|,\s+/).map(x=>x.trim()).filter(Boolean);
+  const DATE='(?:[0-2]?\\d|3[01])\\.(?:0?[1-9]|1[0-2])';
+  const parts=T2.split(/[();!\n]+|(?<!\b(?:[0-2]?\d|3[01])\.(?:0?[1-9]|1[0-2]))\.(?=\s|$)|\s-\s|,\s+/).map(x=>x.trim()).filter(Boolean);
   for(const raw of parts){
     let p=raw.toLowerCase().replace(/ı/g,'i').replace(/[’`´]/g,"'");
     p=p.replace(/\b(\d{1,2})h(\d{2})\b/g,'$1:$2').replace(/\b(\d{1,2})(?:[:.](\d{2}))?\s*([ap])\.?m\b\.?/g,(s,h,mm,ap)=>{ h=+h; if(h<1||h>12) return s; h=h%12+(ap==='p'?12:0); return h+':'+(mm||'00'); });
+    // tarih saat değildir: "22.12.", "bis 12.12.", "20.12.2026" (tester bulgusu 10.12.2026)
+    p=p.replace(new RegExp('\\b'+DATE+'\\.(?:\\d{2,4}\\b)?','g'),' datum ');
     const M=s=>{ const m=p.match(new RegExp(s)); return (m && !UNIT.test(p.slice(m.index+m[0].length)))? m : null; };
     if(NOTE_PAY.test(raw)){ r.ignored.push(raw); continue; }
     let hit=false;

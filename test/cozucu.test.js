@@ -165,5 +165,8 @@ test('not: 5 dilde saat okunur (DE, NL/Flaman, FR, EN, TR); sayı/fiyat saat say
   // yalın saat = o saat ±30 dk
   for (const t of ['14.30 uur', '14h30', '2:30 pm', 'à 14h30']) eq(t, 14.5, 14.5);
   // saat değil
+  // tarih saat değil
+  for (const t of ['22.12.', 'uiterlijk 20.12.', 'bis 12.12.', 'Urlaub bis 15.01.', 'nach 10.12.', 'Lieferung am 20.12.2026']) eq(t, null, null);
+  eq('Am 22.12. ab 14 Uhr', 14, null);
   for (const t of ['voor 10 dozen', 'na 10 stuks', 'by 10 boxes', 'Kasse 12.50 €', 'prijs 12.50', '40 Tane Kelle.', 'am Tor 3 klingeln']) eq(t, null, null);
 });
