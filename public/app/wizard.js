@@ -22,7 +22,7 @@
     fleet: curFleet.length ? curFleet.map(v => ({ plate: v.plate, cap: v.cap, depo: v.depo, drivers: (v.drivers || []).join(', '), on: v.on !== false })) : [{ plate: '', cap: '', depo: '', drivers: '', on: true }],
     rules: {
       depart: cs.depart || '07:00', openT: cs.openT || '07:00', svc: cs.svc ?? 18, maxH: cs.maxH ?? 8, maxHFar: cs.maxHFar ?? 10,
-      drivePct: cs.drivePct ?? 15, svcKg: cs.svcKg ?? 0.5,
+      svcKg: cs.svcKg ?? 0.5,
     },
   };
   /* Turlar: ERP'deki her tur bir depoya bağlanır (tp_tours2). Mevcut liste varsa ondan başlar; anlaşılamayan satırlar da korunur. */
@@ -124,9 +124,8 @@
           <label>+ her 100 kg için ek süre (dk)<input data-r="svcKg" type="number" min="0" step="0.1" value="${esc(r.svcKg)}"></label>
           <label>En uzun tur süresi (saat)<input data-r="maxH" type="number" min="1" step="0.5" value="${esc(r.maxH)}"></label>
           <label>Uzak turlarda en uzun süre (saat)<input data-r="maxHFar" type="number" min="1" step="0.5" value="${esc(r.maxHFar)}"></label>
-          <label>Harita süresine eklenecek pay (%)<input data-r="drivePct" type="number" min="0" value="${esc(r.drivePct)}"></label>
         </div>
-        <p class="hint">"Uzak tur": depodan kuş uçuşu 180 km'den uzak durağı olan tur. "Pay": kamyon, trafik ve molalar için harita süresine eklenen yüzde.</p>`;
+        <p class="hint">"Uzak tur": depodan kuş uçuşu 180 km'den uzak durağı olan tur.</p>`;
     } else {
       const keys = depotKeys(), nV = data.fleet.filter(v => v.plate.trim()).length;
       const drv = new Set(); data.fleet.forEach(v => splitDrv(v.drivers).forEach(d => drv.add(norm(d))));
@@ -205,7 +204,7 @@
     }));
     const r = data.rules;
     const settings = Object.assign({ tourPen: '0', goal: '60', bigTh: '2800', gapBig: '60', gapSmall: '30', mode: 'auto', exZero: true }, cs,
-      { v: 6, depart: r.depart, openT: r.openT, svc: +r.svc, svcKg: String(r.svcKg), maxH: +r.maxH, maxHFar: +r.maxHFar, drivePct: String(r.drivePct) });
+      { v: 7, depart: r.depart, openT: r.openT, svc: +r.svc, svcKg: String(r.svcKg), maxH: +r.maxH, maxHFar: +r.maxHFar, drivePcts: cs.v >= 7 && Array.isArray(cs.drivePcts) ? cs.drivePcts : ['23', '40', '42', '36'] });
     const body = { tp_depots: depots, tp_fleet3: fleet, tp_settings: settings, tp_setup_done: new Date().toISOString() };
     if (!skipTours() && !data.noTours && data.tours.length) {
       const head = document.documentElement.dataset.dil === 'tr' ? 'TUR\tDEPO\tSABİT' : 'TOUR\tDEPOT\tFEST';

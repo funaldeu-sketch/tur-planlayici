@@ -285,12 +285,17 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
   const dl=pts.map((p,i)=>i&&p.deadline!=null?p.deadline:null);
   const Ds=D.map((r,i)=>r.map((v,j)=>(v+D[j][i])/2));
   const len=r=>{ if(!r.length) return 0; let s=D[0][r[0]]; for(let i=1;i<r.length;i++) s+=D[r[i-1]][r[i]]; return s+D[r[r.length-1]][0]; };
-  const hrs=r=>{ if(!r.length) return 0; let s=T[0][r[0]]; for(let i=1;i<r.length;i++) s+=T[r[i-1]][r[i]]; return s+T[r[r.length-1]][0]+r.reduce((a,i)=>a+svcH[i],0); };
   const load=r=>r.reduce((s,i)=>s+kg[i],0);
+  // Araç sınıfına göre yol süresi çarpanı (veh.tf) ve durak süresi farkı (veh.sd, saat) (Geotab ölçümü, kullanıcı 10.12.2026).
+  // Araç belli değilse (tur kurulurken) yükü taşıyan en küçük aracınki kullanılır: atama da en küçük uygun aracı seçer.
+  const VTF=veh.map(v=>v.tf>0? v.tf : 1), VSD=veh.map(v=>v.sd||0), byCap=veh.map((v,i)=>i).sort((a,b)=>veh[a].cap-veh[b].cap);
+  const vFor=w=>{ for(const i of byCap) if(veh[i].cap+1e-6>=w) return i; return byCap.length? byCap[byCap.length-1] : -1; };
+  const vOf=(r,v)=> v!=null && v>=0? v : vFor(load(r)), tfOf=(r,v)=>{ const x=vOf(r,v); return x>=0? VTF[x] : 1; }, sdOf=(r,v)=>{ const x=vOf(r,v); return x>=0? VSD[x] : 0; };
+  const hrs=(r,v)=>{ if(!r.length) return 0; let s=T[0][r[0]]; for(let i=1;i<r.length;i++) s+=T[r[i-1]][r[i]]; s+=T[r[r.length-1]][0]; return s*tfOf(r,v)+r.reduce((a,i)=>a+svcH[i],0)+r.length*sdOf(r,v); };
   // Teslim saatini kaçırma toplamı (saat)
   // küçük araçlar büyüklerden sonra çıkar (app schedule: büyük önce, sonra bekleme); yük küçük araca sığıyorsa geç çıkış varsayılır (9.12.2026)
   const smallCap=Math.max(0,...veh.filter(v=>!(bigTh>0) || v.cap<bigTh).map(v=>v.cap)), depOf=r=>(smallDepH>0 && smallCap>0 && load(r)<=smallCap)? dep0+smallDepH : dep0;
-  const late=r=>{ let t=depOf(r),prev=0,L=0; for(const i of r){ t+=T[prev][i]; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]; prev=i; } return L; };
+  const late=(r,v)=>{ const f=tfOf(r,v), sd=sdOf(r,v); let t=depOf(r),prev=0,L=0; for(const i of r){ t+=T[prev][i]*f; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]+sd; prev=i; } return L; };
   const twoOpt=(r)=>{ const fixed = r.length && first[r[0]]; let p=[0,...r,0], L=late(r), imp=true, g=0;
     while(imp && g++<200){ imp=false; for(let i=fixed?2:1;i<p.length-2;i++) for(let k=i+1;k<p.length-1;k++){
       const d=Ds[p[i-1]][p[k]]+Ds[p[i]][p[k+1]]-Ds[p[i-1]][p[i]]-Ds[p[k]][p[k+1]];
@@ -309,14 +314,14 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
       fin[j]={...fin[j],stops:keep}; fin.push({stops:order(out),name:'',fixed:false});
       va=assignVehicles(fin.map(r=>load(r.stops)),veh,avail); }
     const dm=matchDrivers(va.filter(v=>v>=0),veh,avail)||{};
-    return fin.map((r,j)=>({...r, v:va[j], driver:va[j]>=0?(dm[va[j]]||''):'', km:len(r.stops), h:hrs(r.stops), kg:load(r.stops)})).sort((a,b)=>(b.fixed-a.fixed)||(b.km-a.km));
+    return fin.map((r,j)=>({...r, v:va[j], driver:va[j]>=0?(dm[va[j]]||''):'', km:len(r.stops), h:hrs(r.stops,va[j]), kg:load(r.stops)})).sort((a,b)=>(b.fixed-a.fixed)||(b.km-a.km));
   }
   const order=r=>{ if(r.length<2) return r.slice();
     const f=r.find(i=>first[i]), head=f!=null?[f]:[];
     const a=nn(r,head); if(!r.some(i=>dl[i]!=null)) return a;
     const tw=r.filter(i=>dl[i]!=null && i!==f).sort((x,y)=>dl[x]-dl[y]);
     const b=nn(r,head.concat(tw)); const sc=x=>late(x)*1000+len(x); return sc(b)<sc(a)? b : a; };
-  const score=rs=>{ let km=0,over=0,oh=0; rs.forEach((r,v)=>{ km+=len(r); over+=Math.max(0,load(r)-veh[v].cap); oh+=Math.max(0,hrs(r)-lim(r)); }); return {km,over,oh,s:km+over*10+oh*300}; };
+  const score=rs=>{ let km=0,over=0,oh=0; rs.forEach((r,v)=>{ km+=len(r); over+=Math.max(0,load(r)-veh[v].cap); oh+=Math.max(0,hrs(r,v)-lim(r)); }); return {km,over,oh,s:km+over*10+oh*300}; };
 
   if(mode==='crm'){
     // CRM turlarını koru: her grup bir tur, büyük yük büyük araca
@@ -446,7 +451,7 @@ function solve({maxHFar,pts,D,T,kg,first,veh,maxH,svcH,mode,groups,avail,departH
     return routes.map(r=>{ const o=order(r); return {s:o,kg:load(o)}; }); };
 
   // Bir başlangıç planını tamamla: araç sayısına indir, gerekirse böl, araç ata, iyileştir. obj: seçim için toplam maliyet
-  const cost=(r,v)=> len(r) + (mixBad(r)?1e4:0) + 10*Math.max(0,load(r)-veh[v].cap*TOL) + 300*Math.max(0,hrs(r)-lim(r)) + 500*late(r) + (r.length? bigP(load(r)) + TP*frag(r) : 0);
+  const cost=(r,v)=> len(r) + (mixBad(r)?1e4:0) + 10*Math.max(0,load(r)-veh[v].cap*TOL) + 300*Math.max(0,hrs(r,v)-lim(r)) + 500*late(r,v) + (r.length? bigP(load(r)) + TP*frag(r) : 0);
   const NB=Math.min(10,Math.max(0,freeIds.length-1));
   const near=[]; if(NB) for(const i of freeIds) near[i]=freeIds.filter(j=>j!==i).sort((a,b)=>Ds[i][a]-Ds[i][b]).slice(0,NB);
   function finish(routes0,deep){
@@ -580,38 +585,40 @@ function parseTours(text, depots){ const m={}; tourRows(text,depots).rows.forEac
 function repair({routes,pts,T,D,veh,svcH,openH,maxH,maxHFar}){
   const lim=r=>r.some(q=>pts[q]&&pts[q].far)? Math.max(maxH,maxHFar||maxH) : maxH;
   const dist=r=>{ if(!r.length) return 0; let x=D[0][r[0]]; for(let i=1;i<r.length;i++) x+=D[r[i-1]][r[i]]; return x+D[r[r.length-1]][0]; };
-  const late=(r,dep)=>{ let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]; prev=i; } return L; };
-  const hrs=r=>{ if(!r.length) return 0; let s=T[0][r[0]]; for(let i=1;i<r.length;i++) s+=T[r[i-1]][r[i]]; return s+T[r[r.length-1]][0]+r.reduce((a,i)=>a+svcH[i],0); };
+  const VT=v=>{ const x=veh&&v!=null&&v>=0? veh[v] : null; return [x&&x.tf>0? x.tf : 1, (x&&x.sd)||0]; };   // araç sınıfı: yol çarpanı, durak farkı
+  const late=(r,dep,v)=>{ const [f,sd]=VT(v); let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]*f; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]+sd; prev=i; } return L; };
+  const hrs=(r,v)=>{ if(!r.length) return 0; const [f,sd]=VT(v); let s=T[0][r[0]]; for(let i=1;i<r.length;i++) s+=T[r[i-1]][r[i]]; return (s+T[r[r.length-1]][0])*f+r.reduce((a,i)=>a+svcH[i]+sd,0); };
   const load=r=>r.reduce((s,i)=>s+pts[i].kg,0);
-  const reorder=(r,dep)=>{ // saat sırası önce, kalan en yakın komşu
+  const reorder=(r,dep,rv)=>{ // saat sırası önce, kalan en yakın komşu
     const dl=r.filter(i=>pts[i].deadline!=null).sort((a,b)=>pts[a].deadline-pts[b].deadline);
     const out=dl.slice(), left=new Set(r.filter(i=>!dl.includes(i))); let cur=out.length?out[out.length-1]:0;
     while(left.size){ let b=null,bd=Infinity; for(const j of left){ if(T[cur][j]<bd){bd=T[cur][j];b=j;} } out.push(b); left.delete(b); cur=b; }
     // saatli durakları mümkün olduğunca geriye kaydır (yol üstündeki duraklar önce)
-    return late(out,dep)*500+dist(out) < late(r,dep)*500+dist(r)-1e-6? out : r; };
+    return late(out,dep,rv)*500+dist(out) < late(r,dep,rv)*500+dist(r)-1e-6? out : r; };
   let changed=false;
   for(let it=0; it<40; it++){
     let improved=false;
-    for(const a of routes){ if(a.fixed) continue; const r2=reorder(a.stops,a.dep); if(r2!==a.stops && hrs(r2)<=Math.max(lim(r2),hrs(a.stops))){ a.stops=r2; improved=changed=true; } }
-    const lateR=routes.filter(r=>!r.fixed && late(r.stops,r.dep)>1e-6);
+    for(const a of routes){ if(a.fixed) continue; const r2=reorder(a.stops,a.dep,a.v); if(r2!==a.stops && hrs(r2,a.v)<=Math.max(lim(r2),hrs(a.stops,a.v))){ a.stops=r2; improved=changed=true; } }
+    const lateR=routes.filter(r=>!r.fixed && late(r.stops,r.dep,r.v)>1e-6);
     let best=null;
     for(const a of lateR) for(const s of a.stops){ if(pts[s].deadline==null && pts[s].open==null && a.stops.length>1) continue;
-      const ra=a.stops.filter(x=>x!==s); const base=late(a.stops,a.dep);
+      const ra=a.stops.filter(x=>x!==s); const base=late(a.stops,a.dep,a.v);
       for(const b of routes){ if(b===a || b.fixed || b.v<0) continue; if(load(b.stops)+pts[s].kg>veh[b.v].cap) continue;
-        if(pts[s].near && b.stops.some(q=>pts[q].far)) continue; const bb=late(b.stops,b.dep);
-        for(let q=0;q<=b.stops.length;q++){ const rb=b.stops.slice(); rb.splice(q,0,s); if(hrs(rb)>lim(rb)) continue;
-          const gain=(base+bb)-(late(ra,a.dep)+late(rb,b.dep)); if(gain<=1e-6) continue; const sc=gain*500-(dist(ra)+dist(rb)-dist(a.stops)-dist(b.stops)); if(sc<=1e-6) continue; if(!best||sc>best.sc) best={sc,a,b,ra,rb}; } } }
+        if(pts[s].near && b.stops.some(q=>pts[q].far)) continue; const bb=late(b.stops,b.dep,b.v);
+        for(let q=0;q<=b.stops.length;q++){ const rb=b.stops.slice(); rb.splice(q,0,s); if(hrs(rb,b.v)>lim(rb)) continue;
+          const gain=(base+bb)-(late(ra,a.dep,a.v)+late(rb,b.dep,b.v)); if(gain<=1e-6) continue; const sc=gain*500-(dist(ra)+dist(rb)-dist(a.stops)-dist(b.stops)); if(sc<=1e-6) continue; if(!best||sc>best.sc) best={sc,a,b,ra,rb}; } } }
     if(best){ best.a.stops=best.ra; best.b.stops=best.rb; improved=changed=true; }
     if(!improved) break;
   }
   return changed;
 }
 /* Son düzeltme: gerçek çıkış saatiyle, teslim saatini bozmadan km'yi azalt (aynı adresteki duraklar yan yana) */
-function polish({routes,pts,T,D,svcH,openH}){
-  const late=(r,dep)=>{ let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]; prev=i; } return L; };
+function polish({routes,pts,T,D,svcH,openH,veh}){
+  let F=1, SD=0;   // turun aracının yol çarpanı ve durak farkı (her tur için aşağıda)
+  const late=(r,dep)=>{ let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]*F; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]+SD; prev=i; } return L; };
   const dist=r=>{ if(!r.length) return 0; let x=D[0][r[0]]; for(let i=1;i<r.length;i++) x+=D[r[i-1]][r[i]]; return x+D[r[r.length-1]][0]; };
-  for(const R of routes){ if(R.fixed || R.stops.length<3) continue;
-    const depOf=q=>R.slot!=null? Math.max(R.slot, openH-T[0][q[0]]) : R.dep; const late2=q=>late(q,depOf(q));
+  for(const R of routes){ if(R.fixed || R.stops.length<3) continue; { const x=veh&&R.v>=0? veh[R.v] : null; F=x&&x.tf>0? x.tf : 1; SD=(x&&x.sd)||0; }
+    const depOf=q=>R.slot!=null? Math.max(R.slot, openH-T[0][q[0]]*F) : R.dep; const late2=q=>late(q,depOf(q));
     let r=R.stops.slice(), L=late2(r), d=dist(r), imp=true, g=0; const lock=pts[r[0]].first?1:0;
     while(imp && g++<100){ imp=false;
       for(let i=lock;i<r.length;i++) for(let j=lock;j<r.length;j++){ if(i===j) continue; // tek durak taşıma
@@ -621,10 +628,11 @@ function polish({routes,pts,T,D,svcH,openH}){
     R.stops=r; }
 }
 /* Sadece sıralama (kullanıcı 15.11.2026): turların içeriği ve aracı değişmez; ilk durak kuralı, teslim/açılış saatleri gözetilir */
-function resequence({routes,pts,T,D,svcH,openH}){
-  const late=(r,dep)=>{ let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]; prev=i; } return L; };
+function resequence({routes,pts,T,D,svcH,openH,veh}){
+  let F=1, SD=0;   // turun aracının yol çarpanı ve durak farkı (her tur için aşağıda)
+  const late=(r,dep)=>{ let t=dep,prev=0,L=0; for(const i of r){ t+=T[prev][i]*F; const x=twStep(pts[i],t,openH); t=x[0]; L+=x[1]; t+=svcH[i]+SD; prev=i; } return L; };
   const dist=r=>{ if(!r.length) return 0; let x=D[0][r[0]]; for(let i=1;i<r.length;i++) x+=D[r[i-1]][r[i]]; return x+D[r[r.length-1]][0]; };
-  for(const R of routes){ if(R.stops.length<2) continue;
+  for(const R of routes){ if(R.stops.length<2) continue; { const x=veh&&R.v>=0? veh[R.v] : null; F=x&&x.tf>0? x.tf : 1; SD=(x&&x.sd)||0; }
     // Kilitli duraklar (kullanıcı 9.12.2026: "bir müşterinin sırasını sabitleyip kalanını sıralat") yerinde kalır; diğerleri boş yerlere sıralanır
     const lk=(R.lock||[]).filter(k=>R.stops.includes(k));
     if(lk.length){ const pos=new Map(lk.map(k=>[R.stops.indexOf(k),k])), n0=R.stops.length;

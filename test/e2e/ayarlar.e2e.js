@@ -37,6 +37,16 @@ const H = { 'X-Requested-With': 'app' };
 
     // tek bekleme alanı → küçük + büyük (2×)
     await p.click('#moreRules summary'); await p.fill('#gapOne', '45'); await p.press('#gapOne', 'Tab'); await p.waitForTimeout(100);
+    // yol süresi payı araç sınıfına göre (10.12.2026): 4 satır, varsayılanlar, araç sayıları, Almanca, kaydedilir, varsayılana dönülür
+    assert.deepStrictEqual(await Promise.all([0, 1, 2, 3].map(i => p.inputValue('#dp' + i))), ['23', '40', '42', '36']);
+    assert.match(await p.locator('.dp-t').innerText(), /Nutzlast[\s\S]*Ihre Fahrzeuge[\s\S]*bis 1,5 t[\s\S]*über 8 t/);
+    assert.ok(/Standardwerte wiederherstellen/.test(await p.locator('#dpReset').innerText()));
+    const nSum = (await Promise.all([0, 1, 2, 3].map(i => p.locator('#dpN' + i).innerText()))).reduce((a, x) => a + (+x || 0), 0);
+    assert.ok(nSum >= 1, 'araç sayıları görünmeli: ' + nSum);
+    await p.fill('#dp1', '55'); await p.press('#dp1', 'Tab'); await p.waitForTimeout(1500);
+    await p.reload(); await p.waitForTimeout(800); await p.click('#moreRules summary');
+    assert.strictEqual(await p.inputValue('#dp1'), '55');
+    await p.click('#dpReset'); await p.waitForTimeout(300); assert.strictEqual(await p.inputValue('#dp1'), '40');
     // tur eklenince ERP seçimi görünür; seçim kaydedilir
     await p.fill('#tourNew', 'TOUR A'); await p.click('#tourAdd'); await p.waitForTimeout(200);
     assert.ok(await p.locator('#erpField').isVisible());

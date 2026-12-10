@@ -180,3 +180,17 @@ test('çözücü: Kısa turlar boşta araç/şoför kaldıkça turları böler, 
   assert.strictEqual(kisa.flatMap(r => r.stops).length, n);
   assert.ok(Core.solve({ ...base, veh: veh(3), fix: 5 }).length <= 3, 'araç sayısını aşmaz');
 });
+
+test('çözücü: araç sınıfına göre yol çarpanı (tf) ve durak farkı (sd) tur süresine girer', () => {
+  const x = day(2, 19), n = x.pts.length - 1, base = { pts: x.pts, D: x.D, T: x.T, kg: x.kg, first: x.first, svcH: x.svcH, maxH: 8, mode: 'auto', tourPen: 0, departH: 7, openH: 7, fix: 60 };
+  const veh = [{ cap: 3000, tf: 1.4, sd: 0, drivers: [] }, { cap: 1100, tf: 1.23, sd: -4 / 60, drivers: [] }, { cap: 1100, tf: 1.23, sd: -4 / 60, drivers: [] }, { cap: 1100, tf: 1.23, sd: -4 / 60, drivers: [] }];
+  const rs = Core.solve({ ...base, veh });
+  assert.strictEqual(rs.flatMap(r => r.stops).length, n);
+  for (const r of rs) { const v = veh[r.v], s = [0, ...r.stops, 0]; let drv = 0; for (let i = 1; i < s.length; i++) drv += x.T[s[i - 1]][s[i]];
+    const want = drv * v.tf + r.stops.reduce((a, i) => a + x.svcH[i] + v.sd, 0);
+    assert.ok(Math.abs(r.h - want) < 1e-6, `tur süresi araç sınıfıyla: ${r.h} / ${want}`); assert.ok(r.h <= 8 + 1e-6); }
+  // çarpan yokken eski davranış: tf/sd verilmeyen araç 1 / 0 sayılır
+  const r0 = Core.solve({ ...base, veh: veh.map(v => ({ cap: v.cap, drivers: [] })) });
+  for (const r of r0) { const s = [0, ...r.stops, 0]; let drv = 0; for (let i = 1; i < s.length; i++) drv += x.T[s[i - 1]][s[i]];
+    assert.ok(Math.abs(r.h - (drv + r.stops.reduce((a, i) => a + x.svcH[i], 0))) < 1e-6); }
+});
