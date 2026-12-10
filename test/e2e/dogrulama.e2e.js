@@ -21,8 +21,8 @@ const ck = r => (r.headers.get('set-cookie') || '').split(';')[0];
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
-  const mails = [];
-  const mock = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { mails.push(JSON.parse(b)); res.writeHead(201, { 'content-type': 'application/json' }); res.end('{}'); }); }).listen(3973);
+  const mails = []; let fail = false;
+  const mock = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { if (fail) { res.writeHead(403); return res.end('{}'); } mails.push(JSON.parse(b)); res.writeHead(201, { 'content-type': 'application/json' }); res.end('{}'); }); }).listen(3973);
   const yok = await start(3971, { BREVO_API_KEY: '', MAIL_FROM: '', SITE_URL: '' });
   const var_ = await start(3972, { BREVO_API_KEY: 'test', MAIL_FROM: 'Tourenfix <noreply@beispiel.de>', SITE_URL: 'http://localhost:3972', BREVO_URL: 'http://127.0.0.1:3973/v3/smtp/email' });
   const B1 = 'http://localhost:3971', B2 = 'http://localhost:3972';
@@ -81,6 +81,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     assert.ok(await g2.locator('#bestaetigt').isVisible()); assert.ok(!/[çğışİŞ]/.test(await g2.locator('#bestaetigt').innerText()));
     await g2.goto(B2 + '/bestaetigen?ungueltig=1'); await g2.waitForTimeout(300);
     assert.ok(await g2.locator('#ungueltig').isVisible()); assert.ok(await g2.locator('#ohneKonto').isVisible());
+
+    // 4b) gönderim hatası (ör. Brevo 403): anlaşılır Almanca mesaj, hak düşülmez, sonra tekrar denenebilir
+    fail = true; const n0 = mails.length;
+    const e4 = 'f' + Date.now() + '@ornek.de';
+    const r4 = await post(B2, '/api/kayit', { company: 'Fehler GmbH', email: e4, password: 'sifre123456', agb: true });
+    assert.strictEqual(r4.status, 200); const s4 = ck(r4); await wait(300);
+    const f4 = await post(B2, '/api/bestaetigung/erneut', {}, s4); assert.strictEqual(f4.status, 502);
+    const fe = (await f4.json()).error; assert.match(fe, /E-Mail konnte gerade nicht gesendet werden/); assert.ok(!/[çğışİŞ]|Serverfehler/.test(fe), fe);
+    assert.strictEqual((await pool.query('SELECT count(*)::int n FROM email_verifications v JOIN users u ON u.id=v.user_id WHERE u.email=$1', [e4])).rows[0].n, 0);
+    fail = false;
+    const o4 = await post(B2, '/api/bestaetigung/erneut', {}, s4); assert.strictEqual(o4.status, 200);
+    await wait(200); assert.strictEqual(mails.length, n0 + 1); assert.strictEqual(mails[n0].to[0].email, e4);
 
     // 5) temizlik: 7 günden eski doğrulanmamış hesap silinir, doğrulanmış kalır
     const e3 = 'z' + Date.now() + '@ornek.de';
