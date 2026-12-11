@@ -37,7 +37,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000'; const H = { 'X-Reques
     const d1 = new Date(new Date(d0 + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10);
     await p.fill('#date', d1); await p.dispatchEvent('#date', 'change'); await p.waitForTimeout(300);
     await p.fill('#date', d0); await p.dispatchEvent('#date', 'change'); await p.waitForTimeout(300);
-    assert.match(await stopTxt(), /101/, 'tarih değişince siparişler'); assert.strictEqual(await p.locator('#stopRows tr').count(), 2);
+    assert.match(await stopTxt(), /Bäckerei Müller/, 'tarih değişince siparişler'); assert.strictEqual(await p.locator('#stopRows tr').count(), 2);
     assert.deepStrictEqual(errs, [], 'sayfa/CSP hatası');
     console.log('GESAMTTEST E2E: tamam');
   } finally { await br.close(); }

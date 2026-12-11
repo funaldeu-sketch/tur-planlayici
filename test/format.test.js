@@ -35,3 +35,23 @@ test('ağırlık yoksa eksik alan olarak bildirilir; mevcut formatlar değişmez
   const crm = map([['123', 'MÜLLER', 'Deutschland', '50667', 'Köln', 'NORD', '', '', '', '', '', '150', 'LS1', 'n'], ['124', 'SCHMITZ', 'Deutschland', '53111', 'Bonn', 'SÜD', '', '', '', '', '', '80', 'LS2', '']]);
   assert.strictEqual(crm.via, 'CRM sütun sırası'); assert.strictEqual(crm.rows[1].kg, '80');
 });
+
+test('tester bulguları (PR 60): PLZ/Ort tek sütun, Preis kg sayılmaz, ayrı Hausnr., kodlu "Kunde" sütunu', () => {
+  for (const h of ['PLZ/Ort', 'PLZ Ort', 'Postleitzahl / Ort']) {
+    const r = map([['Name', 'Straße', h, 'Gewicht'], ['Müller GmbH', 'Hauptstr. 1', '50667 Köln', '12,5'], ['Schmitz KG', 'Ringstr. 3', '53111 Bonn', '100']]);
+    assert.strictEqual(r.headerRow, 0, h); assert.strictEqual(r.map.pkcity, 2, h); assert.deepStrictEqual(C.missingFields(r.map), [], h);
+    assert.strictEqual(r.rows[1].city, 'Bonn');
+  }
+  const pr = map([['Name', 'PLZ', 'Ort', 'Preis', 'Menge'], ['Müller GmbH', '50667', 'Köln', '19,99', 'viel'], ['Schmitz KG', '53111', 'Bonn', '5,50', 'wenig']]);
+  assert.strictEqual(pr.map.kg, undefined, 'Preis sütunu kg olmamalı');
+  const hn = map([['Name', 'Straße', 'Hausnr.', 'PLZ', 'Ort', 'Gewicht'], ['Müller GmbH', 'Hauptstraße', '12a', '50667', 'Köln', '10']]);
+  assert.strictEqual(hn.rows[0].street, 'Hauptstraße 12a');
+  const kd = map([['Kunde', 'Kundenname', 'PLZ', 'Ort', 'Gewicht'], ['K3000', 'Müller GmbH', '50667', 'Köln', '10'], ['K3001', 'Schmitz KG', '53111', 'Bonn', '20']]);
+  assert.strictEqual(kd.map.cust, 0); assert.strictEqual(kd.map.name, 1);
+});
+
+test('başlıksız: 5 haneli müşteri no PLZ sayılmaz', () => {
+  const g = ['Müller GmbH', 'Schmitz KG', 'Kiosk Ay', 'Feinkost Yilmaz', 'Markt Berg', 'Imbiss Nord', 'Café Süd', 'Laden West']
+    .map((n, i) => [String(20001 + i * 13), n, `Musterweg ${i + 2}`, String(50667 + (i % 3)), 'Köln', (50 + i * 7.25).toFixed(2).replace('.', ',')]);
+  const r = map(g); assert.strictEqual(r.map.pk, 3); assert.strictEqual(r.map.city, 4);
+});

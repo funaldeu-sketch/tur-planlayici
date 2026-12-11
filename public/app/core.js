@@ -34,11 +34,12 @@ function splitText(text){
     const out=[]; let cur='',q=false; for(const ch of l){ if(ch==='"'){q=!q;continue;} if(ch===sep&&!q){out.push(cur);cur='';} else cur+=ch; } out.push(cur); return out.map(c=>c.trim()); });
 }
 /* Sipariş tablosunun alanları (sütun eşleştirme ekranı için) */
-const FIELDS=[['cust','Müşteri no'],['name','Müşteri adı',1],['country','Ülke'],['pk','Posta kodu',1],['city','Şehir',1],['pkcity','Posta kodu + şehir (tek sütun)'],['street','Sokak / adres'],['tur','Tur'],['kg','Ağırlık (kg)',1],['belge','Belge no'],['date','Teslim tarihi'],['note','Not']];
+const FIELDS=[['cust','Müşteri no'],['name','Müşteri adı',1],['country','Ülke'],['pk','Posta kodu',1],['city','Şehir',1],['pkcity','Posta kodu + şehir (tek sütun)'],['street','Sokak / adres'],['hnr','Ev no (ayrı sütun)'],['tur','Tur'],['kg','Ağırlık (kg)',1],['belge','Belge no'],['date','Teslim tarihi'],['note','Not']];
 /* Eksik zorunlu alanlar: "PLZ + Ort" tek sütunsa posta kodu ve şehir sayılır */
 function missingFields(map){ const m=map||{}; return FIELDS.filter(f=>f[2] && m[f[0]]==null && !(m.pkcity!=null && (f[0]==='pk'||f[0]==='city'))).map(f=>f[1]); }
 const PKCITY=/^\s*((?:[A-Z]{1,2}\s?-\s?)?\d{4,5}(?:\s?[A-Z]{2}(?![a-zäöüß]))?)[\s,]+(\S.*)$/;
-const rowsFrom=(grid,h,map)=>grid.slice(h+1).map(r=>{ const o={}; for(const k in map) if(k!=='pkcity') o[k]=r[map[k]]??'';
+const rowsFrom=(grid,h,map)=>grid.slice(h+1).map(r=>{ const o={}; for(const k in map) if(k!=='pkcity' && k!=='hnr') o[k]=r[map[k]]??'';
+  if(map.hnr!=null){ const n=String(r[map.hnr]??'').trim(); if(n) o.street=(String(o.street??'').trim()+' '+n).trim(); }
   if(map.pkcity!=null){ const v=String(r[map.pkcity]??'').trim(), m=v.match(PKCITY); if(map.pk==null) o.pk=m? m[1].replace(/^[A-Z]{1,2}\s?-\s?/,'') : ''; if(map.city==null) o.city=m? m[2].trim() : v; }
   return o; }).filter(o=>Object.values(o).some(v=>String(v).trim()!==''));
 /* Sütun tanıma (kullanıcı 11.12.2026: "herkes farklı format kullanır"):
@@ -49,16 +50,20 @@ const HEAD_RE={
   cust:/(kunden|kunde|kd|customer|debitor|musteri|klant|client)(nr|nummer|no|number|num|id|code)|^(kdnr|kunr|debitor|debitornr|knr)$/,
   belge:/lieferschein|beleg|auftrag|bestell|order|rechnung|invoice|belge|dokument|document|vorgang|siparisno|irsaliye(no|numarasi)/,
   date:/datum|date|tarih|liefertag|termin/,
+  pkcity:/(plz|postleitzahl|zip|postcode|postakodu|^pk).*(ort|stadt|city|town|sehir|plaats)|(ort|stadt|city|sehir).*(plz|zip|postleitzahl)/,
   pk:/plz|postleitzahl|zip|postcode|postalcode|postakodu|^pk$|postcod/,
+  hnr:/^(hausnr|hausnummer|hnr|housenumber|huisnummer|hausnrzusatz|nr|no|kapino)$/,
   kg:/gewicht|weight|agirlik|kilo|tonnage|(^|[^a-z])kg([^a-z]|$)/,
   country:/^land$|lieferland|landescode|country|ulke|pays|^staat$|laendercode|landcode/,
   tur:/^tour|tour$|tourname|tournr|^tur$|^tur(adi|no)|route|rota|^fahrt|liefertour|gebiet/,
   note:/bemerk|hinweis|notiz|note|info|kommentar|comment|aciklama|remark|anmerkung|opmerking|vermerk/,
-  street:/strasse|strae|street|adres|anschrift|cadde|sokak|straat|hausn|lieferadr/,
+  street:/strasse|strae|street|adres|anschrift|cadde|sokak|straat|lieferadr/,
   city:/^ort$|^ort[^a-z]|lieferort|ortsname|stadt|city|town|plaats|sehir|^ville|gemeinde|wohnort/,
   name:/name|firma|kunde|customer|empf|unvan|isim|company|klant|adressat|bezeichnung|client|abnehmer/,
 };
-const HEAD_ORDER=['cust','belge','date','pk','kg','country','tur','note','street','city','name'];
+const HEAD_ORDER=['cust','belge','date','pkcity','pk','kg','country','tur','note','street','hnr','city','name'];
+const RE_CODE=/^[A-Za-z]{0,4}[-\/ ]?\d{2,}[A-Za-z]?$/;
+const codeShare=vals=>{ const v=vals.map(x=>String(x??'').trim()).filter(Boolean); return v.length? v.filter(x=>RE_CODE.test(x)).length/v.length : 0; };
 const HEAD_BAD=/mail|telefon|phone|^tel|tel$|fax|webseite|website|^url|preis|price|betrag|summe|^eur|eur$|wert$|^ust|mwst|steuer|iban|ansprech|kontakt|telefoon/;
 function headScore(raw, k){ const h=norm(raw); if(!h) return 0; if(ALIAS[k] && ALIAS[k].includes(h)) return 3;
   const low=String(raw).toLowerCase(); if(HEAD_BAD.test(h) && !(k==='kg' && /gewicht|weight|kg/.test(h))) return 0;
@@ -89,16 +94,29 @@ function detectCols(grid){
     if(!body.length) continue;
     const map={}, how={}, used=new Set();
     // 1) başlık adı
-    if(h>=0) for(const k of HEAD_ORDER){ let bi=-1, bs=0; for(let i=0;i<width;i++){ if(used.has(i)) continue; const sc=headScore(head[i],k); if(sc>bs){ bs=sc; bi=i; } } if(bi>=0){ map[k]=bi; how[k]=bs===3?'head':'contains'; used.add(bi); } }
+    const colVals=i=>body.map(r=>r[i]);
+    if(h>=0) for(const k of HEAD_ORDER){ let bi=-1, bs=0;
+      for(let i=0;i<width;i++){ if(used.has(i)) continue; let sc=headScore(head[i],k);
+        // "Kunde" sütununda K3000 gibi kodlar varsa o sütun müşteri no'dur, ad değil
+        if(sc && k==='name' && codeShare(colVals(i))>0.8){ if(map.cust==null){ map.cust=i; how.cust='content'; used.add(i); } continue; }
+        // "Nr" yalnız sokak sütununun hemen sağındaysa ev no
+        if(sc && k==='hnr' && /^(nr|no)$/.test(norm(head[i])) && map.street!==i-1) continue;
+        if(sc>bs){ bs=sc; bi=i; } }
+      if(bi>=0){ map[k]=bi; how[k]=bs===3?'head':'contains'; used.add(bi); } }
+    // başlığı "PLZ" olsa da içerik "50667 Köln" ise tek sütun PLZ + Ort
+    if(map.pk!=null && map.city==null){ const pp=colProfile(colVals(map.pk)); if(pp && pp.pkcity>=0.8){ map.pkcity=map.pk; delete map.pk; how.pkcity=how.pk; delete how.pk; } }
     // başlık satırı sayılması için en az 2 başlık tanınmalı ve satır veri gibi görünmemeli (posta kodu, sayı, tarih)
     if(h>=0 && Object.keys(map).length<2) continue;
     if(h>=0 && head.filter(c=>typeof c==='number' || RE_PK.test(String(c).trim()) || PKCITY.test(String(c)) || RE_DATE.test(String(c).trim()) || /^-?\d+([.,]\d+)?$/.test(String(c).trim())).length>=2) continue;
     // 2) içerik: kalan sütunlar
-    const P=[]; for(let i=0;i<width;i++) P[i]=used.has(i)? null : colProfile(body.map(r=>r[i]));
+    // fiyat, telefon, e-posta gibi başlıklı sütunlar içerikten de alınmaz
+    const P=[]; for(let i=0;i<width;i++) P[i]=used.has(i) || (h>=0 && HEAD_BAD.test(norm(head[i]))) ? null : colProfile(body.map(r=>r[i]));
     const take=(k,score,min)=>{ if(map[k]!=null) return; let bi=-1, bs=min; P.forEach((p,i)=>{ if(!p || used.has(i)) return; const sc=score(p,i); if(sc>bs){ bs=sc; bi=i; } }); if(bi>=0){ map[k]=bi; how[k]='content'; used.add(bi); } };
     take('date', p=>p.date, 0.8);
     if(map.pk==null && map.city==null) take('pkcity', p=>p.pkcity, 0.8);
-    if(map.pkcity==null) take('pk', p=>p.pk*(p.alpha<0.3?1:0), 0.8);
+    // PLZ: yanında şehir adı olan, tekrar edebilen sütun (5 haneli müşteri numaraları hep farklıdır ve yanında şehir yoktur)
+    if(map.pkcity==null) take('pk', (p,i)=>p.pk*(p.alpha<0.3?1:0) + (P[i+1] && P[i+1].alpha>0.8 && P[i+1].street<0.3 ? 0.3 : 0) - (p.uniq>=0.99 && p.n>=8 ? 0.2 : 0), 0.8);
+    take('cust', (p,i)=>{ const c=codeShare(body.map(r=>r[i])); return c>0.9 && p.uniq>0.6 && p.dec<0.2 ? c : 0; }, 0.9);
     take('country', p=>p.country*(p.uniq<0.5||p.n<4?1:0.5), 0.8);
     take('street', p=>p.street, 0.6);
     take('kg', p=>p.num>=0.9 && p.big<0.05 && p.pk<0.5 ? p.dec+0.5 : 0, 0.5);

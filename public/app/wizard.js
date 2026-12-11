@@ -228,7 +228,7 @@
   q('.wiz-later').onclick = () => { box.remove(); };
 
   /* Yarım kalan kurulum (kullanıcı 11.12.2026): girilenler bu tarayıcıda saklanır, sayfa yeniden açılınca kalınan adımdan devam edilir */
-  const DRAFT = 'tf_wiz_draft';
+  const DRAFT = 'tf_wiz_draft:' + ((B.user && B.user.email) || '');   // hesap başına (aynı tarayıcıda başka firma görmesin)
   const draftGet = () => { try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); return d && d.data && Date.now() - (d.at || 0) < 7 * 864e5 ? d : null; } catch (e) { return null; } };
   const draftSet = () => { try { localStorage.setItem(DRAFT, JSON.stringify({ data, step, at: Date.now() })); } catch (e) {} };
   const draftDel = () => { try { localStorage.removeItem(DRAFT); } catch (e) {} };
