@@ -34,8 +34,102 @@ function splitText(text){
     const out=[]; let cur='',q=false; for(const ch of l){ if(ch==='"'){q=!q;continue;} if(ch===sep&&!q){out.push(cur);cur='';} else cur+=ch; } out.push(cur); return out.map(c=>c.trim()); });
 }
 /* Sipariş tablosunun alanları (sütun eşleştirme ekranı için) */
-const FIELDS=[['cust','Müşteri no'],['name','Müşteri adı',1],['country','Ülke'],['pk','Posta kodu',1],['city','Şehir',1],['street','Sokak / adres'],['tur','Tur'],['kg','Ağırlık (kg)',1],['belge','Belge no'],['date','Teslim tarihi'],['note','Not']];
-const rowsFrom=(grid,h,map)=>grid.slice(h+1).map(r=>{ const o={}; for(const k in map) o[k]=r[map[k]]??''; return o; }).filter(o=>Object.values(o).some(v=>String(v).trim()!==''));
+const FIELDS=[['cust','Müşteri no'],['name','Müşteri adı',1],['country','Ülke'],['pk','Posta kodu',1],['city','Şehir',1],['pkcity','Posta kodu + şehir (tek sütun)'],['street','Sokak / adres'],['hnr','Ev no (ayrı sütun)'],['tur','Tur'],['kg','Ağırlık (kg)',1],['belge','Belge no'],['date','Teslim tarihi'],['note','Not']];
+/* Eksik zorunlu alanlar: "PLZ + Ort" tek sütunsa posta kodu ve şehir sayılır */
+function missingFields(map){ const m=map||{}; return FIELDS.filter(f=>f[2] && m[f[0]]==null && !(m.pkcity!=null && (f[0]==='pk'||f[0]==='city'))).map(f=>f[1]); }
+const PKCITY=/^\s*((?:[A-Z]{1,2}\s?-\s?)?\d{4,5}(?:\s?[A-Z]{2}(?![a-zäöüß]))?)[\s,]+(\S.*)$/;
+const rowsFrom=(grid,h,map)=>grid.slice(h+1).map(r=>{ const o={}; for(const k in map) if(k!=='pkcity' && k!=='hnr') o[k]=r[map[k]]??'';
+  if(map.hnr!=null){ const n=String(r[map.hnr]??'').trim(); if(n) o.street=(String(o.street??'').trim()+' '+n).trim(); }
+  if(map.pkcity!=null){ const v=String(r[map.pkcity]??'').trim(), m=v.match(PKCITY); if(map.pk==null) o.pk=m? m[1].replace(/^[A-Z]{1,2}\s?-\s?/,'') : ''; if(map.city==null) o.city=m? m[2].trim() : v; }
+  return o; }).filter(o=>Object.values(o).some(v=>String(v).trim()!==''));
+/* Sütun tanıma (kullanıcı 11.12.2026: "herkes farklı format kullanır"):
+   1) başlık adı: tam eşleşme (ALIAS) ya da içinde geçen kelime ("Gewicht netto (kg)", "Straße + Hausnr.", "Bemerkung zur Lieferung")
+   2) içerik: 5 haneli sayı = PLZ, ondalık sayı = kg, tarih, ülke adı, "Sokak 12" = adres, az çeşitli metin = tur …
+   Bir sütun tek alana verilir. Sonuç kullanıcıya önizlemede gösterilir ve onaylanınca firma için kaydedilir. */
+const HEAD_RE={
+  cust:/(kunden|kunde|kd|customer|debitor|musteri|klant|client)(nr|nummer|no|number|num|id|code)|^(kdnr|kunr|debitor|debitornr|knr)$/,
+  belge:/lieferschein|beleg|auftrag|bestell|order|rechnung|invoice|belge|dokument|document|vorgang|siparisno|irsaliye(no|numarasi)/,
+  date:/datum|date|tarih|liefertag|termin/,
+  pkcity:/(plz|postleitzahl|zip|postcode|postakodu|^pk).*(ort|stadt|city|town|sehir|plaats)|(ort|stadt|city|sehir).*(plz|zip|postleitzahl)/,
+  pk:/plz|postleitzahl|zip|postcode|postalcode|postakodu|^pk$|postcod/,
+  hnr:/^(hausnr|hausnummer|hnr|housenumber|huisnummer|hausnrzusatz|nr|no|kapino)$/,
+  kg:/gewicht|weight|agirlik|kilo|tonnage|(^|[^a-z])kg([^a-z]|$)/,
+  country:/^land$|lieferland|landescode|country|ulke|pays|^staat$|laendercode|landcode/,
+  tur:/^tour|tour$|tourname|tournr|^tur$|^tur(adi|no)|route|rota|^fahrt|liefertour|gebiet/,
+  note:/bemerk|hinweis|notiz|note|info|kommentar|comment|aciklama|remark|anmerkung|opmerking|vermerk/,
+  street:/strasse|strae|street|adres|anschrift|cadde|sokak|straat|lieferadr/,
+  city:/^ort$|^ort[^a-z]|lieferort|ortsname|stadt|city|town|plaats|sehir|^ville|gemeinde|wohnort/,
+  name:/name|firma|kunde|customer|empf|unvan|isim|company|klant|adressat|bezeichnung|client|abnehmer/,
+};
+const HEAD_ORDER=['cust','belge','date','pkcity','pk','kg','country','tur','note','street','hnr','city','name'];
+const RE_CODE=/^[A-Za-z]{0,4}[-\/ ]?\d{2,}[A-Za-z]?$/;
+const codeShare=vals=>{ const v=vals.map(x=>String(x??'').trim()).filter(Boolean); return v.length? v.filter(x=>RE_CODE.test(x)).length/v.length : 0; };
+const HEAD_BAD=/mail|telefon|phone|^tel|tel$|fax|webseite|website|^url|preis|price|betrag|summe|^eur|eur$|wert$|^ust|mwst|steuer|iban|ansprech|kontakt|telefoon/;
+function headScore(raw, k){ const h=norm(raw); if(!h) return 0; if(ALIAS[k] && ALIAS[k].includes(h)) return 3;
+  const low=String(raw).toLowerCase(); if(HEAD_BAD.test(h) && !(k==='kg' && /gewicht|weight|kg/.test(h))) return 0;
+  return HEAD_RE[k].test(k==='kg'? low : h)? 2 : 0; }
+const RE_PK=/^(\d{5}|\d{4}\s?[A-Za-z]{2}|[A-Z]{1,2}-\d{4,5})$/, RE_PK4=/^\d{4}$/, RE_DATE=/^(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}|\d{4}-\d{2}-\d{2})/, RE_STREET=/[a-zäöüßşçğı]{3,}\.?\s*\d{1,4}\s?[a-z]?(\s*[-\/]\s*\d{1,4}[a-z]?)?$/i;
+function colProfile(vals){
+  const v=vals.map(x=>typeof x==='number'? x : String(x??'').trim()).filter(x=>x!=='' ), n=v.length; if(!n) return null;
+  const share=f=>v.filter(f).length/n, str=x=>String(x);
+  const isNum=x=>typeof x==='number' || /^-?\d{1,3}([.]\d{3})*(,\d+)?$|^-?\d+([.,]\d+)?$/.test(str(x));
+  const uniq=new Set(v.map(x=>norm(x))).size/n;
+  return { n, uniq,
+    pk: share(x=>RE_PK.test(str(x))) + (share(x=>RE_PK4.test(str(x)))>0.8 && uniq>0.2? 0.6 : 0),
+    pkcity: share(x=>PKCITY.test(str(x)) && /[a-zäöüß]{2}/i.test(str(x).replace(/^\S+/,''))),
+    num: share(isNum), dec: share(x=>typeof x==='number'? !Number.isInteger(x) : /[.,]\d{1,3}$/.test(str(x)) && !/^\d{1,3}\.\d{3}$/.test(str(x))),
+    big: share(x=>isNum(x) && Math.abs(num(x))>=40000),
+    date: share(x=>RE_DATE.test(str(x)) || (typeof x==='number' && x>40000 && x<60000 && Number.isInteger(x))),
+    country: share(x=>!!cc(x) && str(x).length>=2),
+    street: share(x=>RE_STREET.test(str(x))),
+    alpha: share(x=>typeof x!=='number' && /[a-zäöüßşçğı]{2}/i.test(str(x))),
+    time: share(x=>/\b\d{1,2}[.:]\d{2}\b|\buhr\b|\banruf|\bvor\b|\bnach\b|\bab\b|\bbis\b|saat|arayın/i.test(str(x))),
+    len: v.reduce((a,x)=>a+str(x).length,0)/n };
+}
+function detectCols(grid){
+  const G=grid.slice(0,60), width=Math.max(0,...G.map(r=>r.length));
+  let best=null;
+  for(let h=-1; h<Math.min(5,G.length); h++){
+    const head=h>=0? G[h]: [], body=G.slice(h+1).filter(r=>r.some(c=>String(c??'').trim()!==''));
+    if(!body.length) continue;
+    const map={}, how={}, used=new Set();
+    // 1) başlık adı
+    const colVals=i=>body.map(r=>r[i]);
+    if(h>=0) for(const k of HEAD_ORDER){ let bi=-1, bs=0;
+      for(let i=0;i<width;i++){ if(used.has(i)) continue; let sc=headScore(head[i],k);
+        // "Kunde" sütununda K3000 gibi kodlar varsa o sütun müşteri no'dur, ad değil
+        if(sc && k==='name' && codeShare(colVals(i))>0.8){ if(map.cust==null){ map.cust=i; how.cust='content'; used.add(i); } continue; }
+        // "Nr" yalnız sokak sütununun hemen sağındaysa ev no
+        if(sc && k==='hnr' && /^(nr|no)$/.test(norm(head[i])) && map.street!==i-1) continue;
+        if(sc>bs){ bs=sc; bi=i; } }
+      if(bi>=0){ map[k]=bi; how[k]=bs===3?'head':'contains'; used.add(bi); } }
+    // başlığı "PLZ" olsa da içerik "50667 Köln" ise tek sütun PLZ + Ort
+    if(map.pk!=null && map.city==null){ const pp=colProfile(colVals(map.pk)); if(pp && pp.pkcity>=0.8){ map.pkcity=map.pk; delete map.pk; how.pkcity=how.pk; delete how.pk; } }
+    // başlık satırı sayılması için en az 2 başlık tanınmalı ve satır veri gibi görünmemeli (posta kodu, sayı, tarih)
+    if(h>=0 && Object.keys(map).length<2) continue;
+    if(h>=0 && head.filter(c=>typeof c==='number' || RE_PK.test(String(c).trim()) || PKCITY.test(String(c)) || RE_DATE.test(String(c).trim()) || /^-?\d+([.,]\d+)?$/.test(String(c).trim())).length>=2) continue;
+    // 2) içerik: kalan sütunlar
+    // fiyat, telefon, e-posta gibi başlıklı sütunlar içerikten de alınmaz
+    const P=[]; for(let i=0;i<width;i++) P[i]=used.has(i) || (h>=0 && HEAD_BAD.test(norm(head[i]))) ? null : colProfile(body.map(r=>r[i]));
+    const take=(k,score,min)=>{ if(map[k]!=null) return; let bi=-1, bs=min; P.forEach((p,i)=>{ if(!p || used.has(i)) return; const sc=score(p,i); if(sc>bs){ bs=sc; bi=i; } }); if(bi>=0){ map[k]=bi; how[k]='content'; used.add(bi); } };
+    take('date', p=>p.date, 0.8);
+    if(map.pk==null && map.city==null) take('pkcity', p=>p.pkcity, 0.8);
+    // PLZ: yanında şehir adı olan, tekrar edebilen sütun (5 haneli müşteri numaraları hep farklıdır ve yanında şehir yoktur)
+    if(map.pkcity==null) take('pk', (p,i)=>p.pk*(p.alpha<0.3?1:0) + (P[i+1] && P[i+1].alpha>0.8 && P[i+1].street<0.3 ? 0.3 : 0) - (p.uniq>=0.99 && p.n>=8 ? 0.2 : 0), 0.8);
+    take('cust', (p,i)=>{ const c=codeShare(body.map(r=>r[i])); return c>0.9 && p.uniq>0.6 && p.dec<0.2 ? c : 0; }, 0.9);
+    take('country', p=>p.country*(p.uniq<0.5||p.n<4?1:0.5), 0.8);
+    take('street', p=>p.street, 0.6);
+    take('kg', p=>p.num>=0.9 && p.big<0.05 && p.pk<0.5 ? p.dec+0.5 : 0, 0.5);
+    if(map.city==null && map.pkcity==null){ const pk=map.pk; if(pk!=null && P[pk+1] && !used.has(pk+1) && P[pk+1].alpha>0.8 && P[pk+1].street<0.3){ map.city=pk+1; how.city='content'; used.add(pk+1); } else take('city', p=>p.alpha>0.9 && p.street<0.2 && p.len<30 && p.uniq<0.9 ? 1-p.uniq/2 : 0, 0.5); }
+    take('name', p=>p.alpha>0.8 && p.street<0.3 && p.time<0.2 && p.len>=4 ? p.uniq+(p.len>8?0.2:0) : 0, 0.5);
+    take('note', p=>p.time>=0.2 && p.alpha>0.5 ? p.time : 0, 0.2);
+    take('tur', p=>p.alpha>0.6 && p.uniq<0.35 && p.len<25 && p.n>=6 ? 1-p.uniq : 0, 0.6);
+    const miss=missingFields(map).length, hits=Object.keys(map).length, head2=Object.values(how).filter(x=>x!=='content').length;
+    const sc=(4-miss)*100 + head2*10 + hits;
+    if(!best || sc>best.sc) best={sc, headerRow:h, map, how};
+  }
+  return best;
+}
 /* saved: firmanın kaydettiği eşleştirme {headerRow, cols:{alan:sütunNo}, heads:{alan:normBaşlık}} */
 function gridToRows(grid, saved){
   if(saved && saved.cols && saved.cols.name!=null){
@@ -53,14 +147,9 @@ function gridToRows(grid, saved){
       if(Object.values(saved.cols).every(i=>i<width)) return {via:'kayıtlı eşleştirme', rows:rowsFrom(grid,saved.headerRow,saved.cols), headerRow:saved.headerRow, map:{...saved.cols}};
     }
   }
-  // 1) başlık satırı ara
-  for(let h=0; h<Math.min(4,grid.length); h++){
-    const head=grid[h].map(norm); const map={}; let hits=0;
-    for(const k in ALIAS){ const i=head.findIndex(c=>c && ALIAS[k].includes(c)); if(i>=0){ map[k]=i; hits++; } }
-    if(hits>=3 && map.name!=null){
-      return {via:'başlık', rows:rowsFrom(grid,h,map), headerRow:h, map};
-    }
-  }
+  // 1) başlık adları (tam ya da içinde geçen kelime) + içerik; zorunlu alanların hepsi bulunduysa
+  const det=detectCols(grid);
+  if(det && det.headerRow>=0 && det.map.name!=null) return {via:'başlık', rows:rowsFrom(grid,det.headerRow,det.map), headerRow:det.headerRow, map:det.map, how:det.how};
   // 2) başlıksız CRM kopyası: ülke sütununa göre konum
   const rows=[]; let map=null;
   for(const r of grid){
@@ -72,7 +161,9 @@ function gridToRows(grid, saved){
     rows.push({cust, name:r[ci-1], country:r[ci], pk:g(1), city:g(2), tur:g(3), kg:g(9), belge:g(10), note:g(11)});
   }
   if(map){ const width=Math.max(0,...grid.map(r=>r.length)); for(const k in map) if(map[k]>=width) delete map[k]; }
-  return {via:'CRM sütun sırası', rows, headerRow:-1, map};
+  if(rows.length || !det) return {via:'CRM sütun sırası', rows, headerRow:-1, map};
+  // 3) tanınan kadarı: eksik alanlar önizlemede seçilir
+  return {via:det.headerRow>=0? 'başlık' : 'içerik', rows:det.map.name!=null? rowsFrom(grid,det.headerRow,det.map) : [], headerRow:det.headerRow, map:det.map, how:det.how};
 }
 /* Posta kodu biçimleri (ülkeye göre) */
 const PK_RE={de:/^\d{5}$/,at:/^\d{4}$/,ch:/^\d{4}$/,li:/^\d{4}$/,nl:/^\d{4}\s?[a-z]{2}$|^\d{4}$/i,be:/^\d{4}$/,lu:/^(l-?)?\d{4}$/i,dk:/^\d{4}$/,no:/^\d{4}$/,fr:/^\d{5}$/,it:/^\d{5}$/,es:/^\d{5}$/,pl:/^\d{2}-?\d{3}$/,cz:/^\d{3}\s?\d{2}$/,se:/^\d{3}\s?\d{2}$/};
@@ -709,6 +800,6 @@ function pkOutside(pt, pk, table){
   const d0=hav(pt,{lat:own[0],lng:own[1]}); if(d0<=3) return {out:false, km:d0};
   let dn=Infinity, near=null; for(const k in table){ if(k===pk) continue; const e=table[k]; if(Math.abs(e[0]-pt.lat)>0.3) continue; const d=hav(pt,{lat:e[0],lng:e[1]}); if(d<dn){ dn=d; near=k; } }
   return {out: d0>2.5*dn, km:d0, near, nearKm:dn}; }
-return {twStep,twMiss,TW_TOL,addrMatch,pkOutside,streetKey,kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,tourRows,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,decodeText,gridToRows,groupStops,hav,solve};
+return {detectCols,missingFields,twStep,twMiss,TW_TOL,addrMatch,pkOutside,streetKey,kgReport,FIELDS,checkStop,guessCc,PK_RE,setRules,tourKey,parseNote,tourDep,polish,repair,resequence,parseFixed,tourRows,matchDrivers,assignVehicles,maxTours,parseTours,cc,COUNTRY_NAME,num,norm,splitText,decodeText,gridToRows,groupStops,hav,solve};
 })();
 if(typeof module!=='undefined') module.exports=Core;

@@ -54,7 +54,7 @@ $('addDepot').onclick=()=>{ const dp=DE_UI?'DEPOT ':'DEPO '; let n=depots.length
 
 /* ---------- genel ayarlar ---------- */
 let geo=LS.get('tp_geo',{}), manual=LS.get('tp_manual',{});
-let stops=[], plan=null, map, layer, busy=false, lastGrid=null, lastDetect=null;
+let stops=[], plan=null, map, layer, busy=false, lastGrid=null, lastDetect=null, mapPending=false;
 const st=LS.get('tp_settings',{});
 if(st.depart) $('depart').value=st.depart; /* yol süresi payı araç sınıfına göre (Geotab ölçümü, kullanıcı 10.12.2026); v7 öncesi firmalar yeni varsayılanlara geçer */ if(st.v>=7 && Array.isArray(st.drivePcts)) st.drivePcts.forEach((x,i)=>{ if($('dp'+i) && x!=null && x!=='') $('dp'+i).value=x; }); if(st.v>=5){ if(st.svc!=null) $('svc').value=st.svc; if(st.svcKg!=null) $('svcKg').value=st.svcKg; } if(st.v>=3 && st.v<6 && String(st.bigTh)==='3500') st.bigTh='2800'; // kullanıcı kararı: 2,8 t ve üstü büyük araç
   if(st.v>=3){ if(st.maxH) $('maxH').value=st.maxH; if(st.maxHFar) $('maxHFar').value=st.maxHFar; ['openT','bigTh','gapBig','gapSmall','goal','tourPen'].forEach(k=>{ if(st[k]!=null && st[k]!=='') $(k).value=st[k]; }); }
@@ -75,7 +75,9 @@ $('gapOne').onchange=()=>{ const g=Math.max(0,+$('gapOne').value||0); $('gapSmal
 if(st.exZero===false) $('exZero').checked=false;
 /* bugünün tarihi yerel saatle (UTC'ye göre gece 00-01/02 arası bir gün geride kalıyordu) */
 const todayIso=()=>{ const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
-$('date').value=todayIso();
+// varsayılan teslim günü yarın (kullanıcı 11.12.2026: planlama ertesi gün için yapılır); pazar atlanır
+const nextDayIso=()=>{ const d=new Date(); d.setDate(d.getDate()+1); if(d.getDay()===0) d.setDate(d.getDate()+1); return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+$('date').value=nextDayIso();
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
 erpSync();
 function saveSettings(){ LS.set('tp_settings',{v:7,tourPen:$('tourPen').value,drivePcts:[0,1,2,3].map(i=>$('dp'+i).value),svcKg:$('svcKg').value,goal:$('goal').value,openT:$('openT').value,bigTh:$('bigTh').value,gapBig:$('gapBig').value,gapSmall:$('gapSmall').value,depart:$('depart').value,svc:+$('svc').value,maxH:+$('maxH').value,maxHFar:+$('maxHFar').value,mode:mode(),exZero:$('exZero').checked}); }
@@ -272,7 +274,7 @@ let manOrders=LS.get('tp_man_orders',{});          // {tarih:[{k,kg,note}]}
 const custKey=r=>String(r.cust??'').trim()||('n:'+N(r.name)+'|'+N(String(r.pk??'').replace(/\s+/g,'')));
 const CUST_F=['cust','name','street','pk','city','country','tur'];
 /* depoyu hangi kural verdi: firmaya özel müşteri kuralı / Tur–Depo listesi / en yakın depo */
-const SRC_LABEL={kunde:'(müşteriye sabit)', tour:'(tura sabit)', auto:'(en yakın depo)'};
+const SRC_LABEL={kunde:'(müşteriye sabit)', tour:'(tur listesine göre)', auto:'(en yakın depo)'};
 function learnCustomers(rows){
   let n=0;
   rows.forEach(r=>{ if(!String(r.name??'').trim() || !String(r.pk??'').trim()) return; const k=custKey(r), old=custList[k]||{}, c={};
@@ -412,13 +414,16 @@ function readOrders(silent){
   try{
     let via, rows, missF=[];
     const man=manualRows();
-    if(src==='manual'){ rows=[...(fileRows||[]),...man]; via=fileRows&&fileRows.length?'dosya + elle giriş':'elle giriş'; if(!rows.length) throw new Error('Bu tarih için elle girilmiş sipariş yok. Müşteri arayıp kg girerek ekleyin.'); }
+    if(src==='manual'){ mapPending=false; rows=[...(fileRows||[]),...man]; via=fileRows&&fileRows.length?'dosya + elle giriş':'elle giriş'; if(!rows.length) throw new Error('Bu tarih için elle girilmiş sipariş yok. Müşteri arayıp kg girerek ekleyin.'); }
     else {
     if(!lastGrid && src==='hanware') throw new Error('Önce "Siparişleri Hanware\'den al"a basın.');
     if(!lastGrid){ const t=$('orderText').value.trim(); if(!t) throw new Error('Önce CRM tablosunu yapıştırın veya dosya yükleyin.'); lastGrid=Core.splitText(t); }
     const gr=Core.gridToRows(lastGrid, LS.get(cmKey(),null)); ({via,rows}=gr); lastDetect=gr; fileRows=rows;
-    missF=Core.FIELDS.filter(f=>f[2] && (!gr.map || gr.map[f[0]]==null)).map(f=>f[1]);
-    if(!rows.length || missF.length){ openColMap(); if(!rows.length) throw new Error('Sütunlar tanınamadı. Aşağıdaki eşleştirme ekranında hangi sütunun ne olduğunu seçip "Kaydet ve oku"ya basın.'); }
+    missF=Core.missingFields(gr.map);
+    // firma bu formatı henüz onaylamadıysa (ilk dosya ya da başlıklar değişti): önizleme açılır, onaylanana kadar planlanmaz
+    mapPending= gr.via!=='kayıtlı eşleştirme';
+    if(mapPending || missF.length) openColMap(); else $('colMap').hidden=true;
+    if(!rows.length){ stops=[]; renderStops(); throw new Error(f_('Sütunlar tanınamadı. Aşağıdaki önizlemede her sütunun üstünden ne olduğunu seçin. Eksik: {0}.', missF.map(t_).join(', ')||t_('Müşteri adı'))); }
     }
     if(src!=='manual' && !missF.length) learnCustomers(applyAddrFix(rows));
     if(src!=='manual' && man.length){ rows=[...rows,...man]; via='dosya + elle giriş'; }
@@ -445,15 +450,19 @@ function readOrders(silent){
     if(missF.length) unk.length=0;
     const cur=stops;
     const show=()=>{ if(cur!==stops) return; const nBad=stops.filter(s=>s.include && s.issues && s.issues.length).length;
-    if(!silent || unk.length || nBad){ box.className='msg ok'; box.hidden=false;
+    const noStops=!inc.length, allZero=stops.length>0 && stops.every(s=>!(s.kg>0));
+    if(!silent || unk.length || nBad || noStops || mapPending){ box.className='msg '+(noStops||missF.length? 'err' : mapPending? 'warn' : 'ok'); box.hidden=false;
       const kgT=fmt(inc.reduce((a,s)=>a+s.kg,0));
       const msg=f_('{0} satır okundu ({1})', rows.length, t_(via))+dateNote+' → '+f_('{0} müşteri.', stops.length)+' '+(per? f_('Planlanacak: {0} durak, {1} kg ({2}).', inc.length, kgT, per) : f_('Planlanacak: {0} durak, {1} kg.', inc.length, kgT))
         +(stops.some(s=>s.offDay)?' '+f_('Tur gününde olmayan {0} müşteri var (durak listesinde işaretli).', stops.filter(s=>s.offDay).length):'')
         +(unk.length?' '+f_('Listede olmayan turlar ({0}) adrese göre en yakın depoya verilecek.', unk.join(', ')):'')
         +(missF.length?' '+f_('Bulunamayan sütunlar: {0} (eşleştirme ekranına bakın).', missF.map(t_).join(', ')):'')
-        +(nBad?' '+f_('{0} durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).', nBad):'');
+        +(nBad?' '+f_('{0} durağın adres verisinde sorun var (Veri kontrolü kutusuna bakın).', nBad):'')
+        +(noStops? ' '+t_('Planlanabilir durak yok.')+(allZero? ' '+t_('Bütün satırlar 0 kg: ağırlık sütunu bulunamamış ya da yanlış seçilmiş olabilir.') : '') : '')
+        +(mapPending? ' '+t_('Lütfen aşağıdaki önizlemede sütunları kontrol edip "Eşleştirmeyi onayla"ya basın; onaydan sonra planlanabilir.') : '');
       box.textContent=''; const sp=document.createElement('span'); sp.setAttribute('data-noi18n',''); sp.textContent=msg; box.appendChild(sp); if(unk.length) box.appendChild(unkTourForm(unk)); }
-    else if(box.querySelector('.unk-tours')) { box.hidden=true; box.textContent=''; } };  // turlar listeye eklendi: eski uyarı kalmasın
+    else if(box.querySelector('.unk-tours')) { box.hidden=true; box.textContent=''; }
+    if(!busy) $('planBtn').disabled=!planReady(); };  // turlar listeye eklendi: eski uyarı kalmasın
     show(); runChecks().then(show);
   }catch(e){ box.className='msg err'; box.hidden=false; box.textContent=e.message; }
 }
@@ -467,7 +476,7 @@ function readGridFile(f,cb){ const rd=new FileReader();
 $('fileIn').onchange=e=>{
   const f=e.target.files[0]; if(!f) return; e.target.value='';
   readGridFile(f,(err,grid,text)=>{ if(err){ $('orderMsg').className='msg err'; $('orderMsg').hidden=false; $('orderMsg').textContent='Excel dosyası okunamadı: '+err.message; return; }
-    $('orderText').value= text!=null? text : `[${f.name} yüklendi]`; lastGrid=grid; readOrders(); });
+    $('orderText').value= text!=null? text : f_('[{0} yüklendi]', f.name); lastGrid=grid; readOrders(); });
 };
 
 /* ---------- sütun eşleştirme (firma başına bir kez; ERP çıktısının başlıklarına göre kaydedilir) ---------- */
@@ -476,33 +485,39 @@ function openColMap(){
   const box=$('colMap'); if(!lastGrid || !lastGrid.length){ box.hidden=false; box.innerHTML='<div class="msg warn">Önce siparişleri yapıştırın ya da dosya yükleyin.</div>'; return; }
   const G=lastGrid, width=Math.max(...G.slice(0,30).map(r=>r.length));
   const det=lastDetect||{}; const looksHead=r=>!!r && r.some(c=>String(c).trim()) && !r.some(c=>typeof c==='number' || /^\s*-?\d[\d.,]*\s*$/.test(String(c)));
-  let hr=det.headerRow!=null && det.headerRow>=0? det.headerRow : (looksHead(G[0])? 0 : -1);
-  // CRM sırası tahmini yalnız başlıksız ve satır okunabilmiş tabloda önerilir; başlıklı dosyada yanlış alanları (ör. Tur = kg) önceden doldurur
-  const crmGuess=det.via==='CRM sütun sırası'; const cur=(crmGuess && (hr>=0 || !(det.rows||[]).length))? {} : {...(det.map||{})};
+  let hr=det.headerRow!=null && det.headerRow>=-1? det.headerRow : (looksHead(G[0])? 0 : -1);
+  const cur={...(det.map||{})}, how={...(det.how||{})};
+  const LBL=Object.fromEntries(Core.FIELDS.map(([k,l])=>[k,l]));
   const draw=()=>{
-    const head=hr>=0? G[hr]||[] : [], body=G.slice(hr+1).filter(r=>r.some(c=>String(c).trim()!==''));
-    const sample=i=>{ const v=body.slice(0,40).map(r=>r[i]).find(v=>String(v??'').trim()!==''); return v==null?'':String(v).slice(0,24); };
-    const opt=i=>{ const a=colName(i)+(head[i]!=null&&String(head[i]).trim()?': '+String(head[i]).slice(0,28):''); return esc(sample(i)!==''? f_('{0} (örn. {1})', a, sample(i)) : a); };
-    box.innerHTML=`<div class="colmap"><div class="row" style="justify-content:space-between;align-items:center"><b>Sütun eşleştirme</b><button type="button" class="ghost" data-x aria-label="Kapat">✕</button></div>
-      <p class="hint" style="margin:0">ERP çıktınızdaki her bilginin hangi sütunda olduğunu seçin. Bir kez kaydedilir; sonraki dosyalarda başlık adlarına göre kendiliğinden bulunur. * zorunlu.</p>
-      <label class="field"><span class="label">Başlık satırı</span><select data-h>${[-1,0,1,2,3,4].filter(h=>h<G.length).map(h=>`<option value="${h}" ${h===hr?'selected':''}>${h<0?'Başlık satırı yok':(h+1)+'. satır'}</option>`).join('')}</select></label>
-      <div class="colmap-grid">${Core.FIELDS.map(([k,l,req])=>`<label class="field"><span class="label">${l}${req?' *':''}</span><select data-k="${k}"><option value="">— yok —</option>${Array.from({length:width},(_,i)=>`<option data-noi18n value="${i}" ${cur[k]===i?'selected':''}>${opt(i)}</option>`).join('')}</select></label>`).join('')}</div>
+    const head=hr>=0? G[hr]||[] : [], body=G.slice(hr+1).filter(r=>r.some(c=>String(c??'').trim()!=='')).slice(0,5);
+    const fieldAt=i=>Object.keys(cur).find(k=>cur[k]===i)||'';
+    const miss=Core.missingFields(cur);
+    const sel=i=>{ const f=fieldAt(i); return `<select data-c="${i}" class="${f?'on':''}"><option value="">— ${t_('kullanılmıyor')} —</option>${Core.FIELDS.map(([k,l,req])=>`<option value="${k}" ${f===k?'selected':''}>${esc(t_(l))}${req?' *':''}</option>`).join('')}</select>`; };
+    const cell=v=>esc(String(v??'').slice(0,40));
+    box.innerHTML=`<div class="colmap"><div class="row" style="justify-content:space-between;align-items:center"><b>Sütunları kontrol edin</b><button type="button" class="ghost" data-x aria-label="Kapat">✕</button></div>
+      <p class="hint" style="margin:0">Dosyanızın ilk 5 satırı. Her sütunun üstünde programın o sütunu ne olarak okuduğu yazıyor; yanlışsa açılır listeden düzeltin. Onaylayınca eşleştirme firmanız için kaydedilir; aynı formattaki dosyalar sonra kendiliğinden okunur. * zorunlu.</p>
+      <label class="field" style="max-width:260px"><span class="label">Başlık satırı</span><select data-h>${[-1,0,1,2,3,4].filter(h=>h<G.length).map(h=>`<option value="${h}" ${h===hr?'selected':''}>${h<0?'Başlık satırı yok':(h+1)+'. satır'}</option>`).join('')}</select></label>
+      <div class="scroll colmap-prev"><table><thead><tr>${Array.from({length:width},(_,i)=>`<th>${sel(i)}</th>`).join('')}</tr>
+        <tr class="colmap-head">${Array.from({length:width},(_,i)=>`<th data-noi18n><span class="mono">${colName(i)}</span> ${cell(head[i])}</th>`).join('')}</tr></thead>
+        <tbody data-noi18n>${body.map(r=>`<tr>${Array.from({length:width},(_,i)=>`<td class="${fieldAt(i)?'on':''}">${cell(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="msg err" data-m ${miss.length?'':'hidden'}></div>
       <div class="msg err" data-e hidden></div>
-      <div class="row"><button type="button" class="primary" data-s style="font-size:16px">Kaydet ve oku</button>${LS.get(cmKey(),null)?'<button type="button" data-r>Kayıtlı eşleştirmeyi sil</button>':''}</div></div>`;
+      <div class="row"><button type="button" class="primary" data-s style="font-size:16px">Eşleştirmeyi onayla</button>${LS.get(cmKey(),null)?'<button type="button" data-r>Kayıtlı eşleştirmeyi sil</button>':''}</div></div>`;
+    if(miss.length) box.querySelector('[data-m]').textContent=f_('Bulunamayan zorunlu alanlar: {0}. Hangi sütunda olduklarını yukarıdan seçin.', miss.map(t_).join(', '));
     box.hidden=false;
     box.querySelector('[data-x]').onclick=()=>{ box.hidden=true; };
     box.querySelector('[data-h]').onchange=e=>{ hr=+e.target.value; draw(); };
-    box.querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{ if(el.value==='') delete cur[el.dataset.k]; else cur[el.dataset.k]=+el.value; });
-    const rb=box.querySelector('[data-r]'); if(rb) rb.onclick=()=>{ LS.del(cmKey()); box.hidden=true; readOrders(); };
-    box.querySelector('[data-s]').onclick=()=>{
-      const miss=Core.FIELDS.filter(f=>f[2] && cur[f[0]]==null).map(f=>f[1]); const er=box.querySelector('[data-e]');
-      if(miss.length){ er.textContent='Seçilmesi gereken: '+miss.join(', '); er.hidden=false; return; }
-      const byCol={}; for(const k in cur) (byCol[cur[k]]=byCol[cur[k]]||[]).push(Core.FIELDS.find(f=>f[0]===k)[1]);
-      const dup=Object.entries(byCol).filter(([,v])=>v.length>1);
-      if(dup.length){ er.textContent='Aynı sütun birden fazla alana seçilmiş: '+dup.map(([i,v])=>colName(+i)+' → '+v.join(', ')).join('; '); er.hidden=false; return; }
+    box.querySelectorAll('[data-c]').forEach(el=>el.onchange=()=>{ const i=+el.dataset.c, old=fieldAt(i); if(old) delete cur[old];
+      if(el.value){ cur[el.value]=i; how[el.value]='user';
+        // "PLZ + Ort" tek sütun ile ayrı PLZ/Ort birlikte seçilmez
+        if(el.value==='pkcity'){ delete cur.pk; delete cur.city; } else if(el.value==='pk'||el.value==='city') delete cur.pkcity; }
+      draw(); });
+    const rb=box.querySelector('[data-r]'); if(rb) rb.onclick=()=>{ LS.del(cmKey()); box.hidden=true; lastDetect=null; readOrders(); };
+    box.querySelector('[data-s]').onclick=()=>{ const er=box.querySelector('[data-e]');
+      const m2=Core.missingFields(cur); if(m2.length){ er.textContent=f_('Seçilmesi gereken: {0}', m2.map(t_).join(', ')); er.hidden=false; return; }
       const heads={}; if(hr>=0){ for(const k in cur){ const h=N(head[cur[k]]); if(!h){ for(const kk in heads) delete heads[kk]; break; } heads[k]=h; } }
       if(new Set(Object.values(heads)).size!==Object.keys(heads).length) for(const kk in heads) delete heads[kk];
-      LS.set(cmKey(),{headerRow:hr,cols:{...cur},heads}); box.hidden=true; readOrders(); };
+      LS.set(cmKey(),{headerRow:hr,cols:{...cur},heads}); box.hidden=true; mapPending=false; readOrders(); };
   };
   draw();
 }
@@ -724,6 +739,7 @@ $('planBtn').onclick=runPlan;
 async function runPlan(){
   if(busy || expiredStop()) return;
   if(!stops.length) readOrders(true);
+  if(src!=='manual' && mapPending){ status(t_('Önce sütun eşleştirmesini onaylayın (siparişlerin altındaki önizleme).'),null,'err'); openColMap(); return; }
   if(!plannedKeys().length){ status('Hiçbir depo planlamaya açık değil. Depolar tablosunda en az birini işaretleyin.',null,'err'); return; }
   if(!stops.some(s=>s.include)){ status('Planlanacak durak yok. Siparişleri okuyun ve listede en az bir durağı işaretleyin.',null,'err'); return; }
   busy=true; $('planBtn').disabled=true;
@@ -936,7 +952,7 @@ function printTours(rs){
 }
 function printTour(r){ printTours([r]); }
 /* "Rotaları hesapla" yalnız planlanacak sipariş varken (ya da yapıştırılmış ama henüz okunmamış tablo) */
-function planReady(){ return stops.some(s=>s.include) || (src!=='manual' && (!!lastGrid || !!$('orderText').value.trim())) || (src==='manual' && manItems().length>0); }
+function planReady(){ if(src!=='manual' && mapPending) return false; if(src!=='manual' && lastGrid && stops.length && !stops.some(s=>s.include)) return false; return stops.some(s=>s.include) || (src!=='manual' && (!!lastGrid || !!$('orderText').value.trim())) || (src==='manual' && manItems().length>0); }
 /* turda kapasite / süre sorunu: üst durum çubuğu ve şoför listesi için */
 function routeProblem(r){ const g=r.g, v=vehOf(r), cap=v?v.cap:0, limH=r.stops.some(k=>g.pts[k].far)? (plan.maxHFar||plan.maxH) : plan.maxH;
   const w=[]; if(!v) w.push(t_('araç yok')); else if(r.kg>cap+0.5) w.push(f_('{0} kg fazla', fmt(r.kg-cap)));
@@ -1498,7 +1514,7 @@ async function putState(body){
 // örnek veri yüklenirken mevcut değerler yedeklenir, "kendi verilerimle başla" bunları geri yükler (hesap boş değilse veri kaybolmasın)
 window.loadDemo=()=>{ if(LS.get('tp_demo',false)) return Promise.resolve();
   const backup=Object.fromEntries(DEMO_KEYS.filter(k=>k!=='tp_demo').map(k=>[k,LS.get(k,null)]));
-  return putState({...demoState(todayIso()), tp_demo_backup:backup}); };
+  return putState({...demoState(nextDayIso()), tp_demo_backup:backup}); };
 window.clearDemo=()=>{ const b=LS.get('tp_demo_backup',null)||{};
   return putState({...Object.fromEntries(DEMO_KEYS.map(k=>[k, b[k]===undefined? null : b[k]])), tp_demo:null, tp_demo_backup:null}); };
 const IS_DEMO=!!LS.get('tp_demo',false);
