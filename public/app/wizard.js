@@ -106,10 +106,10 @@
     } else if (step === S_FLEET) {
       const keys = depotKeys();
       const opt = sel => keys.map(k => `<option ${norm(k) === norm(sel) ? 'selected' : ''}>${esc(k)}</option>`).join('');
-      body.innerHTML = `<p class="hint">Her araç için plaka, taşıyabileceği en fazla yük (kg) ve o aracı kullanabilen şoförleri yazın. Şoför adlarını virgülle ayırın; bir şoför birden fazla araçta yazılabilir. Program her tura, o aracı kullanabilen ve o gün çalışan bir şoför verir.</p>
-        <div style="overflow-x:auto"><table class="wiz-t"><thead><tr><th>Plaka</th><th>Kapasite kg</th>${keys.length > 1 ? '<th>Depo</th>' : ''}<th>Kullanabilen şoförler</th><th></th></tr></thead><tbody>${data.fleet.map((v, i) => `
+      body.innerHTML = `<p class="hint">Her araç için plaka, taşıyabileceği en fazla yük (kg) ve o aracı kullanabilen şoförleri yazın. Toplam ağırlığı değil, taşıma kapasitesini yazın: 3,5 t'luk bir Sprinter yaklaşık 1.100 kg taşır. Şoför adlarını virgülle ayırın; bir şoför birden fazla araçta yazılabilir. Program her tura, o aracı kullanabilen ve o gün çalışan bir şoför verir.</p>
+        <div style="overflow-x:auto"><table class="wiz-t"><thead><tr><th>Plaka</th><th>Taşıma kapasitesi (kg)</th>${keys.length > 1 ? '<th>Depo</th>' : ''}<th>Kullanabilen şoförler</th><th></th></tr></thead><tbody>${data.fleet.map((v, i) => `
         <tr><td><input data-f="plate" data-i="${i}" value="${esc(v.plate)}" placeholder="ör. K AB 123" maxlength="20"></td>
-        <td><input data-f="cap" data-i="${i}" value="${esc(v.cap)}" type="number" min="1" step="1" placeholder="ör. 3500" style="width:7em"></td>
+        <td><input data-f="cap" data-i="${i}" value="${esc(v.cap)}" type="number" min="1" step="1" placeholder="ör. 1100 (Sprinter)" style="width:11em"></td>
         ${keys.length > 1 ? `<td><select data-f="depo" data-i="${i}">${opt(v.depo || keys[0])}</select></td>` : ''}
         <td><input data-f="drivers" data-i="${i}" value="${esc(v.drivers)}" placeholder="ör. Thomas Müller, Jan Weber"></td>
         <td>${data.fleet.length > 1 ? `<button type="button" class="ghost" data-del="${i}" aria-label="Sil">✕</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
@@ -214,20 +214,26 @@
     const res = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'app' }, body: JSON.stringify(body) });
     if (res.status === 401) { location.href = '/anmelden'; return; }
     if (!res.ok) throw new Error('Kaydedilemedi (' + res.status + '). Tekrar deneyin.');
-    location.reload();
+    draftDel(); location.reload();
   }
 
   q('.wiz-next').onclick = async () => {
     const e = check();
     if (e) { q('.wiz-err').textContent = e; q('.wiz-err').hidden = false; return; }
-    if (step < STEPS.length - 1) { step++; if (step === S_TOUR && skipTours()) step++; render(); return; }
+    if (step < STEPS.length - 1) { step++; if (step === S_TOUR && skipTours()) step++; render(); draftSet(); return; }
     q('.wiz-next').disabled = true;
     try { await save(); } catch (x) { q('.wiz-err').textContent = x.message; q('.wiz-err').hidden = false; q('.wiz-next').disabled = false; }
   };
-  q('.wiz-back-btn').onclick = () => { if (step > 0) { step--; if (step === S_TOUR && skipTours()) step--; render(); } };
+  q('.wiz-back-btn').onclick = () => { if (step > 0) { step--; if (step === S_TOUR && skipTours()) step--; render(); draftSet(); } };
   q('.wiz-later').onclick = () => { box.remove(); };
 
-  function open() { build(); step = 0; render(); document.body.appendChild(box); }
+  /* Yarım kalan kurulum (kullanıcı 11.12.2026): girilenler bu tarayıcıda saklanır, sayfa yeniden açılınca kalınan adımdan devam edilir */
+  const DRAFT = 'tf_wiz_draft';
+  const draftGet = () => { try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); return d && d.data && Date.now() - (d.at || 0) < 7 * 864e5 ? d : null; } catch (e) { return null; } };
+  const draftSet = () => { try { localStorage.setItem(DRAFT, JSON.stringify({ data, step, at: Date.now() })); } catch (e) {} };
+  const draftDel = () => { try { localStorage.removeItem(DRAFT); } catch (e) {} };
+  ['input', 'change', 'click'].forEach(ev => box.addEventListener(ev, () => setTimeout(() => { if (box.isConnected) draftSet(); }, 0)));
+  function open() { build(); step = 0; const d = !ST.tp_setup_done && draftGet(); if (d) { data = Object.assign(data, d.data); step = Math.min(Math.max(0, +d.step || 0), STEPS.length - 1); } render(); document.body.appendChild(box); }
   window.openSetupWizard = open;
   const link = $('wizLink'); if (link) link.onclick = e => { e.preventDefault(); open(); };
 

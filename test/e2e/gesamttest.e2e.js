@@ -33,7 +33,7 @@ const B = process.env.BASE_URL || 'http://localhost:3000'; const H = { 'X-Reques
 
     // başka güne geçip geri dönünce siparişler duruyor
     const d0 = await p.inputValue('#date');
-    assert.strictEqual(d0, await p.evaluate(() => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }), 'yerel tarih');
+    assert.strictEqual(d0, await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); if (d.getDay() === 0) d.setDate(d.getDate() + 1); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }), 'yerel tarih: varsayılan yarın, pazar atlanır');
     const d1 = new Date(new Date(d0 + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10);
     await p.fill('#date', d1); await p.dispatchEvent('#date', 'change'); await p.waitForTimeout(300);
     await p.fill('#date', d0); await p.dispatchEvent('#date', 'change'); await p.waitForTimeout(300);
