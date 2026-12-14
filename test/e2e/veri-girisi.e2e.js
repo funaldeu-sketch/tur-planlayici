@@ -18,9 +18,9 @@ const B=process.env.BASE_URL||'http://localhost:3000';
   const t1=['Beleg\tKd\tFirma\tStaat\tPostleitz.\tStadt\tMenge kg','B1\t100\tMarket A\tDeutschland\t50667\tKöln\t300','B2\t101\tMarket B\tDeutschland\t4021\tDüsseldorf\t200','B3\t102\tMarket C\tAlmanyaa\t80331\tMünchen\t500','B4\t103\tMarket D\tNiederlande\t5154 AP\tElshout\t340'].join('\n');
   await step('1-alisilmadik',t1);
   // eşleştir
-  const sel=(k,v)=>p.selectOption(`#colMap select[data-k=${k}]`,String(v));
+  const sel=(k,v)=>p.selectOption(`#colMap select[data-c="${v}"]`,k);
   await p.selectOption('#colMap select[data-h]','0').catch(()=>{});
-  await p.selectOption('#colMap select[data-k=tur]',''); for(const [k,v] of [['belge',0],['cust',1],['name',2],['country',3],['pk',4],['city',5],['kg',6]]) await sel(k,v);
+  for(const [k,v] of [['belge',0],['cust',1],['name',2],['country',3],['pk',4],['city',5],['kg',6]]) await sel(k,v);
   await p.click('#colMap [data-s]'); await p.waitForTimeout(800);
   console.log('\n=== 2-kaydet sonrası MSG:', await p.locator('#orderMsg').innerText(), '\nCHECK:', (await p.locator('#checkBox').innerText()).replace(/\n+/g,' | '));
   await p.screenshot({path:'/tmp/2-kaydet.png',fullPage:true});

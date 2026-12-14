@@ -77,7 +77,7 @@ const mock = http.createServer((req, res) => {
     assert.strictEqual((await (await req('/api/abonelik')).json()).active, false);
 
     // arayüz atlatılsa da (HTML'de active:true) sunucu 402 verir, planlama tahmini mesafeye düşmeden durur
-    const day = new Date().toISOString().slice(0, 10), N = Core.norm, dep = 'Werkstr. 1, 50667 Köln';
+    const day = (() => { const d = new Date(); d.setDate(d.getDate() + 1); if (d.getDay() === 0) d.setDate(d.getDate() + 1); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); })() /* varsayılan teslim günü yarın */, N = Core.norm, dep = 'Werkstr. 1, 50667 Köln';
     const geo = { ['depot|' + N(dep)]: { lat: 50.94, lng: 6.95, level: 'adres' } };
     const cust = {};
     [['1', 'Markt A', 'Weg 1', '50823', 50.95, 6.92], ['2', 'Markt B', 'Weg 2', '50937', 50.92, 6.92], ['3', 'Markt C', 'Weg 3', '51103', 50.94, 7.01]].forEach(([k, n, st, pk, la, ln]) => {

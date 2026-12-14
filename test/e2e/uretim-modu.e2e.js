@@ -45,7 +45,7 @@ const mock = http.createServer((req, res) => {
     p.on('pageerror', e => errs.push(e.message));
     const H = { 'X-Requested-With': 'app' };
     assert.strictEqual((await p.request.post(B + '/api/kayit', { data: { company: 'Üretim GmbH', email: 'u' + Date.now() + '@ornek.de', password: 'sifre123456', agb: true }, headers: H })).status(), 200);
-    const day = new Date().toISOString().slice(0, 10);
+    const day = (() => { const d = new Date(); d.setDate(d.getDate() + 1); if (d.getDay() === 0) d.setDate(d.getDate() + 1); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); })() /* varsayılan teslim günü yarın */;
     await p.request.put(B + '/api/state', { headers: H, data: {
       tp_setup_done: true, tp_src: 'manual',
       tp_depots: [{ key: 'KÖLN', code: 'KÖ', addr: 'Industriestr. 1, 50667 Köln', plan: true }],

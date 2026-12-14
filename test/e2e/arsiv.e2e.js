@@ -58,6 +58,7 @@ demoPlz['50829'] = [50.979, 6.889, 'Köln'];
     const pk = Object.keys(demoPlz).filter(k => k !== '50829').slice(0, 8);
     await p.fill('#orderText', ['Kundennr\tName\tLand\tPLZ\tOrt\tGewicht', ...pk.map((k, i) => `${100 + i}\tKunde ${i + 1}\tDeutschland\t${k}\t${demoPlz[k][2]}\t${200 + i * 50}`)].join('\n'));
     await p.click('#loadOrders'); await p.waitForTimeout(500);
+    await p.click('#colMap [data-s]'); await p.waitForTimeout(500);   // ilk dosya: sütun eşleştirmesi onaylanır
     const day = await p.inputValue('#date');
     await p.click('#planBtn');
     await p.waitForFunction(() => !document.querySelector('#planBtn').disabled, null, { timeout: 60000 });

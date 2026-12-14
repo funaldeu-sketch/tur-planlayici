@@ -17,7 +17,7 @@ const H = { 'X-Requested-With': 'app' };
   const dp = async i => (await p.locator('#stopRows tr').nth(i).locator('td.dp').innerText()).trim();
 
   // 1) tura sabit ve listede olmayan tur
-  assert.strictEqual(await dp(0), 'NORD (Tour fest)');
+  assert.strictEqual(await dp(0), 'NORD (laut Tourliste)');
   assert.strictEqual(await dp(1), 'nächstes Depot');
   const box = p.locator('#orderMsg .unk-tours'); assert.ok(await box.isVisible(), 'listede olmayan tur formu görünmeli');
   assert.match(await box.innerText(), /TOUR X/);
@@ -26,7 +26,7 @@ const H = { 'X-Requested-With': 'app' };
   // 2) listede olmayan turu tek tıkla listeye ekle
   await box.locator('select').selectOption('SÜD'); await box.locator('button').click(); await p.waitForTimeout(400);
   assert.match(await p.inputValue('#tourList'), /TOUR X\tSÜD/);
-  assert.strictEqual(await dp(1), 'SÜD (Tour fest)');
+  assert.strictEqual(await dp(1), 'SÜD (laut Tourliste)');
   assert.strictEqual(await p.locator('#orderMsg .unk-tours').count(), 0);
   assert.ok(await p.locator('#orderMsg').isHidden() || !(await p.locator('#orderMsg').innerText()).includes('TOUR X'), 'uyarı kalkmalı');
   await p.waitForTimeout(1500);
@@ -40,7 +40,7 @@ const H = { 'X-Requested-With': 'app' };
   await p.click('#tourSave'); await p.waitForTimeout(400);
   assert.strictEqual(await p.locator('#tourCount').innerText(), '2');
   assert.match(await p.locator('#tourBad').innerText(), /Nicht erkannte Zeilen \(1\): kaputt/);
-  assert.strictEqual(await dp(0), 'NORD (Tour fest)'); assert.strictEqual(await dp(1), 'SÜD (Tour fest)');
+  assert.strictEqual(await dp(0), 'NORD (laut Tourliste)'); assert.strictEqual(await dp(1), 'SÜD (laut Tourliste)');
   await p.fill('#tourList', 'TOUR;DEPOT\nTOUR A;NORD\nTOUR X;WEST'); await p.click('#tourSave'); await p.waitForTimeout(300);
   assert.match(await p.locator('#tourBad').innerText(), /Depot nicht in der Depot-Tabelle: WEST/);
   // Tab tuşu listede sütun ayırır
