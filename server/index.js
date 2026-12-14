@@ -13,6 +13,7 @@ const eposta = require('./eposta');
 const crypto = require('crypto');
 const vorlage = require('./vorlage');
 const arsiv = require('./arsiv');
+const konum = require('./konum');
 const analiz = require('./analiz');
 const wegwerf = require('./wegwerf');
 
@@ -269,7 +270,7 @@ app.get('/api/disa-aktar', auth.requireUser(true), async (req, res, next) => {
     const st = await pool.query('SELECT key, value, updated_at FROM company_state WHERE company_id=$1 ORDER BY key', [req.user.company_id]);
     const users = await pool.query('SELECT email, role, created_at FROM users WHERE company_id=$1 ORDER BY id', [req.user.company_id]);
     const co = { ...c.rows[0], profile: { ...(c.rows[0].profile || {}) } }; if (/^tur planlayıcı$/i.test(String(co.profile.title || '').trim())) co.profile.title = 'Tourenfix';
-    const out = { exportedAt: new Date().toISOString(), company: co, users: users.rows, state: Object.fromEntries(st.rows.map(r => [r.key, r.value])), archive: await arsiv.exportFor(req.user.company_id) };
+    const out = { exportedAt: new Date().toISOString(), company: co, users: users.rows, state: Object.fromEntries(st.rows.map(r => [r.key, r.value])), archive: await arsiv.exportFor(req.user.company_id), customerLocations: await konum.listFor(req.user.company_id) };
     res.set('Cache-Control', 'no-store').attachment(`tourenfix-${new Date().toISOString().slice(0, 10)}.json`).type('application/json').send(JSON.stringify(out, null, 2));
   } catch (e) { next(e); }
 });
@@ -307,6 +308,7 @@ app.get('/planer', auth.requireUser(false), async (req, res, next) => {
       profile: c.rows[0].profile || {},
       state,
       services: services.info(),
+      locs: await konum.listFor(req.user.company_id),
     };
     res.set('Cache-Control', 'no-store');
     const html = req.user.ui_tr ? APP_HTML_TR : APP_HTML_DE;
@@ -340,6 +342,7 @@ app.put('/api/state', auth.requireUser(true), sameApp, async (req, res, next) =>
 
 /* Gün arşivi (ayrıntı 90 gün, adressiz özet 2 yıl) */
 app.use(arsiv.router(sameApp));
+app.use(konum.router(sameApp));
 app.use(analiz.router);
 
 /* Statik dosyalar (planlayıcı kodu, stil, giriş sayfası stili). Firma verisi içermez. */
